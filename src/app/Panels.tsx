@@ -6,6 +6,8 @@ import { exceptedFindings, openFindings } from '../store/exceptions'
 import { lineDiff } from './diff'
 import { DEFAULT_REQUEST, errorLine, LANE_OF, MODEL_OF, type Provider } from '../agent'
 import { PROVIDERS, useLanes, type Phase } from './useLanes'
+import { Icon } from './icons'
+import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 
 export type Tab = 'check' | 'ai' | 'code'
 
@@ -23,19 +25,22 @@ interface CheckProps {
   /** 위반 하나를 예외로 두는 시트를 연다 */
   onExcept: (f: Finding) => void
   onUnexcept: (rec: ExceptionRec) => void
+  /** 펼친 규칙이 바뀌면 알린다(캔버스 핀을 번호와 점으로 가르는 데 쓴다) */
+  onOpenRule?: (id: string | undefined) => void
 }
 
-function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept }: CheckProps) {
+function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRule }: CheckProps) {
   const ro = cur.source === 'fired'
   const open = openFindings(cur)
   const excepted = exceptedFindings(cur)
   const [openG, setOpenG] = useState<string | undefined>(open[0]?.ruleId)
   const focused = open.find((v) => v.n === focus)
+  useEffect(() => onOpenRule?.(openG), [openG])
   useEffect(() => {
     if (focused) setOpenG(focused.ruleId)
   }, [focused])
   useEffect(() => {
-    if (focus !== null) document.querySelector(`.wk-vrow[data-n="${focus}"]`)?.scrollIntoView({ block: 'nearest' })
+    if (focus !== null) document.querySelector(`.k-vrow[data-n="${focus}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [focus, openG])
   const errors = open.filter((v) => v.severity === 'error').length
   const warns = open.length - errors
@@ -45,101 +50,121 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept }: CheckP
   useEffect(() => {
     if (openG && !groups.some((g) => g.r.id === openG)) setOpenG(firstG)
   }, [openG, firstG])
+  const scoreSev = sevOfScore(cur.score)
+  const total = Math.max(errors + warns + excepted.length, 1)
   return (
     <>
-      <div className="wk-sum">
-        <div className="wk-score tab">{cur.score}</div>
-        <dl>
-          <div>
-            <dt>오류</dt>
-            <dd className="tab">{errors}</dd>
-          </div>
-          <div>
-            <dt>경고</dt>
-            <dd className="tab">{warns}</dd>
-          </div>
-          <div>
-            <dt>예외</dt>
-            <dd className="tab">{excepted.length}</dd>
-          </div>
-        </dl>
-      </div>
-      {ro ? null : fix.fixed > 0 ? (
-        <button type="button" className="wk-btn is-block is-accent" disabled={fix.busy} onClick={onFix}>
-          안전한 것 자동 고침({fix.fixed}개)
-        </button>
-      ) : (
-        <p className="wk-note">자동으로 고칠 것 없음</p>
-      )}
-      {open.length === 0 ? (
-        <div className="wk-zero">
-          <b>위반 0</b>
-          <span>{ro ? '구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요.' : '굽기를 켤 수 있어요.'}</span>
-        </div>
-      ) : (
-        <ul className="wk-groups">
-          {groups.map(({ r, items }) => {
-            const on = openG === r.id
-            return (
-              <li key={r.id}>
-                <button type="button" className="wk-ghead" aria-expanded={on} onClick={() => setOpenG(on ? undefined : r.id)}>
-                  <span className={`wk-caret ${on ? 'is-open' : ''}`} />
-                  <span className={`wk-sev is-${r.severity}`} />
-                  <span className="wk-gtitle">{r.title}</span>
-                  <span className="wk-gcount tab">{items.length}</span>
-                </button>
-                {on && (
-                  <>
-                    <p className="wk-why">{r.why.split(/(?<=[.요])\s/)[0]}</p>
-                    <ul>
-                      {items.map((v) => (
-                        <li key={v.n} className={`wk-vrow app-vrow ${focus === v.n ? 'is-focus' : ''}`} data-n={v.n} onClick={() => onFocus(v.n)}>
-                          <span className={`wk-num ${v.severity === 'error' ? 'is-err' : 'is-warn'} tab`}>{v.n}</span>
-                          <span className="wk-found" title={`${v.message} (${v.line}행)`}>
-                            {v.message}
-                          </span>
-                          {!ro && (
-                            <button
-                              type="button"
-                              className="wk-more"
-                              aria-label={`위반 ${v.n} 예외로 두기`}
-                              title="예외로 두기"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                onExcept(v)
-                              }}
-                            >
-                              ⋯
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {excepted.length > 0 && (
-        <section className="wk-ex" aria-label="예외 목록">
-          <h3 className="wk-h">예외 {excepted.length}</h3>
-          {excepted.map(({ finding: v, rec }) => (
-            <div key={`${v.n}`} className="wk-exrow">
-              <div className="wk-exline">
-                <span className={`wk-num ${v.severity === 'error' ? 'is-err' : 'is-warn'} tab`}>{v.n}</span>
-                <span className="wk-gtitle">{RULES.find((r) => r.id === v.ruleId)?.title ?? v.ruleId}</span>
-                {!ro && (
-                  <button type="button" className="wk-btn is-ghost is-sm" aria-label={`예외 ${v.n} 풀기`} onClick={() => onUnexcept(rec)}>
-                    예외 풀기
-                  </button>
-                )}
-              </div>
-              <p className="wk-why">사유 {rec.reason}</p>
+      <div className="k-rbody">
+        <div className="k-sum">
+          <span className={`k-score is-${scoreSev}`}>{cur.score}</span>
+          <span className="k-of">/ 100</span>
+          <dl>
+            <div>
+              <dt className="k-muted">오류</dt>
+              <dd className="k-m">{errors}</dd>
             </div>
-          ))}
-        </section>
+            <div>
+              <dt className="k-muted">경고</dt>
+              <dd className="k-m">{warns}</dd>
+            </div>
+            <div>
+              <dt className="k-muted">예외</dt>
+              <dd className="k-m">{excepted.length}</dd>
+            </div>
+          </dl>
+          <div className="k-sumbar" aria-hidden="true">
+            {errors > 0 && <i className="is-err" style={{ flex: errors / total }} />}
+            {warns > 0 && <i className="is-warn" style={{ flex: warns / total }} />}
+            {excepted.length > 0 && <i style={{ flex: excepted.length / total }} />}
+            {errors + warns + excepted.length === 0 && <i className="is-ok" style={{ flex: 1, background: 'var(--ok)' }} />}
+          </div>
+        </div>
+        {open.length === 0 ? (
+          <div className="k-zero">
+            <b>위반 0</b>
+            <span>{ro ? '구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요.' : '굽기를 켤 수 있어요.'}</span>
+          </div>
+        ) : (
+          <ul className="k-groups">
+            {groups.map(({ r, items }) => {
+              const on = openG === r.id
+              return (
+                <li key={r.id}>
+                  <button type="button" className="k-ghead" aria-expanded={on} onClick={() => setOpenG(on ? undefined : r.id)}>
+                    <Icon name={on ? 'chevD' : 'chevR'} />
+                    <Dot sev={r.severity === 'error' ? 'err' : 'warn'} />
+                    <span className="k-gtitle">{r.title}</span>
+                    <span className="k-gcount k-m">{items.length}</span>
+                  </button>
+                  {on && (
+                    <div className="k-gbody">
+                      <p className="k-why">{r.why.split(/(?<=[.요])\s/)[0]}</p>
+                      <ul>
+                        {items.map((v) => (
+                          <li key={v.n} className={`k-vrow ${focus === v.n ? 'is-focus' : ''}`} data-n={v.n} onClick={() => onFocus(v.n)}>
+                            <span className={`k-num ${v.severity === 'error' ? 'is-err' : 'is-warn'}`}>{v.n}</span>
+                            <span className="k-found" title={`${v.message} (${v.line}행)`}>
+                              {v.message}
+                            </span>
+                            {!ro && (
+                              <button
+                                type="button"
+                                className="k-more"
+                                aria-label={`위반 ${v.n} 예외로 두기`}
+                                title="예외로 두기"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onExcept(v)
+                                }}
+                              >
+                                ⋯
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {excepted.length > 0 && (
+          <section className="k-ex" aria-label="예외 목록">
+            <h3>예외 {excepted.length}</h3>
+            {excepted.map(({ finding: v, rec }) => (
+              <div key={`${v.n}`} className="k-exrow">
+                <div className="k-exline">
+                  <span className={`k-num ${v.severity === 'error' ? 'is-err' : 'is-warn'}`}>{v.n}</span>
+                  <span className="k-gtitle">{RULES.find((r) => r.id === v.ruleId)?.title ?? v.ruleId}</span>
+                  {!ro && (
+                    <Button variant="ghost" small aria-label={`예외 ${v.n} 풀기`} onClick={() => onUnexcept(rec)}>
+                      예외 풀기
+                    </Button>
+                  )}
+                </div>
+                <p className="k-why">사유 {rec.reason}</p>
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
+      {!ro && (
+        <div className="k-rfoot">
+          {fix.fixed > 0 ? (
+            <>
+              <span>
+                <Dot sev={open.length ? 'err' : 'ok'} /> 위반 <span className="k-m">{open.length}</span> 남음
+              </span>
+              <Button variant="primary" disabled={fix.busy} onClick={onFix}>
+                안전한 것 자동 고침({fix.fixed}개)
+              </Button>
+            </>
+          ) : (
+            <span>자동으로 고칠 것 없음</span>
+          )}
+        </div>
       )}
     </>
   )
@@ -154,7 +179,7 @@ const STAGES: { phase: Phase; label: string }[] = [
 function Progress({ phase }: { phase: Phase }) {
   const at = STAGES.findIndex((x) => x.phase === phase)
   return (
-    <ol className="wk-prog">
+    <ol className="k-prog">
       {STAGES.map((x, i) => (
         <li key={x.phase} className={i < at ? 'is-done' : i === at ? 'is-now' : ''}>
           <i />
@@ -173,6 +198,13 @@ interface AiProps {
   onKeys: () => void
 }
 
+const KeySt = ({ has }: { has: boolean }) => (
+  <span className={`k-keyst ${has ? 'is-have' : ''}`}>
+    <Dot sev={has ? 'ok' : undefined} />
+    {has ? '키 됨' : '키 없음'}
+  </span>
+)
+
 function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
   const ro = cur.source === 'fired'
   const lane = (p: Provider) => {
@@ -180,40 +212,40 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
     const hasKey = !!L.keys[p]
     const made = st.s === 'done' ? versions.find((v) => v.id === st.versionId) : undefined
     return (
-      <div className="wk-lane" key={p}>
-        <div className="wk-lane-head">
+      <div className="k-lane" key={p}>
+        <div className="k-lane-head">
           <b>{LANE_OF[p]}</b>
-          <span className="wk-muted">{MODEL_OF[p]}</span>
-          <span className="wk-keyst">{hasKey ? '키 됨' : '키 없음'}</span>
+          <span className="k-model">{MODEL_OF[p]}</span>
+          <KeySt has={hasKey} />
         </div>
         {!hasKey && L.have.length > 0 && (
-          <button type="button" className="wk-btn is-sm is-accent" onClick={onKeys}>
+          <Button small icon="key" onClick={onKeys}>
             키 넣기
-          </button>
+          </Button>
         )}
         {st.s === 'run' && <Progress phase={st.phase} />}
         {made && (
-          <div className="wk-result">
-            <span className="tab">
+          <div className="k-result">
+            <span>
               <b>{made.score}</b>점
             </span>
-            <span className="wk-muted">
+            <span className="k-muted">
               남은 {openFindings(made).length}
               {made.meta ? ` · ${(made.meta.ms / 1000).toFixed(1)}초` : ''}
             </span>
           </div>
         )}
         {st.s === 'fail' && (
-          <div className="wk-fail" role="alert">
+          <div className="k-fail" role="alert">
             <span>{errorLine(st.kind)}</span>
             {st.kind === 'bad-key' && (
-              <button type="button" className="wk-btn is-sm" onClick={onKeys}>
+              <Button small onClick={onKeys}>
                 키 확인
-              </button>
+              </Button>
             )}
-            <button type="button" className="wk-btn is-sm" disabled={ro || L.running} onClick={() => L.run([p])}>
+            <Button small disabled={ro || L.running} onClick={() => L.run([p])}>
               다시
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -221,26 +253,26 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
   }
   if (L.loaded && L.have.length === 0) {
     const none = (name: string, p: Provider) => (
-      <div className="wk-lane" key={p}>
-        <div className="wk-lane-head">
+      <div className="k-lane" key={p}>
+        <div className="k-lane-head">
           <b>{name}</b>
-          <span className="wk-muted">{MODEL_OF[p]}</span>
-          <span className="wk-keyst">키 없음</span>
+          <span className="k-model">{MODEL_OF[p]}</span>
+          <KeySt has={false} />
         </div>
-        <p className="wk-note">키를 넣으면 AI 가 나머지를 고쳐요</p>
+        <p className="k-note">키를 넣으면 AI 가 나머지를 고쳐요</p>
       </div>
     )
     return (
       <>
         {none('Claude', 'anthropic')}
         {none('GPT', 'openai')}
-        <button type="button" className="wk-btn is-block is-accent" onClick={onKeys}>
+        <Button variant="primary" block icon="key" onClick={onKeys}>
           키 넣기
-        </button>
-        <p className="wk-note">키 없이도 자동 고침과 직접 고침으로 굽기까지 갈 수 있어요</p>
-        <label className="wk-field is-off">
+        </Button>
+        <p className="k-note">키 없이도 자동 고침과 직접 고침으로 굽기까지 갈 수 있어요</p>
+        <label className="k-label">
           <span>요청</span>
-          <div className="wk-input">{DEFAULT_REQUEST}</div>
+          <div className="k-input is-off">{DEFAULT_REQUEST}</div>
         </label>
       </>
     )
@@ -251,25 +283,25 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
   return (
     <>
       {PROVIDERS.map(lane)}
-      <label className="wk-field">
+      <label className="k-label">
         <span>요청</span>
-        <div className="wk-input">{DEFAULT_REQUEST}</div>
+        <div className="k-input is-off">{DEFAULT_REQUEST}</div>
       </label>
-      <label className="wk-field">
+      <label className="k-label">
         <span>덧붙일 말</span>
-        <textarea className="wk-input app-extra" rows={2} placeholder="선택" value={L.extra} disabled={ro || L.running} onChange={(e) => L.setExtra(e.target.value)} />
+        <textarea className="k-input" rows={2} placeholder="선택" value={L.extra} disabled={ro || L.running} onChange={(e) => L.setExtra(e.target.value)} />
       </label>
       {L.running ? (
-        <button type="button" className="wk-btn is-block" onClick={L.stop}>
+        <Button block onClick={L.stop}>
           멈추기
-        </button>
+        </Button>
       ) : (
-        <button type="button" className="wk-btn is-block is-accent" disabled={ro || none || !L.loaded} onClick={() => L.run(L.have)}>
+        <Button variant="primary" block icon="spark" disabled={ro || none || !L.loaded} onClick={() => L.run(L.have)}>
           {label}
-        </button>
+        </Button>
       )}
-      {ro && <p className="wk-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
-      {!ro && none && <p className="wk-note">남은 위반이 없어요</p>}
+      {ro && <p className="k-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
+      {!ro && none && <p className="k-note">남은 위반이 없어요</p>}
     </>
   )
 }
@@ -297,30 +329,32 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
   const locked = cur.source === 'fired'
   return (
     <>
-      <div className="wk-codebar">
+      <div className="k-codebar">
         {editing ? (
-          <span className="wk-muted">직접 고치는 중</span>
+          <span className="k-muted">직접 고치는 중</span>
         ) : canDiff ? (
-          <div className="wk-seg">
-            <button type="button" className={diff ? '' : 'is-on'} onClick={() => setDiff(false)}>
-              코드
-            </button>
-            <button type="button" className={diff ? 'is-on' : ''} onClick={() => setDiff(true)}>
-              원본과 비교
-            </button>
-          </div>
+          <Seg
+            label="코드 보기 방식"
+            small
+            value={diff ? 'diff' : 'code'}
+            onChange={(v) => setDiff(v === 'diff')}
+            options={[
+              { value: 'code', label: '코드' },
+              { value: 'diff', label: '원본과 비교' },
+            ]}
+          />
         ) : (
-          <span className="wk-muted">{cur.source === 'original' ? '원본' : '지금 판'}</span>
+          <span className="k-muted">{cur.source === 'original' ? '원본' : '지금 판'}</span>
         )}
-        <span className="wk-grow" />
+        <span className="k-grow" />
         {!editing && !locked && (
-          <button type="button" className="wk-btn is-sm" onClick={() => setDraft(cur.code)}>
+          <Button small onClick={() => setDraft(cur.code)}>
             고치기
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="wk-btn is-sm"
+        <Button
+          small
+          icon={copied ? 'check' : 'copy'}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(cur.code)
@@ -333,38 +367,34 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
           }}
         >
           {copied ? '복사됨' : '복사'}
-        </button>
+        </Button>
       </div>
       {editing && (
         <>
-          <textarea
-            className="app-edit"
-            aria-label="코드 편집"
-            spellCheck={false}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <p className="wk-note">「새 판으로」를 누르면 「직접 고침」 판을 만들고 바로 다시 검사해요</p>
-          <div className="wk-sheet-actions">
-            <button type="button" className="wk-btn" disabled={saving} onClick={() => setDraft(null)}>
+          <textarea className="k-edit" aria-label="코드 편집" spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <p className="k-note">「새 판으로」를 누르면 「직접 고침」 판을 만들고 바로 다시 검사해요</p>
+          <div className="k-modal-actions">
+            <Button disabled={saving} onClick={() => setDraft(null)}>
               취소
-            </button>
-            <button type="button" className="wk-btn is-primary" disabled={saving || draft === cur.code || !draft.trim()} onClick={onSave}>
+            </Button>
+            <Button variant="primary" disabled={saving || draft === cur.code || !draft.trim()} onClick={onSave}>
               새 판으로
-            </button>
+            </Button>
           </div>
         </>
       )}
-      {!editing && <pre className="wk-code">
-        {lines.map((l, i) => (
-          <div key={i} className={`wk-cl is-${l.k}`}>
-            <span className="wk-ln">{i + 1}</span>
-            <span className="wk-mark">{l.k === 'del' ? '-' : l.k === 'add' ? '+' : ' '}</span>
-            {l.s || ' '}
-          </div>
-        ))}
-      </pre>}
-      {locked && <p className="wk-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
+      {!editing && (
+        <pre className="k-code">
+          {lines.map((l, i) => (
+            <div key={i} className={`k-cl is-${l.k}`}>
+              <span className="k-ln">{i + 1}</span>
+              <span className="k-mark">{l.k === 'del' ? '-' : l.k === 'add' ? '+' : ' '}</span>
+              {l.s || ' '}
+            </div>
+          ))}
+        </pre>
+      )}
+      {locked && <p className="k-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
     </>
   )
 }
@@ -382,26 +412,42 @@ interface RightProps extends CheckProps {
   onSave: () => void
 }
 
+const TABS: { value: Tab; label: string; icon: 'checks' | 'spark' | 'code' }[] = [
+  { value: 'check', label: '검사', icon: 'checks' },
+  { value: 'ai', label: 'AI', icon: 'spark' },
+  { value: 'code', label: '코드', icon: 'code' },
+]
+
 export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, ...c }: RightProps) {
-  const tabs: [Tab, string][] = [
-    ['check', '검사'],
-    ['ai', 'AI'],
-    ['code', '코드'],
-  ]
+  const n = openFindings(c.cur).length
   return (
-    <aside className="wk-right">
-      <div className="wk-tabs" role="tablist">
-        {tabs.map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>
-            {l}
-          </button>
-        ))}
-      </div>
-      <div className="wk-rbody">
-        {tab === 'check' && <Check {...c} />}
-        {tab === 'ai' && <Ai cur={c.cur} versions={versions} lanes={lanes} onKeys={onKeys} />}
-        {tab === 'code' && <Code cur={c.cur} original={original} draft={draft} setDraft={setDraft} saving={saving} onSave={onSave} />}
-      </div>
-    </aside>
+    <Panel
+      title={TABS.find((t) => t.value === tab)!.label}
+      icon={tab === 'check' ? 'sliders' : tab === 'ai' ? 'spark' : 'code'}
+      count={tab === 'check' ? n : undefined}
+      className="k-right"
+      right={
+        <div className="k-seg" role="tablist" aria-label="오른쪽 패널">
+          {TABS.map((t) => (
+            <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} className={tab === t.value ? 'is-on' : ''} onClick={() => setTab(t.value)}>
+              <Icon name={t.icon} />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {tab === 'check' && <Check {...c} />}
+      {tab === 'ai' && (
+        <div className="k-rbody">
+          <Ai cur={c.cur} versions={versions} lanes={lanes} onKeys={onKeys} />
+        </div>
+      )}
+      {tab === 'code' && (
+        <div className="k-rbody">
+          <Code cur={c.cur} original={original} draft={draft} setDraft={setDraft} saving={saving} onSave={onSave} />
+        </div>
+      )}
+    </Panel>
   )
 }

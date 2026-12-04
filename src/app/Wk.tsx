@@ -1,24 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, navigate } from '../router'
 import { analyzeCode, autofixCode } from '../lint/client'
 import type { Finding } from '../lint/analyze'
 import defaultTokens from '../lint/vendor/default-tokens.css?raw'
 import { SOURCE_NAME as NAME, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
 import { getWork, listVersions, type ExceptionRec, type Version, type Work } from '../store/db'
-import { addExceptions, canFire, openFindings, removeException } from '../store/exceptions'
+import { addExceptions, canFire, exceptedFindings, openFindings, removeException } from '../store/exceptions'
 import { addVersion, fireVersion, forkVersion, isProtected, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
-import '../wire/wk/wk.css'
-import './app.css'
+import './theme.css'
+import './kit.css'
+import './wk.css'
 import { Frame, analysisOf } from './Frame'
 import { createExampleWork } from './Hm'
 import { Right, type Tab } from './Panels'
+import { Icon, type IconName } from './icons'
+import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScore } from './kit'
+import { ago } from './time'
+import { RULES } from '../lint/vendor/rules/rules.ts'
 import { useLanes } from './useLanes'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
 const WIDTHS = [390, 768, 1280]
 const GAP = 40
 const STEPS = ['가져오기', '다듬기', '굽기']
-const TAG: Record<Version['source'], string> = { original: '원', autofix: '자', 'lane:claude': 'C', 'lane:gpt': 'G', manual: '수', fired: '굽' }
+const ICON: Record<Version['source'], IconName> = { original: 'clip', autofix: 'wand', 'lane:claude': 'spark', 'lane:gpt': 'spark', manual: 'code', fired: 'flame' }
 
 const depthOf = (v: Version, byId: Map<string, Version>) => {
   let d = 0
@@ -27,17 +32,17 @@ const depthOf = (v: Version, byId: Map<string, Version>) => {
 }
 
 function useCanvasWidth() {
-  const ref = useRef<HTMLElement>(null)
+  // 콜백 ref: 캔버스는 작업을 읽은 뒤에야 그려지므로 그때 붙여서 잰다
+  const [el, setEl] = useState<HTMLElement | null>(null)
   const [w, setW] = useState(900)
   useEffect(() => {
-    const el = ref.current
     if (!el) return
     const ro = new ResizeObserver(() => setW(el.clientWidth))
     ro.observe(el)
     setW(el.clientWidth)
     return () => ro.disconnect()
-  }, [])
-  return [ref, w] as const
+  }, [el])
+  return [setEl, w] as const
 }
 
 function readView(versions: Version[], work: Work): string[] {
@@ -53,6 +58,7 @@ export function Wk({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>('check')
   const [pins, setPins] = useState(true)
   const [focus, setFocus] = useState<number | null>(null)
+  const [openRule, setOpenRule] = useState<string | undefined>()
   const [widths, setWidths] = useState<Record<string, number>>({})
   const [fix, setFix] = useState<{ fixed: number; text: string; busy: boolean }>({ fixed: 0, text: '', busy: true })
   const [editing, setEditing] = useState(false)
@@ -241,20 +247,21 @@ export function Wk({ id }: { id: string }) {
 
   if (missing) {
     return (
-      <div className="wk">
-        <header className="wk-tb">
-          <Link to="/" className="wk-btn is-ghost app-link">
-            홈
+      <div className="kiln-app k-wk">
+        <header className="k-top">
+          <Link to="/" className="k-brand">
+            <Icon name="kiln" />
+            Kiln<span className="k-sr"> 홈</span>
           </Link>
         </header>
-        <div className="app-missing">
+        <div className="k-missing">
           <b>작업을 찾을 수 없어요</b>
-          <p>이 기기에 저장된 작업이 아니거나 삭제된 작업이에요.</p>
+          <p className="k-note">이 기기에 저장된 작업이 아니거나 삭제된 작업이에요.</p>
         </div>
       </div>
     )
   }
-  if (!work || !cur) return <div className="wk" aria-busy="true" />
+  if (!work || !cur) return <div className="kiln-app k-wk" aria-busy="true" />
 
   const shown = view.map((v) => byId.get(v)).filter((v): v is Version => !!v)
   const open = openFindings(cur)
@@ -267,155 +274,262 @@ export function Wk({ id }: { id: string }) {
   const total = shown.reduce((s, v) => s + wOf(v.id), 0) + GAP * (shown.length - 1)
   const zoom = Math.min(1, (canvasW - 64) / total)
   const side = shown.length > 1
+  const checkSev = !parsed ? undefined : parse.err || errors ? 'err' : open.length ? 'warn' : 'ok'
+  const checkText = !parsed ? '검사 중' : parse.err ? '코드를 읽지 못함' : `검사 끝 · 위반 ${open.length}`
+  const keyText = (p: 'anthropic' | 'openai') => (!lanes.loaded ? '키 확인 중' : lanes.keys[p] ? '키 있음' : '키 없음')
+  const widthSeg = (v: Version) => (
+    <div className="k-seg" role="group" aria-label="폭">
+      {WIDTHS.map((x) => (
+        <button key={x} type="button" className={wOf(v.id) === x ? 'is-on' : ''} aria-pressed={wOf(v.id) === x} onClick={() => setWidths({ ...widths, [v.id]: x })}>
+          <span className="k-m">{x}</span>
+        </button>
+      ))}
+    </div>
+  )
 
   return (
-    <div className="wk">
-      <header className="wk-tb">
-        <Link to="/" className="wk-btn is-ghost app-link">
-          홈
+    <div className="kiln-app k-wk">
+      <header className="k-top">
+        <Link to="/" className="k-brand">
+          <Icon name="kiln" />
+          Kiln<span className="k-sr"> 홈</span>
         </Link>
-        <span className="wk-sep" />
-        {editing ? (
-          <input
-            className="wk-name app-rename"
-            aria-label="작업 이름"
-            defaultValue={work.name}
-            autoFocus
-            onBlur={async (e) => {
-              const v = e.target.value.trim()
-              setEditing(false)
-              if (v && v !== work.name) setWork(await renameWork(work, v))
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          />
-        ) : (
-          <button type="button" className="wk-name app-namebtn" onClick={() => setEditing(true)}>
-            {work.name}
-          </button>
-        )}
-        <ol className="wk-steps" aria-label="단계">
+        <ol className="k-steps" aria-label="단계">
           {STEPS.map((s, i) => (
             <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
-              <i />
+              <i>{i + 1}</i>
               {s}
             </li>
           ))}
         </ol>
-        <span className="wk-grow" />
-        <span className="wk-badge">
-          <b className="tab">{cur.score}</b>점<em>오류 {errors}</em>
-          <em>경고 {open.length - errors}</em>
-        </span>
-        <span className="wk-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
-          <button type="button" className={`wk-btn is-primary ${fireOk ? '' : 'is-off'}`} disabled={!fireOk} onClick={() => setFireOpen(true)}>
-            {fired ? '굽기 완료' : '굽기'}
-          </button>
-          {tip && !fireOk && !fired && <span className="wk-tip">{open.length > 0 ? `위반 ${open.length}개 남음` : parse?.err ? '코드를 읽지 못해요' : '검사 중'}</span>}
-        </span>
-      </header>
-      <div className="wk-body">
-        <aside className="wk-left">
-          <section>
-            <h2 className="wk-h">
-              판 <span className="wk-h-aside">{versions.length}</span>
-            </h2>
-            <ul className="wk-vlist">
-              {versions.map((v) => (
-                <li
-                  key={v.id}
-                  className={`app-vitem ${cur.id === v.id ? 'is-cur' : ''}`}
-                  style={{ paddingLeft: 12 + depthOf(v, byId) * 12 }}
-                  onClick={(e) => pick(v, e.shiftKey)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${NAME[v.source]} ${v.score}점`}
-                  onKeyDown={(e) => e.key === 'Enter' && pick(v, e.shiftKey)}
-                >
-                  <span className={`wk-src is-${v.source}`}>{TAG[v.source]}</span>
-                  <span className="wk-vname">{NAME[v.source]}</span>
-                  {shown.length > 1 && view.includes(v.id) && <span className="wk-onc" title="캔버스에 보임" />}
-                  <span className="wk-vscore tab">{v.score}</span>
-                  {isProtected(v) ? (
-                    v.source === 'fired' ? (
-                      <svg className="app-lock" width="10" height="11" viewBox="0 0 10 11" role="img" aria-label="잠금">
-                        <rect x="1" y="5" width="8" height="5.5" rx="1" fill="currentColor" />
-                        <path d="M3 5V3.5a2 2 0 014 0V5" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                      </svg>
-                    ) : null
-                  ) : (
-                    <button
-                      type="button"
-                      className="app-vdel"
-                      aria-label={`${NAME[v.source]} ${v.score}점 판 삭제`}
-                      title="판 삭제"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setDelTarget(v)
-                      }}
-                    >
-                      ×
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <p className="wk-hint">Shift 로 둘 이상 고르면 나란히 보여요</p>
-          </section>
-          <section>
-            <h2 className="wk-h">기준</h2>
-            <div className="wk-row is-link">
-              <span>토큰 묶음</span>
-              <span className="wk-muted">하네스 기본</span>
-            </div>
-          </section>
-        </aside>
-        <main className="wk-canvas" aria-label="캔버스" ref={canvasRef}>
-          <div className="wk-float">
-            <button type="button" className={`wk-btn is-sm ${pins ? 'is-on' : ''}`} aria-pressed={pins} onClick={() => setPins(!pins)}>
-              핀
-            </button>
-            <span className="wk-muted">{Math.round(zoom * 100)}%</span>
+        <div className="k-addr">
+          <Dot sev={checkSev} />
+          <div className="k-path">
+            {editing ? (
+              <input
+                className="k-name k-rename"
+                aria-label="작업 이름"
+                defaultValue={work.name}
+                autoFocus
+                onBlur={async (e) => {
+                  const v = e.target.value.trim()
+                  setEditing(false)
+                  if (v && v !== work.name) setWork(await renameWork(work, v))
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              />
+            ) : (
+              <button type="button" className="k-name k-namebtn" title="이름 바꾸기" onClick={() => setEditing(true)}>
+                {work.name}
+              </button>
+            )}
+            <span>/</span>
+            <span>{NAME[cur.source]}</span>
           </div>
-          <div className="wk-frames" style={{ zoom, gap: GAP }}>
-            {shown.map((v) => (
-              <section key={v.id} className="wk-frame-wrap" style={{ width: wOf(v.id) }}>
-                <div className="wk-fhead">
-                  <b>{NAME[v.source]}</b>
-                  <span className="wk-muted tab">{v.score}점</span>
-                  {v.meta && (
-                    <span className="wk-muted tab" title={`${v.meta.model} · 토큰 ${v.meta.tokens}`}>
-                      {(v.meta.ms / 1000).toFixed(1)}초
-                    </span>
-                  )}
-                  {v.source === 'fired' && <span className="wk-chip">읽기 전용</span>}
-                  <span className="wk-grow" />
-                  {v.source === 'fired' && (
-                    <button type="button" className="wk-btn is-sm" onClick={fork}>
-                      여기서 새 판
-                    </button>
-                  )}
-                  {side && (
-                    <button type="button" className="wk-btn is-sm" onClick={() => pick(v, false)}>
-                      이 판으로
-                    </button>
-                  )}
-                  <span className="wk-seg is-sm" role="group" aria-label="폭">
-                    {WIDTHS.map((x) => (
-                      <button key={x} type="button" className={wOf(v.id) === x ? 'is-on' : ''} onClick={() => setWidths({ ...widths, [v.id]: x })}>
-                        {x}
-                      </button>
-                    ))}
-                  </span>
-                </div>
-                <div className="wk-frame app-frame">
-                  <Frame version={v} width={wOf(v.id)} pins={pins} focus={focus} onPin={onPin} onShowCode={() => setTab('code')} />
-                </div>
-              </section>
-            ))}
+        </div>
+        <div className="k-right-tools">
+          <div className="k-badge">
+            <span>
+              점수 <b className={`k-m is-${sevOfScore(cur.score)}`}>{cur.score}</b>
+            </span>
+            <span>
+              위반 <b className="k-m">{open.length}</b>
+            </span>
+            <span>
+              <Dot sev="err" />
+              <b className="k-m">{errors}</b>
+              <Dot sev="warn" />
+              <b className="k-m">{open.length - errors}</b>
+            </span>
+          </div>
+          <span className="k-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
+            <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)}>
+              {fired ? '굽기 완료' : '굽기'}
+            </Button>
+            {tip && !fireOk && !fired && <span className="k-tip">{open.length > 0 ? `위반 ${open.length}개 남음` : parse?.err ? '코드를 읽지 못해요' : '검사 중'}</span>}
+          </span>
+        </div>
+      </header>
+      <div className="k-main">
+        <aside className="k-left">
+          <Panel title="판" icon="layers" count={versions.length} className="k-boards">
+            <div className="k-pb">
+              <ul className="k-vlist">
+                {versions.map((v) => {
+                  const depth = depthOf(v, byId)
+                  const vo = openFindings(v)
+                  const ve = vo.filter((f) => f.severity === 'error').length
+                  return (
+                    <li
+                      key={v.id}
+                      className={`k-vitem ${cur.id === v.id ? 'is-cur' : ''} ${depth > 0 ? 'is-child' : ''}`}
+                      style={{ marginLeft: depth > 0 ? 12 + (depth - 1) * 10 : 0 }}
+                      onClick={(e) => pick(v, e.shiftKey)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${NAME[v.source]} ${v.score}점`}
+                      onKeyDown={(e) => e.key === 'Enter' && pick(v, e.shiftKey)}
+                    >
+                      <div className="k-vl1">
+                        <Dot sev={sevOfScore(v.score)} />
+                        <span className="k-vname">{NAME[v.source]}</span>
+                        {shown.length > 1 && view.includes(v.id) && <span className="k-onc" title="캔버스에 보임" />}
+                        <span className="k-vscore k-m">
+                          {v.score}
+                          <small>점</small>
+                        </span>
+                      </div>
+                      <div className="k-vl2">
+                        <span className={`k-src is-${v.source}`}>
+                          <Icon name={ICON[v.source]} size="s" />
+                        </span>
+                        <span className="k-sub">
+                          위반 <b className="k-m">{vo.length}</b>
+                          {vo.length > 0 && (
+                            <>
+                              <Dot sev="err" />
+                              <span className="k-m">{ve}</span>
+                              <Dot sev="warn" />
+                              <span className="k-m">{vo.length - ve}</span>
+                            </>
+                          )}
+                        </span>
+                        <span className="k-t">{ago(v.createdAt)}</span>
+                        {isProtected(v) ? (
+                          v.source === 'fired' ? <Icon name="lock" size="xs" className="k-lockic" /> : null
+                        ) : (
+                          <button
+                            type="button"
+                            className="k-vdel"
+                            aria-label={`${NAME[v.source]} ${v.score}점 판 삭제`}
+                            title="판 삭제"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setDelTarget(v)
+                            }}
+                          >
+                            <Icon name="close" size="xs" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+              <p className="k-hint">
+                <span className="k-kbd">Shift</span>
+                로 둘 이상 고르면 나란히 보여요
+              </p>
+            </div>
+          </Panel>
+          <Panel title="기준" icon="sliders" className="k-base">
+            <div className="k-pb">
+              <div className="k-field">
+                토큰 묶음
+                <span className="k-val">하네스 기본</span>
+              </div>
+              <div className="k-field">
+                규칙
+                <span className="k-val k-m">{RULES.length}</span>
+              </div>
+              <div className="k-field">
+                예외
+                <span className="k-val k-m">{exceptedFindings(cur).length}</span>
+              </div>
+              <div className="k-sec">미리보기</div>
+              <div className="k-field">
+                핀 표시
+                <span className="k-val">
+                  <Switch on={pins} onChange={setPins} label="핀 표시" />
+                </span>
+              </div>
+            </div>
+          </Panel>
+        </aside>
+        <main className="k-canvas" aria-label="캔버스" ref={canvasRef}>
+          <div className="k-scroll">
+            <div className="k-frames" style={{ zoom, gap: GAP }}>
+              {shown.map((v) => (
+                <section key={v.id} className="k-frame-wrap" style={{ width: wOf(v.id) }}>
+                  <div className="k-fhead">
+                    <Dot sev={sevOfScore(v.score)} />
+                    <b>{NAME[v.source]}</b>
+                    <span className="k-m">{v.score}점</span>
+                    <span className="k-m">{wOf(v.id)}</span>
+                    {v.meta && (
+                      <span className="k-m" title={`${v.meta.model} · 토큰 ${v.meta.tokens}`}>
+                        {(v.meta.ms / 1000).toFixed(1)}초
+                      </span>
+                    )}
+                    {v.source === 'fired' && <span className="k-chip">읽기 전용</span>}
+                    <span className="k-grow" />
+                    {v.source === 'fired' && (
+                      <Button small onClick={fork}>
+                        여기서 새 판
+                      </Button>
+                    )}
+                    {side && (
+                      <>
+                        <Button small onClick={() => pick(v, false)}>
+                          이 판으로
+                        </Button>
+                        {widthSeg(v)}
+                      </>
+                    )}
+                  </div>
+                  <div className="k-frame">
+                    <Frame version={v} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} onPin={onPin} onShowCode={() => setTab('code')} />
+                  </div>
+                </section>
+              ))}
+            </div>
+          </div>
+          <div className="k-pill" role="toolbar" aria-label="캔버스 도구">
+            <button type="button" className={`k-pb2 ${pins ? 'is-on' : ''}`} aria-pressed={pins} onClick={() => setPins(!pins)}>
+              <Icon name="pin" />
+              핀 <span className="k-m">{open.length}</span>
+            </button>
+            {!side && (
+              <>
+                <i className="k-psep" />
+                {widthSeg(cur)}
+              </>
+            )}
+            <i className="k-psep" />
+            <span className="k-zoom k-m">{Math.round(zoom * 100)}%</span>
+            <i className="k-psep" />
+            <span className="k-legend">
+              <span>
+                <Dot sev="err" />
+                오류
+              </span>
+              <span>
+                <Dot sev="warn" />
+                경고
+              </span>
+            </span>
           </div>
         </main>
-        <Right versions={versions} lanes={lanes} onKeys={goKeys} cur={cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} />
+        <Right versions={versions} lanes={lanes} onKeys={goKeys} cur={cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} />
       </div>
+      <StatusBar
+        right={
+          <>
+            <StatusItem dot={lanes.keys.anthropic ? 'ok' : undefined}>Claude {keyText('anthropic')}</StatusItem>
+            <StatusItem dot={lanes.keys.openai ? 'ok' : undefined}>GPT {keyText('openai')}</StatusItem>
+            <StatusSep />
+            <StatusItem icon="sliders">하네스 기본</StatusItem>
+          </>
+        }
+      >
+        <StatusItem icon={saving ? undefined : 'check'}>{saving ? '저장 중' : '이 기기에 저장됨'}</StatusItem>
+        <StatusSep />
+        <StatusItem dot={checkSev}>{checkText}</StatusItem>
+        <StatusSep />
+        <StatusItem icon="monitor">
+          미리보기 <span className="k-m">{wOf(cur.id)}</span>
+        </StatusItem>
+      </StatusBar>
       {exTarget && <ExceptionSheet target={exTarget} sameRule={cur.violations.filter((f) => f.ruleId === exTarget.ruleId).length} onClose={() => setExTarget(null)} onSubmit={except} />}
       {fireOpen && <FireSheet workName={work.name} cur={cur} busy={saving} onClose={() => setFireOpen(false)} onFire={fire} />}
       {delTarget && <DeleteVersionSheet version={delTarget} onClose={() => setDelTarget(null)} onDelete={dropVersion} />}
