@@ -192,7 +192,7 @@ try {
   await page.goto(base + '/settings', { waitUntil: 'networkidle' })
   await page.getByText(/^\d+개$/).first().waitFor()
   ok((await page.getByText('이 기기 데이터 지우기', { exact: true }).count()) >= 1, '설정에 「이 기기 데이터 지우기」')
-  ok((await page.getByText('키').count()) === 0 || (await page.locator('#keys').count()) === 0, '키 구역은 만들지 않음')
+  ok((await page.locator('#keys').count()) === 1, '설정에 키 구역(M2-c)')
   await shot('13-settings')
   await page.getByRole('button', { name: '이 기기 데이터 지우기' }).click()
   const cs = page.getByRole('alertdialog', { name: '이 기기 데이터 지우기' })
