@@ -17,7 +17,7 @@ const problems = []
 page.on('pageerror', (e) => problems.push(`pageerror ${e}`))
 page.on('console', (m) => m.type() === 'error' && problems.push(`console ${m.text()}`))
 const shot = (n) => page.screenshot({ path: join(out, n + '.png') })
-const pins = () => page.locator('.k-pin').count()
+const pins = () => page.evaluate(() => [...document.querySelectorAll('.k-pin')].reduce((s, e) => s + Number(e.dataset.count), 0))
 
 try {
   await page.goto(base + '/w/example', { waitUntil: 'networkidle' })
@@ -32,7 +32,7 @@ try {
   await shot('02-pin-focus')
 
   await page.getByRole('button', { name: /안전한 것 자동 고침/ }).click()
-  await page.waitForFunction(() => document.querySelectorAll('.k-pin').length === 14, null, { timeout: 30000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('.k-pin')].reduce((s, e) => s + Number(e.dataset.count), 0) === 14, null, { timeout: 30000 })
   await page.waitForTimeout(400)
   await shot('03-autofix')
 

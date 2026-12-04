@@ -385,34 +385,65 @@
   inset: 0;
   pointer-events: none;
 }
-.k-wk .k-pins {
-  position: absolute;
-  display: flex;
-  gap: 2px;
-  pointer-events: none;
-}
-/* 핀: 오류는 장미, 경고는 노랑. 초점 핀은 중립 검정에 흰 테 */
+/* 핀: 오류는 장미, 경고는 노랑. 초점 핀은 중립 검정에 흰 테.
+   핀 칸(button)은 배치 계산이 정한 크기로 고정하고, 안의 알약은 요소 모서리 쪽으로 붙인다 */
 .k-wk .k-pin {
+  position: absolute;
   pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+.k-wk .k-pin.is-left {
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+}
+.k-wk .k-pin-n,
+.k-wk .k-pin-more {
   display: grid;
   place-items: center;
-  min-width: 16px;
   height: 16px;
-  padding: 0 3px;
-  border: 0;
-  border-radius: 8px;
   font: 600 9px / 1 var(--mono);
   letter-spacing: -0.04em;
+  transition: transform var(--ease), opacity var(--ease);
+}
+.k-wk .k-pin-n {
+  order: 2;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 8px;
   color: #fff;
   background: var(--err);
   box-shadow: 0 0 0 1.5px #fff, 0 1px 4px #11111466;
-  transition: opacity var(--ease), transform var(--ease);
 }
-.k-wk .k-pin.is-warn {
+.k-wk .k-pin.is-left .k-pin-n {
+  order: 0;
+}
+.k-wk .k-pin.is-warn .k-pin-n {
   background: var(--warn);
   color: #2b2410;
 }
-.k-wk .k-pin.is-dot {
+.k-wk .k-pin-more {
+  order: 1;
+  margin: 0 -6px 0 0;
+  padding: 0 8px 0 5px;
+  border-radius: 8px 0 0 8px;
+  background: #fff;
+  color: #3a3a3a;
+  box-shadow: 0 1px 4px #11111440;
+}
+.k-wk .k-pin.is-left .k-pin-more {
+  order: 1;
+  margin: 0 0 0 -6px;
+  padding: 0 5px 0 8px;
+  border-radius: 0 8px 8px 0;
+}
+.k-wk .k-pin.is-dot .k-pin-n {
   min-width: 10px;
   width: 10px;
   height: 10px;
@@ -421,12 +452,18 @@
   border-radius: 50%;
   box-shadow: 0 0 0 1.5px #fff, 0 1px 3px #11111440;
 }
-.k-wk .k-pin:hover {
+.k-wk .k-pin:hover .k-pin-n {
   transform: scale(1.12);
 }
+.k-wk .k-pin:focus-visible {
+  outline: 2px solid var(--sel);
+  outline-offset: 1px;
+  border-radius: 10px;
+}
 .k-wk .k-pin.is-focus {
-  position: relative;
   z-index: 5;
+}
+.k-wk .k-pin.is-focus .k-pin-n {
   min-width: 20px;
   height: 20px;
   border-radius: 10px;
@@ -1033,4 +1070,13 @@
   padding: 48px;
   display: grid;
   gap: 6px;
+}
+.k-wk .k-pin.is-focus .k-pin-more {
+  margin-right: 4px;
+  padding-right: 6px;
+  border-radius: 8px;
+}
+.k-wk .k-pin.is-focus.is-left .k-pin-more {
+  margin: 0 0 0 4px;
+  padding: 0 6px;
 }

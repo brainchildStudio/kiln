@@ -50,8 +50,8 @@ try {
     }
   })
   ok(isolated === 'blocked', '부모에서 iframe 문서에 접근할 수 없음')
-  const pinCount = await page.locator('.k-pin').count()
-  ok(pinCount === 42, `핀 42개 (실제 ${pinCount})`)
+  const pinCount = await page.evaluate(() => [...document.querySelectorAll('.k-pin')].reduce((s, e) => s + Number(e.dataset.count), 0))
+  ok(pinCount === 42, `핀 무더기가 담은 위반 42개 (실제 ${pinCount})`)
   const groupSum = async () => (await page.locator('.k-gcount').allTextContents()).reduce((s, t) => s + Number(t), 0)
   ok((await groupSum()) === 42, '위반 목록 합계 42')
   ok((await page.locator('.k-score').textContent()) === '0', '원본 점수 0')
@@ -59,6 +59,7 @@ try {
 
   // 3 핀과 목록 초점
   await page.locator('.k-pin').nth(3).click()
+  await page.waitForTimeout(300)
   const n = await page.locator('.k-pin.is-focus').getAttribute('data-pin')
   ok(await page.locator(`.k-vrow.is-focus[data-n="${n}"]`).count() === 1, `핀 ${n} 을 누르면 목록의 같은 줄에 초점`)
   await shot('03-pin-focus')
@@ -72,7 +73,7 @@ try {
   ok((await fixBtn.textContent()).includes('28개'), '자동 고침 버튼 28개')
   await fixBtn.click()
   await page.waitForFunction(() => document.querySelectorAll('.k-vlist li').length === 2)
-  await page.waitForFunction(() => document.querySelectorAll('.k-pin').length === 14, null, { timeout: 30000 })
+  await page.waitForFunction(() => [...document.querySelectorAll('.k-pin')].reduce((s, e) => s + Number(e.dataset.count), 0) === 14, null, { timeout: 30000 })
   ok((await groupSum()) === 14, '자동 고침 뒤 남은 위반 14')
   ok((await page.locator('.k-vlist li').allTextContents()).join('|').includes('자동 고침'), '판 목록에 자동 고침 판')
   const score = Number(await page.locator('.k-score').textContent())
@@ -89,7 +90,7 @@ try {
   await page.getByRole('tab', { name: '검사' }).click()
   await page.locator('.k-vlist li').first().click({ modifiers: ['Shift'] })
   await page.waitForFunction(() => document.querySelectorAll('iframe').length === 2)
-  await page.locator('.k-pin').nth(20).waitFor({ timeout: 30000 })
+  await page.locator('.k-pin').nth(8).waitFor({ timeout: 30000 })
   await shot('06-side-by-side')
   await page.locator('.k-vlist li').nth(1).click()
 

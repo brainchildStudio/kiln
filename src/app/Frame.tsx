@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { analyzeCode } from '../lint/client'
-import type { Analysis, Finding } from '../lint/analyze'
+import type { Analysis } from '../lint/analyze'
 import { buildPreview, type Built } from '../preview/srcdoc'
 import type { Version } from '../store/db'
 import { openFindings } from '../store/exceptions'
 import { Icon } from './icons'
 import { Button } from './kit'
+import { clusterPins, placePins } from './pins'
 
 interface Report {
   rects: Record<string, [number, number, number, number]>
@@ -85,9 +86,8 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
     )
   }
 
-  const byEl = new Map<number, Finding[]>()
-  for (const f of openFindings(version)) if (f.el !== null) byEl.set(f.el, [...(byEl.get(f.el) ?? []), f])
   const h = Math.max(report?.height ?? 0, 400)
+  const placed = report ? placePins(clusterPins(openFindings(version), report.rects, focus, openRule), width, h) : []
   const focused = focus === null ? undefined : openFindings(version).find((f) => f.n === focus)
   const fr = focused && focused.el !== null ? report?.rects[focused.el] : undefined
   return (
@@ -103,24 +103,27 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
               </div>
             </>
           )}
-          {[...byEl].map(([el, fs]) => {
-            const r = report.rects[el]
-            if (!r) return null
+          {placed.map((c) => {
+            const f = c.rep
+            const extra = c.members.length - 1
+            const inCluster = focus !== null && c.members.some((m) => m.n === focus)
+            const numbered = inCluster || c.members.some((m) => m.ruleId === openRule)
+            // 초점이 이 무더기에 있으면 다시 누를 때 다음 위반으로, 아니면 대표 위반으로
+            const next = inCluster ? c.members[(c.members.findIndex((m) => m.n === focus) + 1) % c.members.length] : f
             return (
-              <div key={el} className="k-pins" style={{ right: Math.max(width - (r[0] + r[2]) - 6, 2), top: Math.max(r[1] - 8, 2) }}>
-                {fs.map((f) => (
-                  <button
-                    key={f.n}
-                    type="button"
-                    aria-label={`위반 ${f.n}`}
-                    className={`k-pin ${f.severity === 'error' ? 'is-err' : 'is-warn'} ${focus === f.n ? 'is-focus' : f.ruleId === openRule ? '' : 'is-dot'}`}
-                    data-pin={f.n}
-                    onClick={() => onPin(f.n)}
-                  >
-                    {f.n}
-                  </button>
-                ))}
-              </div>
+              <button
+                key={c.key}
+                type="button"
+                aria-label={extra > 0 ? `위반 ${f.n} 외 ${extra}개` : `위반 ${f.n}`}
+                className={`k-pin ${f.severity === 'error' ? 'is-err' : 'is-warn'} ${inCluster ? 'is-focus' : numbered ? '' : 'is-dot'} ${c.side === 'left' ? 'is-left' : ''}`}
+                style={{ left: c.x, top: c.y, width: c.w, height: c.h }}
+                data-pin={f.n}
+                data-count={c.members.length}
+                onClick={() => onPin(next.n)}
+              >
+                <span className="k-pin-n">{f.n}</span>
+                {extra > 0 && numbered && <span className="k-pin-more">+{extra}</span>}
+              </button>
             )
           })}
         </div>
