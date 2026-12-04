@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, navigate } from '../router'
 import { analyzeCode, autofixCode } from '../lint/client'
-import { getWork, listVersions, type Version, type Work } from '../store/db'
-import { addVersion, renameWork, setCurrent } from '../store/works'
+import type { Finding } from '../lint/analyze'
+import defaultTokens from '../lint/vendor/default-tokens.css?raw'
+import { SOURCE_NAME as NAME, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
+import { getWork, listVersions, type ExceptionRec, type Version, type Work } from '../store/db'
+import { addExceptions, canFire, openFindings, removeException } from '../store/exceptions'
+import { addVersion, fireVersion, forkVersion, isProtected, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
 import '../wire/wk/wk.css'
 import './app.css'
-import { Frame } from './Frame'
+import { Frame, analysisOf } from './Frame'
 import { createExampleWork } from './Hm'
 import { Right, type Tab } from './Panels'
+import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
 const WIDTHS = [390, 768, 1280]
 const GAP = 40
 const STEPS = ['가져오기', '다듬기', '굽기']
-const NAME: Record<Version['source'], string> = { original: '원본', autofix: '자동 고침', 'lane:claude': 'Claude', 'lane:gpt': 'GPT', manual: '직접 고침', fired: '구운 판' }
 const TAG: Record<Version['source'], string> = { original: '원', autofix: '자', 'lane:claude': 'C', 'lane:gpt': 'G', manual: '수', fired: '굽' }
 
 const depthOf = (v: Version, byId: Map<string, Version>) => {
@@ -52,6 +56,12 @@ export function Wk({ id }: { id: string }) {
   const [fix, setFix] = useState<{ fixed: number; text: string; busy: boolean }>({ fixed: 0, text: '', busy: true })
   const [editing, setEditing] = useState(false)
   const [tip, setTip] = useState(false)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [exTarget, setExTarget] = useState<Finding | null>(null)
+  const [fireOpen, setFireOpen] = useState(false)
+  const [delTarget, setDelTarget] = useState<Version | null>(null)
+  const [parse, setParse] = useState<{ id: string; err: string | null } | null>(null)
   const [canvasRef, canvasW] = useCanvasWidth()
 
   useEffect(() => {
@@ -91,6 +101,19 @@ export function Wk({ id }: { id: string }) {
     }
   }, [cur])
 
+  // 코드를 읽지 못하면 위반이 0 으로 보여도 굽지 않는다
+  useEffect(() => {
+    if (!cur) return
+    let dead = false
+    setParse(null)
+    analysisOf(cur).then((a) => !dead && setParse({ id: cur.id, err: a.parseError?.message ?? null }))
+    return () => {
+      dead = true
+    }
+  }, [cur?.id])
+  // 편집 중인 글은 판이 바뀌면 버린다
+  useEffect(() => setDraft(null), [cur?.id])
+
   // 목록 줄과 핀은 같은 번호를 가리킨다. 다시 누르면 초점이 풀린다
   const onFocus = useCallback((n: number) => setFocus((f) => (f === n ? null : n)), [])
   const onPin = useCallback(
@@ -128,6 +151,80 @@ export function Wk({ id }: { id: string }) {
     setFocus(null)
   }
 
+  const replaceVersion = (v: Version, w: Work) => {
+    setWork(w)
+    setVersions((vs) => vs.map((x) => (x.id === v.id ? v : x)))
+  }
+  const addAndShow = (w: Work, v: Version) => {
+    setWork(w)
+    setVersions((vs) => [...vs, v])
+    setView([v.id])
+    window.history.replaceState({}, '', `/w/${id}`)
+    setFocus(null)
+  }
+  const saveDraft = async () => {
+    if (!work || !cur || draft === null) return
+    setSaving(true)
+    try {
+      const analysis = await analyzeCode(cur.lang, draft)
+      const r = await addVersion(work, cur, 'manual', draft, analysis)
+      addAndShow(r.work, r.version)
+      setDraft(null)
+    } finally {
+      setSaving(false)
+    }
+  }
+  const except = async (reason: string, whole: boolean) => {
+    if (!work || !cur || !exTarget) return
+    const next = addExceptions(cur, exTarget, reason, whole)
+    if (!next) return
+    const r = await setExceptions(work, cur, next)
+    replaceVersion(r.version, r.work)
+    setExTarget(null)
+    setFocus(null)
+  }
+  const unexcept = async (rec: ExceptionRec) => {
+    if (!work || !cur) return
+    const r = await setExceptions(work, cur, removeException(cur, rec))
+    replaceVersion(r.version, r.work)
+  }
+  const fire = async (parts: Parts) => {
+    if (!work || !cur) return
+    setSaving(true)
+    try {
+      const zip = buildZip({ workName: work.name, version: cur, versions, tokensCss: defaultTokens, checkerCommit: checkerCommitOf(defaultTokens), parts })
+      const r = await fireVersion(work, cur)
+      const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = ZIP_NAME(work.name)
+      a.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+      addAndShow(r.work, r.version)
+      setFireOpen(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+  const fork = async () => {
+    if (!work || !cur) return
+    const r = await forkVersion(work, cur)
+    addAndShow(r.work, r.version)
+    setTab('code')
+  }
+  const dropVersion = async () => {
+    if (!work || !delTarget) return
+    const r = await removeVersion(work, versions, delTarget.id)
+    setWork(r.work)
+    setVersions(r.versions)
+    setView((vw) => {
+      const left = vw.filter((x) => x !== delTarget.id)
+      return left.length ? left : [r.work.currentId]
+    })
+    window.history.replaceState({}, '', `/w/${id}`)
+    setDelTarget(null)
+  }
+
   if (missing) {
     return (
       <div className="wk">
@@ -146,8 +243,12 @@ export function Wk({ id }: { id: string }) {
   if (!work || !cur) return <div className="wk" aria-busy="true" />
 
   const shown = view.map((v) => byId.get(v)).filter((v): v is Version => !!v)
-  const errors = cur.violations.filter((v) => v.severity === 'error').length
-  const step = cur.source === 'original' ? 0 : cur.source === 'fired' ? 3 : 1
+  const open = openFindings(cur)
+  const errors = open.filter((v) => v.severity === 'error').length
+  const fired = cur.source === 'fired'
+  const parsed = parse?.id === cur.id
+  const fireOk = canFire(cur) && parsed && !parse.err
+  const step = fired ? 3 : cur.source === 'original' ? 0 : fireOk ? 2 : 1
   const wOf = (vid: string) => widths[vid] ?? 390
   const total = shown.reduce((s, v) => s + wOf(v.id), 0) + GAP * (shown.length - 1)
   const zoom = Math.min(1, (canvasW - 64) / total)
@@ -189,13 +290,13 @@ export function Wk({ id }: { id: string }) {
         <span className="wk-grow" />
         <span className="wk-badge">
           <b className="tab">{cur.score}</b>점<em>오류 {errors}</em>
-          <em>경고 {cur.violations.length - errors}</em>
+          <em>경고 {open.length - errors}</em>
         </span>
         <span className="wk-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
-          <button type="button" className="wk-btn is-primary is-off" disabled>
-            굽기
+          <button type="button" className={`wk-btn is-primary ${fireOk ? '' : 'is-off'}`} disabled={!fireOk} onClick={() => setFireOpen(true)}>
+            {fired ? '굽기 완료' : '굽기'}
           </button>
-          {tip && <span className="wk-tip">{cur.violations.length > 0 ? `위반 ${cur.violations.length}개 남음` : '굽기는 아직 열리지 않았어요'}</span>}
+          {tip && !fireOk && !fired && <span className="wk-tip">{open.length > 0 ? `위반 ${open.length}개 남음` : parse?.err ? '코드를 읽지 못해요' : '검사 중'}</span>}
         </span>
       </header>
       <div className="wk-body">
@@ -220,6 +321,27 @@ export function Wk({ id }: { id: string }) {
                   <span className="wk-vname">{NAME[v.source]}</span>
                   {shown.length > 1 && view.includes(v.id) && <span className="wk-onc" title="캔버스에 보임" />}
                   <span className="wk-vscore tab">{v.score}</span>
+                  {isProtected(v) ? (
+                    v.source === 'fired' ? (
+                      <svg className="app-lock" width="10" height="11" viewBox="0 0 10 11" role="img" aria-label="잠금">
+                        <rect x="1" y="5" width="8" height="5.5" rx="1" fill="currentColor" />
+                        <path d="M3 5V3.5a2 2 0 014 0V5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                      </svg>
+                    ) : null
+                  ) : (
+                    <button
+                      type="button"
+                      className="app-vdel"
+                      aria-label={`${NAME[v.source]} ${v.score}점 판 삭제`}
+                      title="판 삭제"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDelTarget(v)
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -246,7 +368,13 @@ export function Wk({ id }: { id: string }) {
                 <div className="wk-fhead">
                   <b>{NAME[v.source]}</b>
                   <span className="wk-muted tab">{v.score}점</span>
+                  {v.source === 'fired' && <span className="wk-chip">읽기 전용</span>}
                   <span className="wk-grow" />
+                  {v.source === 'fired' && (
+                    <button type="button" className="wk-btn is-sm" onClick={fork}>
+                      여기서 새 판
+                    </button>
+                  )}
                   {side && (
                     <button type="button" className="wk-btn is-sm" onClick={() => pick(v, false)}>
                       이 판으로
@@ -267,8 +395,11 @@ export function Wk({ id }: { id: string }) {
             ))}
           </div>
         </main>
-        <Right cur={cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} />
+        <Right cur={cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} />
       </div>
+      {exTarget && <ExceptionSheet target={exTarget} sameRule={cur.violations.filter((f) => f.ruleId === exTarget.ruleId).length} onClose={() => setExTarget(null)} onSubmit={except} />}
+      {fireOpen && <FireSheet workName={work.name} cur={cur} busy={saving} onClose={() => setFireOpen(false)} onFire={fire} />}
+      {delTarget && <DeleteVersionSheet version={delTarget} onClose={() => setDelTarget(null)} onDelete={dropVersion} />}
     </div>
   )
 }

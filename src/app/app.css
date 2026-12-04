@@ -35,3 +35,19 @@
 .app-missing { padding: 48px; display: grid; gap: 6px; }
 .wk .wk-btn:disabled { cursor: not-allowed; }
 .wk-vrow .wk-found { cursor: pointer; }
+
+/* M2-b: 예외·굽기·삭제 시트, 코드 편집, 설정. 값은 design/tokens.css 변수만 쓴다 */
+.app-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wk-check { cursor: pointer; position: relative; }
+.wk-check:has(:focus-visible) i { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app-input { width: 100%; font: inherit; color: var(--text); outline: none; }
+.app-input:focus { border-color: var(--accent); }
+.app-flush { padding-left: 0; }
+.app-danger { background: var(--danger); border-color: var(--danger); }
+.app-edit { width: 100%; min-height: 320px; margin: 0; padding: 6px 8px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); color: var(--text); font: 400 11px / 18px var(--font-mono); resize: vertical; white-space: pre; overflow: auto; outline: none; }
+.app-vdel { margin-left: 4px; width: 18px; height: 18px; border: 0; border-radius: var(--radius); background: none; color: var(--text-3); line-height: 1; cursor: pointer; }
+.app-vdel:hover { background: var(--line); color: var(--text); }
+.wk-more { cursor: pointer; }
+.wk-more:hover { background: var(--line); color: var(--text); }
+.wk-sheet .wk-btn.is-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.app-lock { color: var(--text-3); flex: none; margin-left: 4px; }

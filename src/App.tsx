@@ -1,6 +1,7 @@
 import { usePath } from './router'
 import { Home } from './Home'
 import { Hm } from './app/Hm'
+import { St } from './app/St'
 import { Wk } from './app/Wk'
 import { IaBoard } from './design/IaBoard'
 import { FlowBoard } from './design/FlowBoard'
@@ -11,11 +12,7 @@ export function App() {
   if (path === '/') return <Hm />
   const work = path.match(/^\/w\/([\w-]+)$/)
   if (work) return <Wk key={work[1]} id={work[1]} />
-  if (path === '/settings') {
-    // ST 설정은 이번 단계에서 와이어 그대로 둔다
-    const st = WIRES.find((w) => w.id === 'st')!
-    return <st.Page state="none" />
-  }
+  if (path === '/settings') return <St />
   if (path === '/design') return <Home />
   if (path === '/design/ia') return <IaBoard />
   if (path === '/design/flow') return <FlowBoard />

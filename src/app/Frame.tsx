@@ -3,6 +3,7 @@ import { analyzeCode } from '../lint/client'
 import type { Analysis, Finding } from '../lint/analyze'
 import { buildPreview, type Built } from '../preview/srcdoc'
 import type { Version } from '../store/db'
+import { openFindings } from '../store/exceptions'
 
 interface Report {
   rects: Record<string, [number, number, number, number]>
@@ -45,7 +46,7 @@ export function Frame({ version, width, pins, focus, onPin, onShowCode }: Props)
     return () => {
       dead = true
     }
-  }, [version])
+  }, [version.id])  // 예외만 바뀌면 미리보기는 다시 그리지 않는다
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -78,7 +79,7 @@ export function Frame({ version, width, pins, focus, onPin, onShowCode }: Props)
   }
 
   const byEl = new Map<number, Finding[]>()
-  for (const f of version.violations) if (f.el !== null) byEl.set(f.el, [...(byEl.get(f.el) ?? []), f])
+  for (const f of openFindings(version)) if (f.el !== null) byEl.set(f.el, [...(byEl.get(f.el) ?? []), f])
   const h = Math.max(report?.height ?? 0, 400)
   return (
     <div className="app-ifwrap" style={{ width: width - 2, height: h }}>
