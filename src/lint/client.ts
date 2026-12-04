@@ -8,6 +8,12 @@ const waiting = new Map<number, (r: Res) => void>()
 function get(): Worker {
   if (!worker) {
     worker = new Worker(new URL('./lint.worker.ts', import.meta.url), { type: 'module' })
+    worker.onerror = (e) => {
+      const err: Res = { id: 0, ok: false, error: e.message || '검사기를 불러오지 못했어요' }
+      for (const [id, done] of waiting) done({ ...err, id })
+      waiting.clear()
+      worker = null
+    }
     worker.onmessage = (e: MessageEvent<Res>) => {
       waiting.get(e.data.id)?.(e.data)
       waiting.delete(e.data.id)
