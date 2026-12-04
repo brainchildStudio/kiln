@@ -177,11 +177,11 @@ try {
 
   // 8 홈에서 다시 열면 마지막 판
   await page.getByRole('link', { name: '홈' }).click()
-  await page.locator('.hm-card').first().waitFor()
-  ok((await page.locator('.hm-card').first().textContent()).includes('굽기'), '홈 카드 단계 「굽기」')
+  await page.locator('.k-hm-card:not(.is-example)').first().waitFor()
+  ok((await page.locator('.k-hm-card:not(.is-example)').first().textContent()).includes('구움'), '홈 카드 단계 「구움」')
   await shot('11-home-fired')
   await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('.hm-card .app-name').first().click()
+  await page.locator('.k-hm-card:not(.is-example) .k-hm-open').first().click()
   await page.waitForURL(/\/w\/[\w-]+$/)
   await page.locator('.k-vlist li').first().waitFor()
   ok((await page.locator('.k-vlist li.is-cur').textContent()).includes('구운 판'), '새로 고침 뒤 다시 열면 마지막 판(구운 판)')

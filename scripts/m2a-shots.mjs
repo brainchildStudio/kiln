@@ -95,7 +95,7 @@ try {
 
   // 6 홈 작업 목록
   await page.getByRole('link', { name: '홈' }).click()
-  await page.locator('.hm-card').first().waitFor()
+  await page.locator('.k-hm-card:not(.is-example)').first().waitFor()
   await shot('07-home-works')
 
   // 7 HTML 붙여 넣기
@@ -137,20 +137,20 @@ try {
 
   // 9 삭제
   await page.getByRole('link', { name: '홈' }).click()
-  await page.locator('.hm-card').first().waitFor()
-  const before = await page.locator('.hm-card').count()
+  await page.locator('.k-hm-card:not(.is-example)').first().waitFor()
+  const before = await page.locator('.k-hm-card:not(.is-example)').count()
   await page.getByRole('button', { name: /밖 import 더보기/ }).click()
   await page.getByRole('menuitem', { name: '삭제' }).click()
   await page.getByRole('alertdialog').waitFor()
   await shot('12-delete-sheet')
   await page.getByRole('alertdialog').getByRole('button', { name: '삭제' }).click()
-  await page.waitForFunction((b) => document.querySelectorAll('.hm-card').length === b - 1, before)
+  await page.waitForFunction((b) => document.querySelectorAll('.k-hm-card:not(.is-example)').length === b - 1, before)
   ok(true, '작업 삭제')
 
   // 10 새로 고침 뒤에도 남음
   await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('.hm-card').first().waitFor()
-  ok((await page.locator('.hm-card').count()) === before - 1, '새로 고침 뒤에도 저장됨')
+  await page.locator('.k-hm-card:not(.is-example)').first().waitFor()
+  ok((await page.locator('.k-hm-card:not(.is-example)').count()) === before - 1, '새로 고침 뒤에도 저장됨')
 
   // 11 예시 주소
   await page.goto(base + '/w/example', { waitUntil: 'networkidle' })
