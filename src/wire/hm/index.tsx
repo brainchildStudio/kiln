@@ -14,7 +14,7 @@ export const HM_STATES = [
 ]
 
 type Stage = '가져오기' | '다듬기' | '굽기'
-interface Work {
+export interface Work {
   name: string
   score: number
   stage: Stage
@@ -30,7 +30,7 @@ const WORKS: Work[] = [
   { name: '요금제 안내 (HTML)', score: 72, stage: '다듬기', when: '11월 29일', kind: 'html' },
 ]
 
-function Mini({ kind }: { kind: Work['kind'] }) {
+export function Mini({ kind }: { kind: Work['kind'] }) {
   switch (kind) {
     case 'form':
       return (
@@ -81,7 +81,7 @@ function Mini({ kind }: { kind: Work['kind'] }) {
   }
 }
 
-function Xfer() {
+export function Xfer() {
   return (
     <div className="xfer">
       <div className="box">

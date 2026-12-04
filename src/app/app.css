@@ -1,0 +1,37 @@
+/* 실제 화면에서만 필요한 보조 스타일. 와이어 CSS(hm.css, wk.css, st.css)를 그대로 쓰고 동작 때문에 생긴 요소만 맞춘다 */
+.app-link { display: grid; place-items: center; text-decoration: none; }
+.app-name { text-decoration: none; }
+.app-thumb { display: block; cursor: pointer; }
+.hm button, .hm .hm-seg span, .hm a { cursor: pointer; }
+.hm-btn:disabled { cursor: not-allowed; }
+
+/* 가져오기 시트 */
+.app-paste { position: relative; }
+.app-paste textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: 8px 10px; border: 0; resize: none; background: transparent; color: var(--text); font: 400 11px / 1.55 var(--font-mono); white-space: pre; overflow: auto; outline: none; }
+.app-paste:focus-within { border-color: var(--accent); }
+.app-paste-hint { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.app-paste-hint b { display: block; color: var(--text-2); font-weight: 500; margin-bottom: 2px; }
+.app-field { font: inherit; color: var(--text); width: 100%; outline: none; }
+.app-field:focus { border-color: var(--accent); }
+.app-field::placeholder { color: var(--text-3); }
+
+/* WK */
+.wk .app-link { text-decoration: none; }
+.app-namebtn { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; font-size: var(--fs-md); color: var(--text); text-align: left; }
+.app-namebtn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.app-rename { height: 24px; padding: 0 6px; border: 1px solid var(--accent); border-radius: var(--radius); font: inherit; font-weight: 600; font-size: var(--fs-md); outline: none; }
+.app-vitem { cursor: pointer; }
+.app-vitem:hover { background: var(--surface-2); }
+.app-vitem.is-cur { background: var(--accent-soft); }
+.app-vrow { cursor: pointer; }
+.app-vrow:hover { background: var(--surface-2); }
+.app-frame { align-items: flex-start; }
+.app-ifwrap { position: relative; flex: none; }
+.app-ifwrap iframe { display: block; border: 0; background: #fff; }
+.app-pinlayer { position: absolute; inset: 0; pointer-events: none; }
+.app-pinlayer .wk-pins { pointer-events: none; }
+.app-pinlayer .wk-pin { pointer-events: auto; cursor: pointer; font-family: inherit; }
+.app-blocklink { display: grid; place-items: center; }
+.app-missing { padding: 48px; display: grid; gap: 6px; }
+.wk .wk-btn:disabled { cursor: not-allowed; }
+.wk-vrow .wk-found { cursor: pointer; }

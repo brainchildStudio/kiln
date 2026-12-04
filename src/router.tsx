@@ -31,3 +31,9 @@ export function Link({ to, className, children }: { to: string; className?: stri
     </a>
   )
 }
+
+export function navigate(to: string, replace = false) {
+  window.history[replace ? 'replaceState' : 'pushState']({}, '', to)
+  window.dispatchEvent(new Event(NAV))
+  window.scrollTo(0, 0)
+}
