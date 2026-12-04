@@ -10,6 +10,8 @@ import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { ImportSheet, type ImportInput } from './ImportSheet'
 import { ago } from './time'
+import './theme.css'
+import './kit.css'
 import './hm.css'
 
 export const EXAMPLE_NAME = '송금 확인 화면'
