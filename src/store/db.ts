@@ -21,6 +21,23 @@ export interface Version {
   score: number
   exceptions: ExceptionRec[]
   createdAt: number
+  /** AI 레인 판이면 모델, 걸린 시간(ms), 쓴 토큰 */
+  meta?: LaneMeta
+}
+
+export interface LaneMeta {
+  model: string
+  ms: number
+  tokens: number
+}
+
+export type Provider = 'anthropic' | 'openai'
+
+/** 키 한 칸. IndexedDB 의 따로 된 store 에만 둔다 */
+export interface KeyRec {
+  provider: Provider
+  key: string
+  savedAt: number
 }
 
 export interface Work {
@@ -35,16 +52,20 @@ export interface Work {
 }
 
 const DB = 'kiln'
-const VER = 1
+const VER = 2
 
 let opened: Promise<IDBDatabase> | null = null
 export function open(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, VER)
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (e) => {
       const db = req.result
-      db.createObjectStore('works', { keyPath: 'id' })
-      db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
+      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys 추가)
+      if (e.oldVersion < 1) {
+        db.createObjectStore('works', { keyPath: 'id' })
+        db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
+      }
+      if (e.oldVersion < 2) db.createObjectStore('keys', { keyPath: 'provider' })
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
@@ -108,11 +129,37 @@ export async function removeWork(id: string): Promise<void> {
   await done(tx)
 }
 
-/** 이 기기 데이터 전부 지우기 */
+/** 이 기기 데이터 전부 지우기. 저장한 키도 함께 지운다 */
 export async function clearAll(): Promise<void> {
   const db = await open()
-  const tx = db.transaction(['works', 'versions'], 'readwrite')
+  const tx = db.transaction(['works', 'versions', 'keys'], 'readwrite')
   tx.objectStore('works').clear()
   tx.objectStore('versions').clear()
+  tx.objectStore('keys').clear()
+  await done(tx)
+}
+
+export async function getKey(provider: Provider): Promise<string | undefined> {
+  const db = await open()
+  return (await wrap<KeyRec | undefined>(db.transaction('keys').objectStore('keys').get(provider)))?.key
+}
+
+export async function getKeys(): Promise<Partial<Record<Provider, string>>> {
+  const db = await open()
+  const all = await wrap<KeyRec[]>(db.transaction('keys').objectStore('keys').getAll())
+  return Object.fromEntries(all.map((k) => [k.provider, k.key]))
+}
+
+export async function setKey(provider: Provider, key: string): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('keys', 'readwrite')
+  tx.objectStore('keys').put({ provider, key: key.trim(), savedAt: Date.now() } satisfies KeyRec)
+  await done(tx)
+}
+
+export async function removeKey(provider: Provider): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('keys', 'readwrite')
+  tx.objectStore('keys').delete(provider)
   await done(tx)
 }
