@@ -23,7 +23,7 @@ export interface FlowStep {
   route: string
   tap?: string
   chips: Chip[]
-  /** 화면 캡처 주소. 비면 화면 ID 이름표를 보여 준다 */
+  /** 와이어 캡처 `<화면 id>-<상태 key>`. 비면 화면 ID 이름표를 보여 준다 */
   shot?: string
 }
 
@@ -55,7 +55,7 @@ const s = (n: number, sid: string, screen: string, route: string, tap: string | 
   chips,
 })
 
-export const FLOWS: Flow[] = [
+const FLOW_LIST: Flow[] = [
   {
     id: 'F1',
     title: '첫 방문 · 예시로 해 보기 (키 없이 끝까지)',
@@ -242,6 +242,30 @@ export const FLOWS: Flow[] = [
     ],
   },
 ]
+
+/**
+ * 단계별 와이어 캡처 (`<화면 id>-<상태 key>`, src/wire 의 /wire/<id>?state=<key>).
+ * 상태 label 앞의 Flow 단계 번호로 맞췄고, 번호가 없는 단계는 가장 가까운 상태를 골랐다.
+ * 번호 없음: F1-3 F1-6 F1-8 F2-1 F3-1 F3-4 F4-1 F5-6 F6-5 F7-1 F7-4 F8-3
+ */
+const SHOT_OF: Record<string, string> = {
+  'F1-1': 'hm-first', 'F1-2': 'wk-original', 'F1-3': 'wk-original', 'F1-4': 'wk-autofix', 'F1-5': 'wk-ai-nokey',
+  'F1-6': 'wk-pin-focus', 'F1-7': 'wk-ready', 'F1-8': 'wk-fire-sheet',
+  'F2-1': 'hm-first', 'F2-2': 'hm-im-empty', 'F2-3': 'hm-im-react', 'F2-4': 'wk-original', 'F2-5': 'wk-preview-error',
+  'F3-1': 'wk-original', 'F3-2': 'wk-pin-focus', 'F3-3': 'wk-pin-focus', 'F3-4': 'wk-pin-focus',
+  'F4-1': 'wk-original', 'F4-2': 'wk-autofix', 'F4-3': 'wk-code-diff',
+  'F5-1': 'wk-ai-key', 'F5-2': 'wk-ai-key', 'F5-3': 'wk-lane-running', 'F5-4': 'wk-lane-both', 'F5-5': 'wk-lane-failed', 'F5-6': 'wk-lane-both',
+  'F6-1': 'wk-ai-nokey', 'F6-2': 'st-none', 'F6-3': 'st-checking', 'F6-4': 'st-from-ai', 'F6-5': 'wk-ai-key',
+  'F7-1': 'wk-lane-both', 'F7-2': 'wk-lane-both', 'F7-3': 'wk-code-diff', 'F7-4': 'wk-lane-both',
+  'F8-1': 'wk-manual-edit', 'F8-2': 'wk-manual-edit', 'F8-3': 'wk-manual-edit', 'F8-4': 'wk-exception-sheet', 'F8-5': 'wk-exceptions',
+  'F9-1': 'wk-fire-blocked', 'F9-2': 'wk-fire-sheet', 'F9-3': 'wk-fire-sheet', 'F9-4': 'wk-fired', 'F9-5': 'wk-fired',
+  'F10-1': 'hm-works', 'F10-2': 'wk-reopen', 'F10-3': 'hm-menu', 'F10-4': 'hm-del',
+}
+
+export const FLOWS: Flow[] = FLOW_LIST.map((f) => ({
+  ...f,
+  steps: f.steps.map((st) => ({ ...st, shot: SHOT_OF[`${f.id}-${st.n}`] })),
+}))
 
 /** 척추 흐름 순서 */
 export const SPINE = ['F2', 'F3', 'F4', 'F5', 'F7', 'F9']

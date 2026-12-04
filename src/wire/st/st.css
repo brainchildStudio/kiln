@@ -98,7 +98,7 @@
   display: grid;
   grid-template-columns: 168px minmax(0, 680px);
   gap: 40px;
-  padding: 28px 32px 0;
+  padding: 28px 32px 28px; /* 바닥 줄(.st-foot) 높이만큼 */
 }
 .st-nav {
   position: sticky;

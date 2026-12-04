@@ -2,6 +2,13 @@ import { FLOWS, FLOW_TOTAL_NOTE, isSheet, type Chip, type Flow, type FlowStep } 
 import { Inline, PageHead, Table } from './shared'
 import './design.css'
 
+const SHOT_URLS = import.meta.glob<string>('./shots/*.webp', { eager: true, query: '?url', import: 'default' })
+
+function wireHref(shot: string): string {
+  const id = shot.slice(0, shot.indexOf('-'))
+  return `/wire/${id}?state=${shot.slice(id.length + 1)}`
+}
+
 function Chips({ chips }: { chips: Chip[] }) {
   if (!chips.length) return null
   return (
@@ -24,8 +31,10 @@ function Step({ flow, step }: { flow: Flow; step: FlowStep }) {
         <span>{step.sid}</span>
         {sheet && <i>시트</i>}
       </div>
-      {step.shot ? (
-        <img className="fx-shot" src={step.shot} alt={step.screen} />
+      {step.shot && SHOT_URLS[`./shots/${step.shot}.webp`] ? (
+        <a className="fx-shot-link" href={wireHref(step.shot)} aria-label={`${step.screen} 와이어 열기`}>
+          <img className="fx-shot" src={SHOT_URLS[`./shots/${step.shot}.webp`]} alt={step.screen} loading="lazy" />
+        </a>
       ) : (
         <div className="fx-shot empty" role="img" aria-label={`${step.screen} 캡처 자리`}>
           {step.screen}
@@ -87,7 +96,7 @@ function Strip({ flow }: { flow: Flow }) {
 export function FlowBoard() {
   return (
     <div className="board flow">
-      <PageHead current="flow" title="킬른 Flow (M2 화면 작업대, 기획판, 2026-12-04)" meta="정본 KILN-FLOW.md, 화면 캡처 전이라 칸 윗부분은 화면 이름표 자리. IA 7절 제안 1·2 반영, 확정이 아니면 F1 · F6 이 바뀜">
+      <PageHead current="flow" title="킬른 Flow (M2 화면 작업대, 기획판, 2026-12-04)" meta="정본 KILN-FLOW.md, 칸 윗부분은 와이어 캡처(누르면 그 화면으로). IA 7절 제안 1·2 반영, 확정이 아니면 F1 · F6 이 바뀜">
         <ul className="legend" aria-label="범례">
           <li>
             <span className="swatch k-sheet" />

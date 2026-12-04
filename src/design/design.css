@@ -424,6 +424,18 @@
   border-radius: 3px;
   object-fit: cover;
 }
+.fx-shot-link {
+  display: block;
+}
+.fx-shot-link .fx-shot {
+  height: auto;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+}
+.fx-shot-link:hover .fx-shot {
+  border-color: var(--accent);
+}
 .fx-shot.empty {
   display: flex;
   align-items: center;
