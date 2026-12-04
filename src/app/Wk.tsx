@@ -12,6 +12,7 @@ import './app.css'
 import { Frame, analysisOf } from './Frame'
 import { createExampleWork } from './Hm'
 import { Right, type Tab } from './Panels'
+import { useLanes } from './useLanes'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
 const WIDTHS = [390, 768, 1280]
@@ -89,6 +90,19 @@ export function Wk({ id }: { id: string }) {
   const byId = useMemo(() => new Map(versions.map((v) => [v.id, v])), [versions])
   const cur = byId.get(view[0] ?? '') ?? byId.get(work?.currentId ?? '')
   const original = versions.find((v) => v.source === 'original')
+
+  const lanes = useLanes({
+    work,
+    cur,
+    onMade: (w, made, ids) => {
+      setWork(w)
+      setVersions((vs) => [...vs, ...made])
+      setView(ids)
+      window.history.replaceState({}, '', `/w/${id}${ids.length > 1 ? `?v=${ids.join(',')}` : ''}`)
+      setFocus(null)
+    },
+  })
+  const goKeys = () => navigate('/settings#keys', false, { from: `/w/${id}` })
 
   // 지금 판에서 자동 고침이 얼마나 먹는지 미리 계산해 버튼에 개수를 보여 준다
   useEffect(() => {
@@ -368,6 +382,11 @@ export function Wk({ id }: { id: string }) {
                 <div className="wk-fhead">
                   <b>{NAME[v.source]}</b>
                   <span className="wk-muted tab">{v.score}점</span>
+                  {v.meta && (
+                    <span className="wk-muted tab" title={`${v.meta.model} · 토큰 ${v.meta.tokens}`}>
+                      {(v.meta.ms / 1000).toFixed(1)}초
+                    </span>
+                  )}
                   {v.source === 'fired' && <span className="wk-chip">읽기 전용</span>}
                   <span className="wk-grow" />
                   {v.source === 'fired' && (
@@ -395,7 +414,7 @@ export function Wk({ id }: { id: string }) {
             ))}
           </div>
         </main>
-        <Right cur={cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} />
+        <Right versions={versions} lanes={lanes} onKeys={goKeys} cur={cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} />
       </div>
       {exTarget && <ExceptionSheet target={exTarget} sameRule={cur.violations.filter((f) => f.ruleId === exTarget.ruleId).length} onClose={() => setExTarget(null)} onSubmit={except} />}
       {fireOpen && <FireSheet workName={work.name} cur={cur} busy={saving} onClose={() => setFireOpen(false)} onFire={fire} />}

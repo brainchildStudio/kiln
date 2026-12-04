@@ -51,3 +51,5 @@
 .wk-more:hover { background: var(--line); color: var(--text); }
 .wk-sheet .wk-btn.is-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .app-lock { color: var(--text-3); flex: none; margin-left: 4px; }
+
+.app-extra { width: 100%; box-sizing: border-box; font: inherit; color: inherit; resize: vertical; }

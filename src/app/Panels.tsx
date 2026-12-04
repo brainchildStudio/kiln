@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from '../router'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Finding } from '../lint/analyze'
 import type { ExceptionRec, Version } from '../store/db'
 import { exceptedFindings, openFindings } from '../store/exceptions'
 import { lineDiff } from './diff'
+import { DEFAULT_REQUEST, errorLine, LANE_OF, MODEL_OF, type Provider } from '../agent'
+import { PROVIDERS, useLanes, type Phase } from './useLanes'
 
 export type Tab = 'check' | 'ai' | 'code'
 
@@ -144,29 +145,131 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept }: CheckP
   )
 }
 
-function Ai() {
-  const Lane = ({ name }: { name: string }) => (
-    <div className="wk-lane">
-      <div className="wk-lane-head">
-        <b>{name}</b>
-        <span className="wk-muted">기본 모델</span>
-        <span className="wk-keyst">키 없음</span>
-      </div>
-      <p className="wk-note">키를 넣으면 AI 가 나머지를 고쳐요</p>
-    </div>
+const STAGES: { phase: Phase; label: string }[] = [
+  { phase: 'sending', label: '보내는 중' },
+  { phase: 'receiving', label: '받는 중' },
+  { phase: 'checking', label: '검사 중' },
+]
+
+function Progress({ phase }: { phase: Phase }) {
+  const at = STAGES.findIndex((x) => x.phase === phase)
+  return (
+    <ol className="wk-prog">
+      {STAGES.map((x, i) => (
+        <li key={x.phase} className={i < at ? 'is-done' : i === at ? 'is-now' : ''}>
+          <i />
+          {x.label}
+        </li>
+      ))}
+    </ol>
   )
+}
+
+interface AiProps {
+  cur: Version
+  versions: Version[]
+  lanes: ReturnType<typeof useLanes>
+  /** 설정의 키 칸으로 간다 */
+  onKeys: () => void
+}
+
+function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
+  const ro = cur.source === 'fired'
+  const lane = (p: Provider) => {
+    const st = L.lanes[p]
+    const hasKey = !!L.keys[p]
+    const made = st.s === 'done' ? versions.find((v) => v.id === st.versionId) : undefined
+    return (
+      <div className="wk-lane" key={p}>
+        <div className="wk-lane-head">
+          <b>{LANE_OF[p]}</b>
+          <span className="wk-muted">{MODEL_OF[p]}</span>
+          <span className="wk-keyst">{hasKey ? '키 됨' : '키 없음'}</span>
+        </div>
+        {!hasKey && L.have.length > 0 && (
+          <button type="button" className="wk-btn is-sm is-accent" onClick={onKeys}>
+            키 넣기
+          </button>
+        )}
+        {st.s === 'run' && <Progress phase={st.phase} />}
+        {made && (
+          <div className="wk-result">
+            <span className="tab">
+              <b>{made.score}</b>점
+            </span>
+            <span className="wk-muted">
+              남은 {openFindings(made).length}
+              {made.meta ? ` · ${(made.meta.ms / 1000).toFixed(1)}초` : ''}
+            </span>
+          </div>
+        )}
+        {st.s === 'fail' && (
+          <div className="wk-fail" role="alert">
+            <span>{errorLine(st.kind)}</span>
+            {st.kind === 'bad-key' && (
+              <button type="button" className="wk-btn is-sm" onClick={onKeys}>
+                키 확인
+              </button>
+            )}
+            <button type="button" className="wk-btn is-sm" disabled={ro || L.running} onClick={() => L.run([p])}>
+              다시
+            </button>
+          </div>
+        )}
+      </div>
+    )
+  }
+  if (L.loaded && L.have.length === 0) {
+    const none = (name: string, p: Provider) => (
+      <div className="wk-lane" key={p}>
+        <div className="wk-lane-head">
+          <b>{name}</b>
+          <span className="wk-muted">{MODEL_OF[p]}</span>
+          <span className="wk-keyst">키 없음</span>
+        </div>
+        <p className="wk-note">키를 넣으면 AI 가 나머지를 고쳐요</p>
+      </div>
+    )
+    return (
+      <>
+        {none('Claude', 'anthropic')}
+        {none('GPT', 'openai')}
+        <button type="button" className="wk-btn is-block is-accent" onClick={onKeys}>
+          키 넣기
+        </button>
+        <p className="wk-note">키 없이도 자동 고침과 직접 고침으로 굽기까지 갈 수 있어요</p>
+        <label className="wk-field is-off">
+          <span>요청</span>
+          <div className="wk-input">{DEFAULT_REQUEST}</div>
+        </label>
+      </>
+    )
+  }
+  const both = L.have.length === 2
+  const label = both ? '두 레인에 맡기기' : `${L.have[0] ? LANE_OF[L.have[0]] : ''} 에 맡기기`
+  const none = L.openCount === 0
   return (
     <>
-      <Lane name="Claude" />
-      <Lane name="GPT" />
-      <Link to="/settings#keys" className="wk-btn is-block is-accent app-blocklink">
-        키 넣기
-      </Link>
-      <p className="wk-note">키 없이도 자동 고침과 직접 고침으로 굽기까지 갈 수 있어요</p>
-      <label className="wk-field is-off">
+      {PROVIDERS.map(lane)}
+      <label className="wk-field">
         <span>요청</span>
-        <div className="wk-input">남은 위반 전부 고쳐 줘</div>
+        <div className="wk-input">{DEFAULT_REQUEST}</div>
       </label>
+      <label className="wk-field">
+        <span>덧붙일 말</span>
+        <textarea className="wk-input app-extra" rows={2} placeholder="선택" value={L.extra} disabled={ro || L.running} onChange={(e) => L.setExtra(e.target.value)} />
+      </label>
+      {L.running ? (
+        <button type="button" className="wk-btn is-block" onClick={L.stop}>
+          멈추기
+        </button>
+      ) : (
+        <button type="button" className="wk-btn is-block is-accent" disabled={ro || none || !L.loaded} onClick={() => L.run(L.have)}>
+          {label}
+        </button>
+      )}
+      {ro && <p className="wk-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
+      {!ro && none && <p className="wk-note">남은 위반이 없어요</p>}
     </>
   )
 }
@@ -267,6 +370,9 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
 }
 
 interface RightProps extends CheckProps {
+  versions: Version[]
+  lanes: ReturnType<typeof useLanes>
+  onKeys: () => void
   tab: Tab
   setTab: (t: Tab) => void
   original: Version | undefined
@@ -276,7 +382,7 @@ interface RightProps extends CheckProps {
   onSave: () => void
 }
 
-export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, ...c }: RightProps) {
+export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, ...c }: RightProps) {
   const tabs: [Tab, string][] = [
     ['check', '검사'],
     ['ai', 'AI'],
@@ -293,7 +399,7 @@ export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, 
       </div>
       <div className="wk-rbody">
         {tab === 'check' && <Check {...c} />}
-        {tab === 'ai' && <Ai />}
+        {tab === 'ai' && <Ai cur={c.cur} versions={versions} lanes={lanes} onKeys={onKeys} />}
         {tab === 'code' && <Code cur={c.cur} original={original} draft={draft} setDraft={setDraft} saving={saving} onSave={onSave} />}
       </div>
     </aside>
