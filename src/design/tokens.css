@@ -1,0 +1,40 @@
+/* 판 화면의 색, 글자, 간격은 이 파일 한 곳에서만 정한다 */
+:root {
+  --font: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 16px;
+
+  --bg: #f1f1f3;
+  --surface: #ffffff;
+  --surface-2: #f7f7f8;
+  --line: #d9d9de;
+  --line-strong: #b9bac2;
+  --text: #1c1d21;
+  --text-2: #565963;
+  --text-3: #868a95;
+
+  --accent: #2b6cf6;
+  --accent-soft: #e8f0ff;
+
+  /* 조건(키), 다른 흐름으로 이어짐 */
+  --warn-bg: #fff3c4;
+  --warn-line: #dcb93c;
+  --warn-text: #6b5300;
+
+  /* 확인 필요 번호 */
+  --danger: #e5383b;
+
+  /* 시트, 앱에서만, 예정 */
+  --sheet-line: #6d7282;
+  --app-bg: #ececef;
+  --app-line: #9a9ea9;
+  --plan-line: #a6a9b3;
+  --plan-stripe: #e4e5e9;
+
+  --radius: 4px;
+  --gap: 6px;
+}
