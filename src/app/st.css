@@ -92,7 +92,7 @@
   justify-self: center;
   padding: 6px 0 24px;
 }
-.k-hint {
+.k-st .k-hint {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -104,13 +104,13 @@
   font-size: var(--fs-sm);
   line-height: 18px;
 }
-.k-hint .k-ic {
+.k-st .k-hint .k-ic {
   width: 14px;
   height: 14px;
   margin-top: 2px;
   color: var(--tx-f0);
 }
-.k-hint b {
+.k-st .k-hint b {
   color: var(--tx-f0);
   font-weight: 600;
 }
@@ -134,27 +134,27 @@
 }
 
 /* 키 한 줄: 라벨, 우물 칸과 단추, 상태 한 줄 */
-.k-keyrow {
+.k-st .k-keyrow {
   display: grid;
   gap: 6px;
   padding: 12px 0;
 }
-.k-keyrow + .k-keyrow {
+.k-st .k-keyrow + .k-keyrow {
   box-shadow: 0 -1px 0 var(--line-08);
 }
-.k-keyrow:first-child {
+.k-st .k-keyrow:first-child {
   padding-top: 2px;
 }
-.k-keyrow > label {
+.k-st .k-keyrow > label {
   font-size: var(--fs-sm);
   font-weight: 600;
 }
-.k-keyline {
+.k-st .k-keyline {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.k-keyin {
+.k-st .k-keyin {
   flex: 1;
   min-width: 0;
   height: 28px;
@@ -162,28 +162,28 @@
   font-size: var(--fs-sm);
   letter-spacing: 0;
 }
-.k-keyin.is-bad {
+.k-st .k-keyin.is-bad {
   box-shadow: inset 0 0 0 1px var(--err);
 }
-.k-keyacts {
+.k-st .k-keyacts {
   display: flex;
   gap: 6px;
   flex: none;
 }
-.k-keyacts .k-btn:disabled {
+.k-st .k-keyacts .k-btn:disabled {
   opacity: 0.4;
 }
-.k-keystat {
+.k-st .k-keystat {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--tx-80);
   font-size: var(--fs-xs);
 }
-.k-keystat.is-bad {
+.k-st .k-keystat.is-bad {
   color: var(--err);
 }
-.k-keystat.is-busy .k-dot {
+.k-st .k-keystat.is-busy .k-dot {
   animation: k-st-pulse 1s ease-in-out infinite;
 }
 @keyframes k-st-pulse {
@@ -214,22 +214,22 @@
   gap: 10px;
   margin-top: 12px;
 }
-.k-grow {
+.k-st .k-grow {
   flex: 1;
 }
-.k-peek {
+.k-st .k-peek {
   display: grid;
   border-radius: var(--r-l);
   background: var(--ink-14);
   box-shadow: inset 0 0 0 1px var(--line-08);
 }
-.k-peek li {
+.k-st .k-peek li {
   display: flex;
   justify-content: space-between;
   gap: 10px;
   padding: 7px 10px;
   font-size: var(--fs-sm);
 }
-.k-peek li + li {
+.k-st .k-peek li + li {
   box-shadow: inset 0 1px 0 var(--line-08);
 }
