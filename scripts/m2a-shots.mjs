@@ -38,7 +38,7 @@ try {
   // 2 예시 열기, 미리보기와 핀
   await page.getByRole('button', { name: '예시로 해 보기' }).click()
   await page.waitForURL(/\/w\/[\w-]+$/)
-  await page.locator('.wk-pin').first().waitFor({ timeout: 60000 })
+  await page.locator('.k-pin').first().waitFor({ timeout: 60000 })
   await frame().getByText('송금 후에는 취소할 수 없습니다.').waitFor()
   const sandbox = await page.locator('iframe').getAttribute('sandbox')
   ok(sandbox === 'allow-scripts', `iframe sandbox="${sandbox}"`)
@@ -50,48 +50,48 @@ try {
     }
   })
   ok(isolated === 'blocked', '부모에서 iframe 문서에 접근할 수 없음')
-  const pinCount = await page.locator('.wk-pin').count()
+  const pinCount = await page.locator('.k-pin').count()
   ok(pinCount === 42, `핀 42개 (실제 ${pinCount})`)
-  const groupSum = async () => (await page.locator('.wk-gcount').allTextContents()).reduce((s, t) => s + Number(t), 0)
+  const groupSum = async () => (await page.locator('.k-gcount').allTextContents()).reduce((s, t) => s + Number(t), 0)
   ok((await groupSum()) === 42, '위반 목록 합계 42')
-  ok((await page.locator('.wk-score').textContent()) === '0', '원본 점수 0')
+  ok((await page.locator('.k-score').textContent()) === '0', '원본 점수 0')
   await shot('02-example-original')
 
   // 3 핀과 목록 초점
-  await page.locator('.wk-pin').nth(3).click()
-  const n = await page.locator('.wk-pin.is-focus').getAttribute('data-pin')
-  ok(await page.locator(`.wk-vrow.is-focus[data-n="${n}"]`).count() === 1, `핀 ${n} 을 누르면 목록의 같은 줄에 초점`)
+  await page.locator('.k-pin').nth(3).click()
+  const n = await page.locator('.k-pin.is-focus').getAttribute('data-pin')
+  ok(await page.locator(`.k-vrow.is-focus[data-n="${n}"]`).count() === 1, `핀 ${n} 을 누르면 목록의 같은 줄에 초점`)
   await shot('03-pin-focus')
-  const other = page.locator('.wk-vrow:not(.is-focus)').first()
+  const other = page.locator('.k-vrow:not(.is-focus)').first()
   const m = await other.getAttribute('data-n')
   await other.click()
-  ok(await page.locator(`.wk-pin.is-focus[data-pin="${m}"]`).count() === 1, `목록 ${m} 을 누르면 핀에 초점`)
+  ok(await page.locator(`.k-pin.is-focus[data-pin="${m}"]`).count() === 1, `목록 ${m} 을 누르면 핀에 초점`)
 
   // 4 자동 고침
   const fixBtn = page.getByRole('button', { name: /안전한 것 자동 고침/ })
   ok((await fixBtn.textContent()).includes('28개'), '자동 고침 버튼 28개')
   await fixBtn.click()
-  await page.waitForFunction(() => document.querySelectorAll('.wk-vlist li').length === 2)
-  await page.waitForFunction(() => document.querySelectorAll('.wk-pin').length === 14, null, { timeout: 30000 })
+  await page.waitForFunction(() => document.querySelectorAll('.k-vlist li').length === 2)
+  await page.waitForFunction(() => document.querySelectorAll('.k-pin').length === 14, null, { timeout: 30000 })
   ok((await groupSum()) === 14, '자동 고침 뒤 남은 위반 14')
-  ok((await page.locator('.wk-vlist li').allTextContents()).join('|').includes('자동 고침'), '판 목록에 자동 고침 판')
-  const score = Number(await page.locator('.wk-score').textContent())
+  ok((await page.locator('.k-vlist li').allTextContents()).join('|').includes('자동 고침'), '판 목록에 자동 고침 판')
+  const score = Number(await page.locator('.k-score').textContent())
   console.log('자동 고침 점수', score)
   await shot('04-autofix')
 
   // 5 코드 탭 diff
   await page.getByRole('tab', { name: '코드' }).click()
   await page.getByRole('button', { name: '원본과 비교' }).click()
-  ok((await page.locator('.wk-cl.is-add').count()) > 0, '원본과 비교 diff 에 추가 줄')
+  ok((await page.locator('.k-cl.is-add').count()) > 0, '원본과 비교 diff 에 추가 줄')
   await shot('05-code-diff')
 
   // 5b 나란히
   await page.getByRole('tab', { name: '검사' }).click()
-  await page.locator('.wk-vlist li').first().click({ modifiers: ['Shift'] })
+  await page.locator('.k-vlist li').first().click({ modifiers: ['Shift'] })
   await page.waitForFunction(() => document.querySelectorAll('iframe').length === 2)
-  await page.locator('.wk-pin').nth(20).waitFor({ timeout: 30000 })
+  await page.locator('.k-pin').nth(20).waitFor({ timeout: 30000 })
   await shot('06-side-by-side')
-  await page.locator('.wk-vlist li').nth(1).click()
+  await page.locator('.k-vlist li').nth(1).click()
 
   // 6 홈 작업 목록
   await page.getByRole('link', { name: '홈' }).click()
@@ -117,10 +117,10 @@ try {
   await shot('09-import-html')
   await page.getByRole('button', { name: '가져오기' }).last().click()
   await page.waitForURL(/\/w\/[\w-]+$/)
-  await page.locator('.wk-pin').first().waitFor({ timeout: 30000 })
+  await page.locator('.k-pin').first().waitFor({ timeout: 30000 })
   await frame().getByText('9,900원').waitFor()
-  ok((await page.locator('.wk-name').textContent()) === '요금제 안내', '이름은 첫 제목에서')
-  ok((await page.locator('.wk-pin').count()) > 0, 'HTML 핀 표시')
+  ok((await page.locator('.k-name').textContent()) === '요금제 안내', '이름은 첫 제목에서')
+  ok((await page.locator('.k-pin').count()) > 0, 'HTML 핀 표시')
   await shot('10-html-work')
 
   // 8 react 밖 import 는 미리보기 오류
@@ -130,9 +130,9 @@ try {
   await page.getByRole('textbox', { name: '이름' }).fill('밖 import')
   await page.getByRole('button', { name: '가져오기' }).last().click()
   await page.waitForURL(/\/w\/[\w-]+$/)
-  await page.locator('.wk-perr b', { hasText: '미리보기 오류' }).waitFor({ timeout: 30000 })
-  ok((await page.locator('.wk-perr').textContent()).includes('lodash'), 'react 밖 import 는 미리보기 오류')
-  ok((await page.locator('.wk-score').textContent()) !== '', '오류여도 점수는 나옴')
+  await page.locator('.k-perr b', { hasText: '미리보기 오류' }).waitFor({ timeout: 30000 })
+  ok((await page.locator('.k-perr').textContent()).includes('lodash'), 'react 밖 import 는 미리보기 오류')
+  ok((await page.locator('.k-score').textContent()) !== '', '오류여도 점수는 나옴')
   await shot('11-preview-error')
 
   // 9 삭제
