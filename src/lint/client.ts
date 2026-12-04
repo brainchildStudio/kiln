@@ -1,0 +1,28 @@
+import type { Analysis, FixResult, Lang } from './analyze'
+import type { Req, Res } from './lint.worker'
+
+let worker: Worker | null = null
+let seq = 0
+const waiting = new Map<number, (r: Res) => void>()
+
+function get(): Worker {
+  if (!worker) {
+    worker = new Worker(new URL('./lint.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (e: MessageEvent<Res>) => {
+      waiting.get(e.data.id)?.(e.data)
+      waiting.delete(e.data.id)
+    }
+  }
+  return worker
+}
+
+function call(req: Omit<Req, 'id'>): Promise<Res & { ok: true }> {
+  return new Promise((resolve, reject) => {
+    const id = ++seq
+    waiting.set(id, (r) => (r.ok ? resolve(r) : reject(new Error(r.error))))
+    get().postMessage({ ...req, id })
+  })
+}
+
+export const analyzeCode = async (lang: Lang, code: string): Promise<Analysis> => (await call({ op: 'analyze', lang, code })).analysis!
+export const autofixCode = async (lang: Lang, code: string): Promise<FixResult> => (await call({ op: 'autofix', lang, code })).fix!
