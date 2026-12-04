@@ -6,6 +6,7 @@ export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manu
 export interface ExceptionRec {
   ruleId: string
   line: number
+  col: number
   reason: string
 }
 
@@ -89,11 +90,12 @@ export async function listVersions(workId: string): Promise<Version[]> {
 }
 
 /** 작업과 판을 한 번에 쓴다. 둘 다 쓰이거나 둘 다 안 쓰인다 */
-export async function save(work: Work, versions: Version[] = []): Promise<void> {
+export async function save(work: Work, versions: Version[] = [], drop: string[] = []): Promise<void> {
   const db = await open()
   const tx = db.transaction(['works', 'versions'], 'readwrite')
   tx.objectStore('works').put(work)
   for (const v of versions) tx.objectStore('versions').put(v)
+  for (const id of drop) tx.objectStore('versions').delete(id)
   await done(tx)
 }
 
@@ -103,5 +105,14 @@ export async function removeWork(id: string): Promise<void> {
   const tx = db.transaction(['works', 'versions'], 'readwrite')
   tx.objectStore('works').delete(id)
   for (const v of versions) tx.objectStore('versions').delete(v.id)
+  await done(tx)
+}
+
+/** 이 기기 데이터 전부 지우기 */
+export async function clearAll(): Promise<void> {
+  const db = await open()
+  const tx = db.transaction(['works', 'versions'], 'readwrite')
+  tx.objectStore('works').clear()
+  tx.objectStore('versions').clear()
   await done(tx)
 }

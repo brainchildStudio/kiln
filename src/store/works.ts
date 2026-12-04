@@ -1,7 +1,8 @@
 // 작업과 판을 만드는 규칙. 검사 결과(Analysis)는 호출하는 쪽이 만들어 넘긴다.
 import type { Analysis, Lang } from '../lint/analyze'
 import { carryNumbers } from '../lint/numbering'
-import { newId, save, type Source, type Version, type Work } from './db'
+import { newId, save, type ExceptionRec, type Source, type Version, type Work } from './db'
+import { carryExceptions, scoreWith } from './exceptions'
 
 export function versionFrom(work: Pick<Work, 'id'>, a: Analysis, o: { parentId: string | null; source: Source; lang: Lang; code: string; parentFindings?: Analysis['findings'] }): Version {
   return {
@@ -29,7 +30,9 @@ export async function createWork(o: { name: string; lang: Lang; code: string; an
 
 /** 지금 판에서 고친 새 판을 만든다. 번호는 부모 판과 같게 유지 */
 export async function addVersion(work: Work, parent: Version, source: Source, code: string, analysis: Analysis): Promise<{ work: Work; version: Version }> {
-  const version = versionFrom(work, analysis, { parentId: parent.id, source, lang: parent.lang, code, parentFindings: parent.violations })
+  const made = versionFrom(work, analysis, { parentId: parent.id, source, lang: parent.lang, code, parentFindings: parent.violations })
+  const exceptions = carryExceptions(parent, made.violations)
+  const version = { ...made, exceptions, score: scoreWith({ violations: made.violations, exceptions }) }
   const next = { ...work, currentId: version.id, updatedAt: Date.now() }
   await save(next, [version])
   return { work: next, version }
@@ -71,4 +74,44 @@ export function detectLang(code: string): Lang | null {
   if (/\b(import|export)\b/.test(t) || /\bclassName=/.test(t) || /\breturn\s*\(?\s*</.test(t) || /=>\s*\(?\s*</.test(t)) return 'react'
   if (/^<[a-z][\s\S]*>$/i.test(t)) return 'html'
   return 'react'
+}
+
+/** 판의 예외 목록을 바꾼다(점수는 예외를 빼고 다시 센다). 구운 판은 고칠 수 없다 */
+export async function setExceptions(work: Work, version: Version, exceptions: ExceptionRec[]): Promise<{ work: Work; version: Version }> {
+  if (version.source === 'fired') throw new Error('구운 판은 고칠 수 없어요')
+  const next = { ...version, exceptions, score: scoreWith({ violations: version.violations, exceptions }) }
+  const w = { ...work, updatedAt: Date.now() }
+  await save(w, [next])
+  return { work: w, version: next }
+}
+
+/** 굽기: 지금 판을 그대로 복사한 「구운 판」을 만들고 지금 판으로 삼는다 */
+export async function fireVersion(work: Work, parent: Version): Promise<{ work: Work; version: Version }> {
+  if (parent.source === 'fired') throw new Error('이미 구운 판이에요')
+  const version: Version = { ...parent, id: newId(), parentId: parent.id, source: 'fired', createdAt: Date.now() }
+  const next = { ...work, currentId: version.id, updatedAt: Date.now() }
+  await save(next, [version])
+  return { work: next, version }
+}
+
+/** 구운 판에서 새 판: 같은 코드로 「직접 고침」 판을 하나 더 만든다 */
+export async function forkVersion(work: Work, from: Version): Promise<{ work: Work; version: Version }> {
+  const version: Version = { ...from, id: newId(), parentId: from.id, source: 'manual', createdAt: Date.now() }
+  const next = { ...work, currentId: version.id, updatedAt: Date.now() }
+  await save(next, [version])
+  return { work: next, version }
+}
+
+export const isProtected = (v: Version) => v.source === 'original' || v.source === 'fired'
+
+/** 판 삭제. 원본과 구운 판은 지우지 않는다. 자식 판은 부모에 이어 붙이고, 지금 판이었으면 부모가 지금 판이 된다 */
+export async function removeVersion(work: Work, versions: Version[], id: string): Promise<{ work: Work; versions: Version[] }> {
+  const v = versions.find((x) => x.id === id)
+  if (!v) return { work, versions }
+  if (isProtected(v)) throw new Error('원본과 구운 판은 지울 수 없어요')
+  const moved = versions.filter((x) => x.parentId === id).map((x) => ({ ...x, parentId: v.parentId }))
+  const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? versions.find((x) => x.source === 'original')!.id) : work.currentId, updatedAt: Date.now() }
+  await save(next, moved, [id])
+  const rest = versions.filter((x) => x.id !== id).map((x) => moved.find((m) => m.id === x.id) ?? x)
+  return { work: next, versions: rest }
 }
