@@ -520,3 +520,44 @@
 .fx-foot dd {
   margin: 0;
 }
+
+/* 폰: 단계를 세로 한 줄로, 화살표는 아래로 */
+@media (max-width: 720px) {
+  .pagehead {
+    padding: 16px 14px 10px;
+  }
+  .tables {
+    padding: 4px 14px 28px;
+    overflow-x: auto;
+  }
+  .fx-strips {
+    padding: 0 10px 28px;
+  }
+  .fx-strip > header {
+    flex-wrap: wrap;
+  }
+  .fx-steps {
+    grid-template-columns: 1fr;
+    row-gap: 22px;
+  }
+  .fx-step {
+    font-size: var(--fs-sm);
+  }
+  .fx-step:not(:last-child)::after {
+    left: 50%;
+    top: 100%;
+    width: 1px;
+    height: 22px;
+  }
+  .fx-step:not(:last-child)::before {
+    left: calc(50% - 3px);
+    top: calc(100% + 16px);
+    border: 3.5px solid transparent;
+    border-top: 6px solid var(--text-3);
+    border-bottom: 0;
+  }
+  .fx-foot div {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
