@@ -39,6 +39,11 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept }: CheckP
   const errors = open.filter((v) => v.severity === 'error').length
   const warns = open.length - errors
   const groups = RULES.map((r) => ({ r, items: open.filter((v) => v.ruleId === r.id) })).filter((g) => g.items.length)
+  // 열어 둔 묶음이 예외 처리로 사라지면 다음 묶음을 연다
+  const firstG = groups[0]?.r.id
+  useEffect(() => {
+    if (openG && !groups.some((g) => g.r.id === openG)) setOpenG(firstG)
+  }, [openG, firstG])
   return (
     <>
       <div className="wk-sum">
