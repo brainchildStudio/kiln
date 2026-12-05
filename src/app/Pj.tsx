@@ -5,6 +5,8 @@ import { openFindings } from '../store/exceptions'
 import { renameProject, stepsOf, styleOf } from '../store/projects'
 import { renameWork } from '../store/works'
 import { createWork3d, duplicateWork3d } from '../store/bench3d'
+import { createWorkStudio, duplicateWorkStudio } from '../store/studio'
+import { PRINT_KINDS, PRINT_KIND_LABEL } from '../studio/model'
 import { BENCHES, benchOf } from './benches'
 import { curOf, duplicateWork, firedOf, loadRows, type Row } from './Hm'
 import { importInto } from './example'
@@ -116,6 +118,7 @@ export function Pj({ id }: { id: string }) {
   const screens = works.filter((w) => w.bench === 'screen')
   const bakedWorks = works.filter((w) => firedOf(row.vs.get(w.id)).length > 0)
   const works3d = works.filter((w) => w.bench === '3d')
+  const worksStudio = works.filter((w) => w.bench === 'studio')
   const latest = screens[0]
   const doImport = async (i: ImportInput) => {
     setBusy(true)
@@ -183,6 +186,46 @@ export function Pj({ id }: { id: string }) {
                       새 3D 작업
                     </Button>
                     <Button small variant="primary" disabled={!works3d[0]} onClick={() => works3d[0] && navigate(`/w/${works3d[0].id}`)}>
+                      열기
+                    </Button>
+                  </div>
+                </section>
+              ) : b.key === 'studio' ? (
+                <section key={b.key} className="k-pj-bench-card is-live" aria-label={`${b.label} 작업대`}>
+                  <div className="k-pj-bt">
+                    <span className="k-pj-gl">
+                      <Icon name={b.icon} />
+                    </span>
+                    <h3>{b.label}</h3>
+                    <span className="k-pj-chip is-ok">
+                      <Dot sev="ok" />
+                      사용 가능
+                    </span>
+                  </div>
+                  <p>{b.blurb}</p>
+                  <div className="k-pj-imp" aria-label="만들 수 있는 것">
+                    <span className="k-pj-chip">SNS 카드</span>
+                    {PRINT_KINDS.map((k) => (
+                      <span key={k} className="k-pj-chip">
+                        {PRINT_KIND_LABEL[k]}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="k-pj-bf">
+                    <span className="k-pj-stat">
+                      <b className="k-m">{worksStudio.length}</b>작업
+                    </span>
+                    <Button
+                      small
+                      icon="plus"
+                      data-testid="new-studio"
+                      onClick={async () => {
+                        navigate(`/w/${(await createWorkStudio(p.id, 'sns')).id}`)
+                      }}
+                    >
+                      새 SNS 카드
+                    </Button>
+                    <Button small variant="primary" disabled={!worksStudio[0]} onClick={() => worksStudio[0] && navigate(`/w/${worksStudio[0].id}`)}>
                       열기
                     </Button>
                   </div>
@@ -324,7 +367,7 @@ export function Pj({ id }: { id: string }) {
                           type="button"
                           role="menuitem"
                           onClick={async () => {
-                            await (w.bench === '3d' ? duplicateWork3d(w) : duplicateWork(w))
+                            await (w.bench === '3d' ? duplicateWork3d(w) : w.bench === 'studio' ? duplicateWorkStudio(w) : duplicateWork(w))
                             await load()
                           }}
                         >

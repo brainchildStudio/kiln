@@ -20,6 +20,10 @@ const STORY_ROWS: { key: StoryList; label: string; hint: string }[] = [
   { key: 'solution', label: '해결 방법', hint: '한 줄에 하나' },
   { key: 'traction', label: '지금까지 한 것', hint: '한 줄에 하나' },
   { key: 'roadmap', label: '앞으로 할 일', hint: '한 줄에 하나' },
+  { key: 'market', label: '시장', hint: '한 줄에 하나, 「숫자 · 설명」 꼴' },
+  { key: 'businessModel', label: '수익 구조', hint: '「상품 · 가격 · 설명」 꼴' },
+  { key: 'competition', label: '경쟁', hint: '첫 줄은 머리, 칸은 | 로 나눔' },
+  { key: 'ask', label: '요청', hint: '한 줄에 하나' },
 ]
 
 type Save = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
@@ -151,7 +155,69 @@ export function Sb({ id }: { id: string }) {
               {text('이름', p.name, (v) => edit((x) => ({ ...x, name: v })), L.nameChars, '예: 달빛 베이커리')}
               {text('업종', p.industry, (v) => edit((x) => ({ ...x, industry: v })), L.industryChars, '예: 카페, 학원, 디자인 스튜디오')}
             </div>
+            <div className="k-sb-grid">
+              {text('영문 이름', p.nameEn, (v) => edit((x) => ({ ...x, nameEn: v })), L.nameEnChars, '예: Moonlight Bakery')}
+              {text('웹 주소', p.web, (v) => edit((x) => ({ ...x, web: v })), L.webChars, '예: moonlight.example')}
+            </div>
             {text('한 줄 소개', p.tagline, (v) => edit((x) => ({ ...x, tagline: v })), L.taglineChars)}
+            {text('대표 메일', p.email, (v) => edit((x) => ({ ...x, email: v })), L.emailChars)}
+
+            <div className="k-sec k-hm-sec">
+              <Icon name="home" size="s" />
+              장소
+            </div>
+            {text('주소', p.place.address, (v) => edit((x) => ({ ...x, place: { ...x.place, address: v } })), L.addressChars)}
+            <div className="k-sb-grid">
+              {text('영업시간', p.place.hours, (v) => edit((x) => ({ ...x, place: { ...x.place, hours: v } })), L.hoursChars)}
+              {text('전화', p.place.phone, (v) => edit((x) => ({ ...x, place: { ...x.place, phone: v } })), L.phoneChars)}
+            </div>
+
+            <div className="k-sec k-hm-sec">
+              <Icon name="layers" size="s" />
+              메뉴·서비스
+            </div>
+            <div className="k-sb-rows">
+              {p.offers.map((o, i) => (
+                <div key={i} className="k-sb-row">
+                  <input className="k-input" aria-label={`메뉴 ${i + 1} 이름`} placeholder="이름" maxLength={L.offerNameChars} value={o.name} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, name: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input is-sm" aria-label={`메뉴 ${i + 1} 가격`} placeholder="가격" maxLength={L.offerPriceChars} value={o.price} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, price: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={`메뉴 ${i + 1} 설명`} placeholder="설명" maxLength={L.offerDescChars} value={o.desc} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, desc: stripControl(e.target.value) } : y)) }))} />
+                  <button type="button" className="k-sb-x" aria-label={`메뉴 ${i + 1} 지우기`} onClick={() => edit((x) => ({ ...x, offers: x.offers.filter((_, j) => j !== i) }))}>
+                    <Icon name="close" size="s" />
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="k-btn is-sm" disabled={p.offers.length >= L.offers} onClick={() => edit((x) => ({ ...x, offers: [...x.offers, { name: '', price: '', desc: '' }] }))}>
+                <Icon name="plus" size="s" />
+                메뉴 더하기
+              </button>
+            </div>
+
+            <div className="k-sec k-hm-sec">
+              <Icon name="key" size="s" />
+              사람
+            </div>
+            <div className="k-sb-rows">
+              {p.members.map((m, i) => (
+                <div key={i} className="k-sb-row is-member">
+                  <input className="k-input" aria-label={`사람 ${i + 1} 이름`} placeholder="이름" maxLength={L.memberNameChars} value={m.name} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, name: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={`사람 ${i + 1} 직함`} placeholder="직함" maxLength={L.memberRoleChars} value={m.role} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, role: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={`사람 ${i + 1} 전화`} placeholder="전화" maxLength={L.phoneChars} value={m.phone} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, phone: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={`사람 ${i + 1} 메일`} placeholder="메일" maxLength={L.emailChars} value={m.email} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, email: stripControl(e.target.value) } : y)) }))} />
+                  <label className="k-sb-chk">
+                    <input type="checkbox" checked={m.showOnCard} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, showOnCard: e.target.checked } : y)) }))} />
+                    명함에 보이기
+                  </label>
+                  <button type="button" className="k-sb-x" aria-label={`사람 ${i + 1} 지우기`} onClick={() => edit((x) => ({ ...x, members: x.members.filter((_, j) => j !== i) }))}>
+                    <Icon name="close" size="s" />
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="k-btn is-sm" disabled={p.members.length >= L.members} onClick={() => edit((x) => ({ ...x, members: [...x.members, { name: '', role: '', phone: '', email: '', showOnCard: true }] }))}>
+                <Icon name="plus" size="s" />
+                사람 더하기
+              </button>
+            </div>
 
             <div className="k-sec k-hm-sec">
               <Icon name="spark" size="s" />
@@ -184,6 +250,7 @@ export function Sb({ id }: { id: string }) {
                   <textarea
                     className="k-input"
                     rows={3}
+                    aria-label={r.label}
                     value={p.story[r.key].join('\n')}
                     onChange={(e) => {
                       const lines = stripControlLines(e.target.value)

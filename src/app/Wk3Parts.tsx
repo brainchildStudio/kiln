@@ -48,7 +48,7 @@ export function Num({ label, value, min, max, step = 1, unit, onChange, tone }: 
 }
 
 /** 점검 목록. 항목마다 점과 값 */
-export function CheckList({ checks, note }: { checks: Check[]; note?: boolean }) {
+export function CheckList({ checks, note }: { checks: Check<string>[]; note?: boolean }) {
   return (
     <ul className="k3-checks" aria-label="점검 항목">
       {checks.map((c) => (

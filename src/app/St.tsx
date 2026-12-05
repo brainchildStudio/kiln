@@ -258,7 +258,7 @@ export function St() {
                   {backup.text}
                 </p>
               )}
-              <p className="k-note k-stnote">백업 파일에는 프로젝트, 작업, 판, 3D 파일이 들어가고 키는 들어가지 않음. 가져오면 같은 번호는 덮어쓰고 나머지는 그대로 남음.</p>
+              <p className="k-note k-stnote">백업 파일에는 프로젝트, 작업, 판, 3D 파일, 스튜디오 문서가 들어가고 키는 들어가지 않음. 가져오면 같은 번호는 덮어쓰고 나머지는 그대로 남음.</p>
               <div className="k-storeacts">
                 {done && count === 0 && (
                   <span className="k-note" role="status">
