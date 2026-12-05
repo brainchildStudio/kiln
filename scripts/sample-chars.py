@@ -1,4 +1,5 @@
 # 껍데기 시안의 샘플 캐릭터(blob)를 3D 로. blender -b -P scripts/sample-chars.py
+# 끝에 곰 몽이에 동작 클립 셋(Bounce, Sway, EarWiggle)을 넣은 mongi-move.glb 도 만든다.
 import bpy, bmesh, math, os
 from mathutils import Vector
 
@@ -130,9 +131,51 @@ def render_preview(path):
     w.node_tree.nodes["Background"].inputs[1].default_value = 0.9; sc.world = w
     sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 
+def animate(root):
+    """몽이에 클립 셋. 클립마다 NLA 트랙을 하나 두어 glTF 애니메이션 하나로 내보낸다."""
+    ears = [o for o in root.children if o.name.startswith("ear")]
+    def clip(name, end, objs, keys):
+        for o in objs:
+            ad = o.animation_data_create()
+            for f, fn in keys(o):
+                fn(o); o.keyframe_insert("location", frame=f); o.keyframe_insert("rotation_euler", frame=f); o.keyframe_insert("scale", frame=f)
+            tr = ad.nla_tracks.new(); tr.name = name
+            st = tr.strips.new(name, 1, ad.action); st.name = name
+            ad.action = None
+    base = {o: (o.location.copy(), o.rotation_euler.copy(), o.scale.copy()) for o in [root] + ears}
+    def put(o, dz=0.0, sx=1.0, sz=1.0, ry=0.0, rz=None):
+        loc, rot, sc = base[o]
+        def fn(o):
+            o.location = (loc.x, loc.y, loc.z + dz)
+            o.scale = (sc.x * sx, sc.y * sx, sc.z * sz)
+            o.rotation_euler = (rot.x, rot.y + ry, rot.z if rz is None else rz)
+        return fn
+    # 통통 튀기: 웅크렸다가 뛰어올라 내려앉는다
+    pose = [(1, put(root, 0, 1.08, 0.86)), (7, put(root, 0.0, 0.94, 1.1)), (13, put(root, 0.34, 0.97, 1.06)),
+            (19, put(root, 0.0, 0.94, 1.1)), (24, put(root, 0, 1.08, 0.86))]
+    clip("Bounce", 24, [root], lambda o: pose)
+    # 좌우 흔들기: 발끝을 축으로 좌우로 기울인다
+    r = math.radians(9)
+    pose = [(1, put(root, ry=0)), (10, put(root, ry=r)), (19, put(root, ry=-r)), (28, put(root, ry=r)), (36, put(root, ry=0))]
+    clip("Sway", 36, [root], lambda o: pose)
+    # 귀 까딱: 두 귀가 번갈아 바깥으로 젖혔다 돌아온다
+    def ear(o):
+        sign = 1 if o.location.x > 0 else -1
+        out = math.radians(28) * sign
+        rest = base[o][1].y
+        ph = 0 if sign > 0 else 8
+        return [(1, put(o, ry=0)), (7 + ph // 2, put(o, ry=out)), (13 + ph // 2, put(o, ry=0)), (19 + ph // 2, put(o, ry=out)), (30, put(o, ry=0))]
+    clip("EarWiggle", 30, ears, ear)
+
 for key, hexc in COLORS.items():
     build(key, hexc)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"{key}.glb"),
                               export_apply=True, export_format="GLB")
     render_preview(os.path.join(OUT, f"{key}.png"))
+root = build("mongi", COLORS["mongi"])
+animate(root)
+bpy.context.scene.render.fps = 24
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "mongi-move.glb"), export_apply=True, export_format="GLB",
+                          export_animation_mode="NLA_TRACKS", export_anim_single_armature=False)
+render_preview(os.path.join(OUT, "mongi-move.png"))
 print("done")
