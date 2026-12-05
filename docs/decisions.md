@@ -59,3 +59,34 @@
 - 시안과 달라진 점: 시안의 세로 틀 대신 내보내기와 같은 정사각 틀(미리보기와 결과가 같도록). 프로젝트 첫 화면의 3D 카드는 시안의 「사용 가능」 그대로 두고 작업 수와 「새 3D 작업」「열기」를 달았다. 「이미지로 3D 만들기」와 「생성기 결과」는 점선 「준비 중」.
 - 남은 흠: ① 모델의 애니메이션은 재생과 시간 이동만 있고 클립 편집은 없다. ② 압축된(Draco) glb 는 읽지 않는다(CDN 호출을 피하려고 끔). ③ 그림자는 모델 뒤 타원 판으로 그린 근사다. ④ 좁은 화면(태블릿 이하)은 확인하지 않았다. ⑤ 3D 작업 이름 바꾸기와 복제는 되지만, 3D 파일을 프로젝트 사이로 옮기기는 없다. ⑥ 헤드리스 확인은 소프트웨어 렌더라 광택 재질의 모양이 실제 기기와 다를 수 있다. ⑦ 확인 스크립트 `.omc/bench3d-check.mjs` 는 개발 서버 전용 예시(clay-studio 폴더)에 기대는 부분이 있다.
 - 기본 캐릭터 다섯(12-05 추가): 몽이·보리·솔이·다미·하루. 파일은 `public/samples/3d/`(glb 와 미리보기 png), 만든 스크립트는 `scripts/sample-chars.py`. 3D 작업을 새로 만들면 몽이가 선택된 채 열리고, 목록 앞에 다섯이 있으며 가져온 파일은 그 뒤에 붙는다. 기본 다섯은 지울 수 없고 빌드에도 들어간다(dist 확인). 이전에 만든 빈 3D 작업은 그대로 빈 상태로 남는다.
+
+## 12-05 팀 스튜디오에서 옮기기 1단계: 저장 기반과 프로젝트 프로필
+
+출처는 팀 스튜디오 `brainchild-studio` d13e689(읽기만, 복사해 와서 킬른 쪽에서 고침). 사용자 12-05 결정: **사이트·랜딩(편집기, 블록, 템플릿, 시작본, 예시 문구)은 가져오지 않는다.** 팀 패키지(`@brainchildworks/ui`)와 계정, 서버, 팀원도 넣지 않는다.
+
+### 한 일
+- 백업: `src/store/backup-parse.ts`(형식과 전체 검사, IndexedDB 안 씀), `backup.ts`(내보내기, 가져오기), `db.ts` 의 `readAll`·`writeAll`. 형식 `kiln-backup` 버전 1, JSON 한 파일. 프로젝트, 작업, 판(예외 포함), 3D 장면, 3D 파일(base64)을 담고 **키는 담지 않는다**(파일에 `keys` 칸이 있으면 거절). 가져오기는 먼저 전부 검사(번호 꼴, 겹침, 참조, 3D 파일 앞 네 글자)하고, 한 트랜잭션으로 쓴다. 같은 번호는 덮어쓰고 나머지는 그대로 둔다. 쓰기 도중 실패하면 트랜잭션이 취소되어 아무것도 안 바뀐다(시험으로 확인). 화면은 설정의 「저장」 구역(전체 내보내기, 백업 가져오기).
+- 판 올림 알림: `db.ts` 가 `onversionchange` 에서 연결을 닫고 `kiln:db-stale` 을 보내며, `src/app/Stale.tsx` 의 띠가 새로고침을 안내한다. 다른 탭이 붙잡아 열지 못하면(`onblocked`) 이유를 띠로 보인다.
+- 썸네일: 킬른은 이미 실제 렌더 미리보기(`Thumb.tsx`)가 있어 새로 만들지 않고, 팀의 「보이는 동안만, 동시에 6개까지」 방식만 옮겼다(`useLiveSlot`). 이전에는 한 번 본 카드의 프레임이 계속 남았다.
+- 프로젝트 프로필(`src/profile/`): 이름, 업종, 한 줄 소개, 강조색(색 짝), 이야기 다섯 칸(한 줄 이야기, 풀려는 문제, 해결 방법, 지금까지 한 것, 앞으로 할 일)이고 프로젝트마다 한 벌(`Project.profile`). 팀 프로필 v3 의 가게 정보, 메뉴, 사람, 글꼴 짝, 종류(shop, team), 덱 칸(시장, 비즈니스 모델, 경쟁, 요청)은 이번에 가져오지 않았다(산출물이 들어오는 2, 3단계에서 필요한 칸만 더한다). 색 짝 여덟은 팀 것 그대로이고 맨 앞에 앱 기본(빈 값)을 더했다. `render/color.ts` 의 `darken` 은 쓸 곳이 없어 옮기지 않았다.
+- 스타일 기준 반영: `profile/tokens.ts` 가 하네스 토큰 엔진(vendor)의 기본 묶음에 강조색을 얹어 토큰 CSS 를 만든다(강조색은 기본 묶음의 둘째 색 자리, 먹 버튼과 나머지 다이얼은 그대로). 기본 초록을 넣으면 기본 CSS 와 글자까지 같다(시험). `styleOf(project)` 가 이 CSS 와 대표 색을 돌려주므로 굽기 zip 의 `tokens.css`(출처 줄 유지)와 3D 작업대의 배경 색 목록이 따라 바뀐다. 프로젝트 첫 화면 오른쪽, 홈 카드의 색 줄도 같다.
+- 화면: `/p/:id/style` 「스타일 기준」(`src/app/Sb.tsx`). 프로젝트 왼쪽 메뉴에 되살림(`PjRail` 로 개요와 같이 씀), 가운데 편집(적고 0.7초 뒤 자동 저장), 오른쪽에 지금 기준으로 그린 작은 화면과 색, 글자, 간격 요약.
+- 저장소 db 5: 프로젝트에 `profile` 칸. 올릴 때 프로필이 없던 프로젝트는 기본값을 받고, 이미 있으면 그대로(`migrate.test.ts`). v3 이전에서 올라오는 경우도 같은 값으로 만든다. 읽을 때는 `profileOf` 가 없거나 깨진 값을 기본으로 읽는다.
+- 시험 설정: 토큰 CSS 를 `?raw` 로 읽는 코드를 시험하려고 `vite.config.ts` 의 `test.css.include` 에 `default-tokens.css` 만 켰다(그 전에는 vitest 가 빈 글을 줌).
+
+### 남은 흠
+- 점검(어긋남 검사)과 작업 화면의 미리보기는 아직 기본 기준(초록)으로 돈다. 프로필 강조색은 굽기 파일, 3D 배경 색, 스타일 기준 화면의 미리보기에만 반영된다. 강조색을 바꾸면 이미 쓴 3D 배경 색이 새 목록에 없어 점검의 「배경 기준 색」에 걸릴 수 있다(「안전한 것 고치기」로 되돌림).
+- 굽기 zip 안의 tokens.css 는 단위 시험(`styleOf`)으로 확인했고, 헤드리스에서 실제 굽기 단추까지는 누르지 않았다(예시 작업에 어긋남이 있어 굽기가 잠김).
+- 백업 가져오기는 합치기뿐이고 「덮어쓰며 전부 바꾸기」는 없다(필요하면 지우고 가져오기). 큰 3D 파일이 많으면 base64 때문에 파일이 커진다(용량의 4/3).
+- 프로필 이야기 칸은 아직 어느 작업대도 읽지 않는다(2단계의 SNS 카드부터 읽는다).
+- 헤드리스 확인 스크립트는 `.omc/studio-port-1/check.mjs`(커밋 안 함).
+
+### 2단계 계획: SNS 카드와 인쇄물 → 스튜디오 작업대 (사이트·랜딩 제외, 사용자 12-05)
+- 옮길 파일(팀 스튜디오 d13e689): `src/builder/sns/`(model, SnsEditor, NewSnsDialog, SnsThumb), `src/render/sns-cards.tsx`, `sns-data.ts`, `src/builder/print/`(model, PrintEditor, NewPrintDialog, PrintThumb, export, export-util, sheets, Boxed, examples), `src/render/print/`(card, deck, flyer, menu, fit, units, parts, sheet-mode), `src/render/png.ts`, `parts.tsx`, `types.ts`, `slug.ts`.
+- 바꿀 것: ① `@brainchildworks/ui` 의 Button, Input, Textarea 등을 `k-*` 부품(`kit.tsx`, `kit.css`)으로, Tailwind 클래스는 어두운 도구형 화면(`.kiln-app`)에 맞게 `studio.css` 로. 미리보기 안(카드와 인쇄물 그림)은 밝은 종이 그대로 둔다. ② 저장은 `works` 에 `bench: 'studio'` 작업으로 넣고 문서 본문은 장면(`scenes`)처럼 `docs` 칸(db 6)을 따로 둔다. 팀의 낙관적 잠금(`version`, 409)과 `host.ts` 는 쓰지 않는다. ③ 프로필 연결: 팀의 `profile/apply.ts` 중 `teamInfoOf`, `snsSourceOf`, `followSns` 만 옮기고 `blockBrandOf`(사이트용)는 버린다. 입력은 이번에 만든 `ProjectProfile`(이름, 한 줄 소개, 강조색, 이야기). 사람(members)과 가게 정보는 명함과 메뉴판에 필요해 그때 프로필에 더한다(칸 추가는 `validateProfile` 와 백업 검사도 함께). ④ 산출물이 쓰는 프로필 빈칸 안내(`outputs/fields.ts`)는 SNS, 인쇄물 몫만. ⑤ 백업(`backup-parse.ts`)에 `docs` 칸과 검사 추가, 형식 버전 2(1 은 읽기 유지). ⑥ 위 바 세그먼트 「스튜디오」와 프로젝트 첫 화면 카드를 연다(`benches.ts`).
+- 걸리는 것: 인쇄물 예시(`print/examples.ts`)와 SNS 예시 문구는 사이트 예시와 달리 판단 대상이라 옮기기 전에 내용을 읽고 정한다. PNG, PDF 내보내기는 `html-to-image`(팀 의존성)에 기대므로 킬른에 추가하거나 SVG 직렬화로 바꿀지 정한다. 글꼴(`brand/fonts.ts`)은 팀이 `@fontsource-variable/*` 를 쓰는데 킬른은 Pretendard 하나라, 쓰는 글꼴만 골라 넣는다. 한글 명조/세리프 글꼴(신문, 따뜻 짝)은 사용자 취향상 뺀다.
+
+### 3단계 계획: 브랜드 킷과 로고 라이브러리 → 아이콘 작업대 (사이트·랜딩 제외)
+- 옮길 파일: `src/builder/brand/`(model, marks, BrandEditor, NewBrandDialog, BrandThumb, brand-render, fonts, zip, use-brands), `src/render/logo-art.tsx`, `logo-render.ts`, `logo-samples.ts`, `SymbolLibrary.tsx`, `TeamLogo.tsx`, `src/assets/logo-samples/`(SVG 12개, 48KB), `src/assets/logo-library/`(JSON 27개, 3.8MB).
+- 바꿀 것: ① 팀 UI 부품은 위와 같이 `k-*` 로. ② 작업은 `bench: 'icon'`(로고, 앱 아이콘, 파비콘 묶음 내보내기)로 넣고, 3D 작업대의 `ModelRec`(kind icon)과 겹치는 부분(아이콘 3D 파일)은 같은 프로젝트 자원으로 이어 쓴다. ③ 브랜드 킷의 「프로필을 따름」(`followBrand`)은 `ProjectProfile`(이름, 강조색)에서 글자와 색을 받도록 줄이고, 색은 스타일 기준 토큰(`styleOf`)과 같은 값을 쓴다. ④ `zip.ts` 는 이미 fflate 계열이면 그대로, 아니면 킬른의 `fflate` 로. ⑤ 백업 검사에 브랜드 킷 문서를 더한다.
+- 걸리는 것: **로고 라이브러리(`logo-library`, `logo-samples`)의 출처와 라이선스를 팀 레포 문서에서 찾지 못했다**(README, docs, 커밋 메시지에 없음, 첫 커밋 baeb6ee 에 한꺼번에 들어옴). 사용자 규칙대로 출처가 확인되기 전에는 복사하지 않는다. 확인되면 3.8MB 는 첫 화면 묶음에 넣지 않고 글자별로 늦게 불러온다(팀 방식). 출처가 불분명하면 라이브러리는 빼고 직접 그린 도형 마크(`marks.ts`)만으로 시작한다. 글꼴은 위와 같다.

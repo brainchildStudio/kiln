@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, navigate } from '../router'
-import { getKeys, getWork, removeWork, type Provider, type Work } from '../store/db'
+import { getKeys, getWork, removeWork, type Project, type Provider, type Work } from '../store/db'
 import { openFindings } from '../store/exceptions'
 import { renameProject, stepsOf, styleOf } from '../store/projects'
 import { renameWork } from '../store/works'
@@ -20,6 +20,51 @@ import './hm.css'
 import './pj.css'
 
 const SHOW_RULES = 4
+
+/** 프로젝트 화면 왼쪽 메뉴. 개요와 스타일 기준 화면이 같이 쓴다 */
+export function PjRail({ p, active }: { p: Pick<Project, 'id' | 'name'>; active: 'overview' | 'style' }) {
+  return (
+    <aside className="k-panel k-hm-left">
+      <Link to="/" className="k-hm-brand">
+        <Icon name="kiln" />
+        Kiln
+      </Link>
+      <Link to="/" className="k-pj-back">
+        <Icon name="chevR" size="s" />
+        모든 프로젝트
+      </Link>
+      <div className="k-pj-switch">
+        <span className="k-pj-av">{[...p.name][0]}</span>
+        <div>
+          <b>{p.name}</b>
+          <small>스타일 기준 한 벌</small>
+        </div>
+      </div>
+      <nav className="k-hm-nav" aria-label="프로젝트 메뉴">
+        <Link to={`/p/${p.id}`} className={active === 'overview' ? 'is-on' : ''} aria-current={active === 'overview' ? 'page' : undefined}>
+          <Icon name="home" />
+          개요
+        </Link>
+        <Link to={`/p/${p.id}/style`} className={active === 'style' ? 'is-on' : ''} aria-current={active === 'style' ? 'page' : undefined}>
+          <Icon name="layers" />
+          스타일 기준
+        </Link>
+        <Link to="/settings">
+          <Icon name="sliders" />
+          설정
+        </Link>
+      </nav>
+      <div className="k-hm-grow" />
+      <div className="k-hm-note">
+        <div className="k-hm-nt">
+          <Icon name="key" />
+          키 보관
+        </div>
+        <p>키는 이 브라우저에만 저장. 킬른 서버로 보내지 않음.</p>
+      </div>
+    </aside>
+  )
+}
 
 export function Pj({ id }: { id: string }) {
   const [row, setRow] = useState<Row | null>(null)
@@ -87,41 +132,7 @@ export function Pj({ id }: { id: string }) {
   return (
     <div className="kiln-app k-hm">
       <div className="k-hm-body">
-        <aside className="k-panel k-hm-left">
-          <Link to="/" className="k-hm-brand">
-            <Icon name="kiln" />
-            Kiln
-          </Link>
-          <Link to="/" className="k-pj-back">
-            <Icon name="chevR" size="s" />
-            모든 프로젝트
-          </Link>
-          <div className="k-pj-switch">
-            <span className="k-pj-av">{[...p.name][0]}</span>
-            <div>
-              <b>{p.name}</b>
-              <small>스타일 기준 한 벌</small>
-            </div>
-          </div>
-          <nav className="k-hm-nav" aria-label="프로젝트 메뉴">
-            <Link to={`/p/${p.id}`} className="is-on" aria-current="page">
-              <Icon name="home" />
-              개요
-            </Link>
-            <Link to="/settings">
-              <Icon name="sliders" />
-              설정
-            </Link>
-          </nav>
-          <div className="k-hm-grow" />
-          <div className="k-hm-note">
-            <div className="k-hm-nt">
-              <Icon name="key" />
-              키 보관
-            </div>
-            <p>키는 이 브라우저에만 저장. 킬른 서버로 보내지 않음.</p>
-          </div>
-        </aside>
+        <PjRail p={p} active="overview" />
 
         <main className="k-panel k-hm-center">
           <div className="k-hm-head">
@@ -335,7 +346,10 @@ export function Pj({ id }: { id: string }) {
         <aside className="k-hm-right" aria-label="스타일 기준">
           <div className="k-hm-rh">
             스타일 기준
-            <span className="k-pj-rhs">{style.name}에서 시작</span>
+            <span className="k-pj-rhs">{style.name}</span>
+            <Link to={`/p/${p.id}/style`} className="k-btn is-sm k-pj-open">
+              열기
+            </Link>
           </div>
           <Panel title="색, 글자, 간격" icon="sliders" className="k-hm-card2">
             <div className="k-pj-sw2" aria-label="색">

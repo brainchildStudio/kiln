@@ -4,6 +4,8 @@ import { getWork } from './store/db'
 import { Home } from './Home'
 import { Hm } from './app/Hm'
 import { Pj } from './app/Pj'
+import { Sb } from './app/Sb'
+import { StoreBanner } from './app/Stale'
 import { St } from './app/St'
 import { Wk } from './app/Wk'
 import { IaBoard } from './design/IaBoard'
@@ -35,11 +37,13 @@ function WorkRoute({ id }: { id: string }) {
   return <Wk id={id} />
 }
 
-export function App() {
+function Routes() {
   const path = usePath().replace(/\/+$/, '') || '/'
   if (path === '/') return <Hm />
   const project = path.match(/^\/p\/([\w-]+)$/)
   if (project) return <Pj key={project[1]} id={project[1]} />
+  const style = path.match(/^\/p\/([\w-]+)\/style$/)
+  if (style) return <Sb key={style[1]} id={style[1]} />
   const work = path.match(/^\/w\/([\w-]+)$/)
   if (work) return <WorkRoute key={work[1]} id={work[1]} />
   if (path === '/settings') return <St />
@@ -55,4 +59,13 @@ export function App() {
     }
   }
   return <Home />
+}
+
+export function App() {
+  return (
+    <>
+      <StoreBanner />
+      <Routes />
+    </>
+  )
 }
