@@ -14,7 +14,7 @@ export interface BenchInfo {
 
 export const BENCHES: BenchInfo[] = [
   { key: 'screen', label: '화면', icon: 'phone', ready: true, blurb: 'AI 가 만든 화면 시안을 스타일 기준에 맞게 고치고 확정하기', uses: [] },
-  { key: '3d', label: '3D', icon: 'cube', ready: false, blurb: '캐릭터와 3D 아이콘을 기준 각도, 조명, 배경에 맞춰 이미지로 내보내기', uses: ['색', '배경'] },
+  { key: '3d', label: '3D', icon: 'cube', ready: true, blurb: '캐릭터와 3D 아이콘을 기준 각도, 조명, 배경에 맞춰 이미지로 내보내기', uses: ['색', '배경'] },
   { key: 'icon', label: '아이콘', icon: 'shapes', ready: false, blurb: '아이콘 세트를 같은 선 굵기와 모서리로 맞추기', uses: ['색', '모서리'] },
   { key: 'studio', label: '스튜디오', icon: 'layout', ready: false, blurb: '브랜드 키트, SNS 이미지, 사이트 한 장을 같은 기준으로 묶기', uses: ['색', '글자'] },
 ]

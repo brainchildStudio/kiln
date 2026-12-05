@@ -1243,3 +1243,7 @@
   margin: 0 0 0 4px;
   padding: 0 6px;
 }
+/* 열 수 있는 다른 작업대는 올리면 글자가 밝아짐 */
+.k-wk .k-benchseg > button:not(.is-on):not(.is-soon):hover {
+  color: var(--tx-f0);
+}

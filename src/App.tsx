@@ -1,4 +1,6 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { usePath } from './router'
+import { getWork } from './store/db'
 import { Home } from './Home'
 import { Hm } from './app/Hm'
 import { Pj } from './app/Pj'
@@ -8,13 +10,38 @@ import { IaBoard } from './design/IaBoard'
 import { FlowBoard } from './design/FlowBoard'
 import { WIRES } from './wire/registry'
 
+// 3D 작업대는 three 가 무거워 필요할 때만 불러온다
+const Wk3 = lazy(() => import('./app/Wk3').then((m) => ({ default: m.Wk3 })))
+
+/** 작업의 작업대 종류에 따라 화면을 고른다 */
+function WorkRoute({ id }: { id: string }) {
+  const [bench, setBench] = useState<string | null>(id === 'example' ? 'screen' : null)
+  useEffect(() => {
+    if (id === 'example') return
+    let dead = false
+    getWork(id).then((w) => !dead && setBench(w?.bench ?? 'screen'))
+    return () => {
+      dead = true
+    }
+  }, [id])
+  if (!bench) return <div className="kiln-app" aria-busy="true" />
+  if (bench === '3d') {
+    return (
+      <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
+        <Wk3 id={id} />
+      </Suspense>
+    )
+  }
+  return <Wk id={id} />
+}
+
 export function App() {
   const path = usePath().replace(/\/+$/, '') || '/'
   if (path === '/') return <Hm />
   const project = path.match(/^\/p\/([\w-]+)$/)
   if (project) return <Pj key={project[1]} id={project[1]} />
   const work = path.match(/^\/w\/([\w-]+)$/)
-  if (work) return <Wk key={work[1]} id={work[1]} />
+  if (work) return <WorkRoute key={work[1]} id={work[1]} />
   if (path === '/settings') return <St />
   if (path === '/design') return <Home />
   if (path === '/design/ia') return <IaBoard />

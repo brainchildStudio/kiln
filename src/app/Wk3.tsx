@@ -1,0 +1,852 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { zipSync } from 'fflate'
+import { Link } from '../router'
+import { applyActions, type Action } from '../bench3d/actions'
+import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../bench3d/checks'
+import { loadDevModels, type DevModel } from '../bench3d/devModels'
+import { canRedo, canUndo, endGroup, groupKeyOf, initHistory, pushHistory, redo, undo } from '../bench3d/history'
+import { DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, matchPreset, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../bench3d/scene'
+import { dropModel, importModel, loadSceneDoc, projectModels, saveModel, saveSceneDoc, touchWork } from '../store/bench3d'
+import { getProject, getWork, type ModelRec, type Project, type Work } from '../store/db'
+import { styleOf } from '../store/projects'
+import './theme.css'
+import './kit.css'
+import './wk.css'
+import './wk3.css'
+import { BenchSeg } from './BenchSeg'
+import { Icon } from './icons'
+import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
+import { AiPane, CheckList, Num, Sec, useBridge } from './Wk3Parts'
+import { Viewport3d, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
+
+const STEPS = ['가져오기', '다듬기', '굽기']
+const rafs = (n: number) => new Promise<void>((ok) => (function t(i: number) { i <= 0 ? ok() : requestAnimationFrame(() => t(i - 1)) })(n))
+const NO_ANIM: AnimState = { clip: null, time: 0, playing: false }
+
+/** 목록에 보이는 3D 파일 하나. 가져온 것(rec)이거나 개발 서버의 예시(dev) */
+interface Item {
+  id: string
+  name: string
+  kind: 'character' | 'icon'
+  url: string
+  thumb: string | null
+  dev: boolean
+}
+
+const luma = (hex: string) => {
+  const n = parseInt(hex.slice(1, 7), 16)
+  return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+}
+
+export function Wk3({ id }: { id: string }) {
+  const [work, setWork] = useState<Work | null>(null)
+  const [project, setProject] = useState<Project | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [hist, setHist] = useState(() => initHistory<SceneState>(DEFAULT_STATE))
+  const [size, setSize] = useState<ExportSize>(1024)
+  const [angles, setAngles] = useState<string[]>(['front'])
+  const [firedSig, setFiredSig] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+  const [recs, setRecs] = useState<ModelRec[]>([])
+  const [dev, setDev] = useState<DevModel[]>([])
+  const [urls, setUrls] = useState<Record<string, { url: string; thumb: string | null }>>({})
+  const [kind, setKind] = useState<'character' | 'icon'>('character')
+  const [query, setQuery] = useState('')
+  const [checked, setChecked] = useState<string[]>([])
+  const [delAsk, setDelAsk] = useState<string | null>(null)
+  const [clips, setClips] = useState<ClipInfo[]>([])
+  const [anim, setAnim] = useState<AnimState>(NO_ANIM)
+  const [override, setOverride] = useState<{ assetId: string; rotation: SceneState['rotation'] } | null>(null)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [tab, setTab] = useState<'props' | 'check' | 'ai'>('props')
+  const [toast, setToast] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [tip, setTip] = useState(false)
+  const [drop, setDrop] = useState(false)
+  const [bridge, recheck] = useBridge()
+  const handleRef = useRef<ViewportHandle | null>(null)
+  const loadedRef = useRef('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const made = useRef(new Map<string, { url: string; thumb: string | null }>())
+
+  const state = hist.present
+  const style = useMemo(() => styleOf(project ?? undefined), [project])
+  // 배경에 쓸 수 있는 색: 스타일 기준의 색, 밝은 것부터
+  const palette = useMemo(() => [...new Set(style.colors.map((c) => c.toLowerCase()))].sort((a, b) => luma(b) - luma(a)).slice(0, 7), [style])
+
+  // 작업 읽기
+  useEffect(() => {
+    let dead = false
+    ;(async () => {
+      const w = await getWork(id)
+      if (dead) return
+      if (!w || w.bench !== '3d') return setMissing(true)
+      const [pj, doc, ms] = await Promise.all([getProject(w.projectId), loadSceneDoc(id), projectModels(w.projectId)])
+      if (dead) return
+      setProject(pj ?? null)
+      setWork(w)
+      setHist(initHistory(doc.state))
+      setSize(doc.size)
+      setAngles(doc.angles)
+      setFiredSig(doc.firedSig)
+      setRecs(ms)
+      setReady(true)
+    })()
+    return () => {
+      dead = true
+    }
+  }, [id])
+  useEffect(() => {
+    void loadDevModels().then(setDev)
+  }, [])
+
+  // 가져온 파일은 주소(object URL)로 바꿔 쓴다. 새 것만 만들고 사라진 것은 거둔다
+  useEffect(() => {
+    const m = made.current
+    for (const r of recs) {
+      const cur = m.get(r.id)
+      if (!cur) m.set(r.id, { url: URL.createObjectURL(r.blob), thumb: r.thumb ? URL.createObjectURL(r.thumb) : null })
+      else if (r.thumb && !cur.thumb) cur.thumb = URL.createObjectURL(r.thumb)
+    }
+    for (const [k, v] of m) {
+      if (!recs.some((r) => r.id === k)) {
+        URL.revokeObjectURL(v.url)
+        if (v.thumb) URL.revokeObjectURL(v.thumb)
+        m.delete(k)
+      }
+    }
+    setUrls(Object.fromEntries(m))
+  }, [recs])
+  useEffect(
+    () => () => {
+      for (const v of made.current.values()) {
+        URL.revokeObjectURL(v.url)
+        if (v.thumb) URL.revokeObjectURL(v.thumb)
+      }
+      made.current.clear()
+    },
+    [],
+  )
+
+  const items: Item[] = useMemo(
+    () => [
+      ...recs.filter((r) => urls[r.id]).map((r) => ({ id: r.id, name: r.name, kind: r.kind, url: urls[r.id].url, thumb: urls[r.id].thumb, dev: false })),
+      ...dev.map((d) => ({ id: d.id, name: d.name, kind: d.kind, url: d.url, thumb: d.thumb, dev: true })),
+    ],
+    [recs, urls, dev],
+  )
+  const shown = items.filter((i) => i.kind === kind && i.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const count = (k: 'character' | 'icon') => items.filter((i) => i.kind === k).length
+  const asset = items.find((i) => i.id === state.assetId)
+
+  // 되돌리기 묶음: 포인터를 떼거나 키를 놓거나 입력칸을 벗어나면 끝. 휠처럼 뗄 일이 없는 것은 잠시 멈추면 끝
+  const pointerDown = useRef(false)
+  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const onChange = useCallback((patch: Partial<SceneState>) => {
+    setHist((h) => pushHistory(h, { ...h.present, ...patch }, groupKeyOf(patch)))
+    clearTimeout(idle.current)
+    idle.current = setTimeout(() => !pointerDown.current && setHist(endGroup), 500)
+  }, [])
+  useEffect(() => {
+    const down = () => (pointerDown.current = true)
+    const end = () => {
+      pointerDown.current = false
+      setHist(endGroup)
+    }
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !['range', 'checkbox'].includes((t as HTMLInputElement).type)))
+    const key = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || typing(e.target)) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' || k === 'y') {
+        e.preventDefault()
+        setHist((h) => (k === 'y' || e.shiftKey ? redo(h) : undo(h)))
+      }
+    }
+    window.addEventListener('pointerdown', down)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    window.addEventListener('keyup', end)
+    window.addEventListener('focusout', end)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      window.removeEventListener('keyup', end)
+      window.removeEventListener('focusout', end)
+      window.removeEventListener('keydown', key)
+    }
+  }, [])
+
+  // 장면을 이 기기에 저장(잠깐 모아서)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    if (!ready || !work) return
+    setSaving(true)
+    const t = setTimeout(() => {
+      void saveSceneDoc(id, { state, size, angles, firedSig }).then(() => touchWork(work)).then(setWork).finally(() => setSaving(false))
+    }, 400)
+    return () => clearTimeout(t)
+    // work 는 저장 뒤 바뀌므로 넣지 않는다(무한 반복 방지)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, id, state, size, angles, firedSig])
+
+  // 파일이 바뀌면 애니메이션은 처음으로. 클립 목록은 모델을 불러온 뒤 뷰포트가 알려 준다
+  useEffect(() => {
+    setClips([])
+    setAnim(NO_ANIM)
+  }, [state.assetId])
+  const onAnimTime = useCallback((t: number) => setAnim((a) => (a.playing ? { ...a, time: t } : a)), [])
+  const onClips = useCallback((c: ClipInfo[]) => setClips(c), [])
+  const [loadFail, setLoadFail] = useState<string | null>(null)
+  useEffect(() => {
+    setLoadFail(null)
+  }, [state.assetId])
+
+  const viewState = override ? { ...state, ...override } : state
+  const viewItem = items.find((i) => i.id === viewState.assetId)
+  const url = viewItem?.url
+  const flash = (t: string) => {
+    setToast(t)
+    setTimeout(() => setToast(null), 2600)
+  }
+
+  // 목록용 작은 그림: 가져온 파일을 정면으로 처음 볼 때 한 번 찍어 둔다
+  useEffect(() => {
+    const rec = recs.find((r) => r.id === state.assetId)
+    if (!rec || rec.thumb || !url || override || matchPreset(state.rotation) !== 'front' || state.background.mode !== 'transparent') return
+    let dead = false
+    ;(async () => {
+      for (let i = 0; i < 100 && loadedRef.current !== url; i++) await new Promise((r) => setTimeout(r, 100))
+      if (dead || loadedRef.current !== url) return
+      await rafs(4)
+      if (dead) return
+      const blob = await handleRef.current?.exportPng(112)
+      if (!blob || dead) return
+      const next = { ...rec, thumb: blob }
+      await saveModel(next)
+      setRecs((rs) => rs.map((r) => (r.id === rec.id ? next : r)))
+    })().catch(() => undefined)
+    return () => {
+      dead = true
+    }
+  }, [recs, state.assetId, state.rotation, state.background.mode, url, override])
+
+  const waitLoaded = async (u: string, tries = 150) => {
+    for (let i = 0; i < tries && loadedRef.current !== u; i++) await new Promise((r) => setTimeout(r, 100))
+    if (loadedRef.current !== u) throw new Error('3D 파일을 불러오지 못함')
+  }
+  const download = (blob: Blob, name: string) => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+  }
+
+  const doExport = useCallback(
+    async (px: number, name: string) => {
+      if (!url) return
+      setBusy(true)
+      try {
+        await waitLoaded(url)
+        await rafs(3)
+        download(await handleRef.current!.exportPng(px), name)
+        flash(`${name} 저장 (${px}px)`)
+      } catch (e) {
+        flash(e instanceof Error ? e.message : String(e))
+      } finally {
+        setBusy(false)
+      }
+    },
+    [url],
+  )
+
+  // AI 동작은 장면에 적용하고, 내보내기는 그 장면이 그려진 뒤에 돌린다
+  const [pending, setPending] = useState<{ sizes: ExportSize[]; name: string } | null>(null)
+  const onApply = (actions: Action[]) => {
+    const r = applyActions(state, actions)
+    setHist((h) => pushHistory(endGroup(h), r.state))
+    const target = items.find((i) => i.id === r.state.assetId)
+    if (r.exports.length) setPending({ sizes: r.exports, name: exportFileName(target?.name ?? 'model', r.state.rotation) })
+  }
+  useEffect(() => {
+    if (!pending || !url) return
+    const p = pending
+    setPending(null)
+    void (async () => {
+      for (const s of p.sizes) await doExport(s, p.sizes.length > 1 ? p.name.replace('.png', `-${s}.png`) : p.name)
+    })()
+  }, [pending, url, doExport])
+
+  // 일괄: 고른 3D 파일 x 고른 각도를 차례로 띄워 찍어 zip 으로 묶는다. 장면 기록에는 남지 않는다
+  const targets = items.filter((i) => (checked.length ? checked : [state.assetId]).includes(i.id))
+  const rotations = PRESETS.filter((p) => angles.includes(p.id))
+  const total = targets.length * rotations.length
+  const runBatch = async (): Promise<boolean> => {
+    if (!total) return false
+    setBusy(true)
+    setProgress({ done: 0, total })
+    const files: Record<string, Uint8Array> = {}
+    try {
+      for (const a of targets) {
+        for (const p of rotations) {
+          setOverride({ assetId: a.id, rotation: p.rotation })
+          await waitLoaded(a.url)
+          await rafs(4)
+          const blob = await handleRef.current!.exportPng(size)
+          files[exportFileName(a.name, p.rotation)] = new Uint8Array(await blob.arrayBuffer())
+          setProgress({ done: Object.keys(files).length, total })
+        }
+      }
+      const name = `${(work?.name ?? '3d').replace(/[^\w가-힣-]+/g, '-')}-${total}장-${size}px.zip`
+      download(new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: 'application/zip' }), name)
+      flash(`${name} 저장`)
+      return true
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e))
+      return false
+    } finally {
+      setOverride(null)
+      setProgress(null)
+      setBusy(false)
+    }
+  }
+
+  // 가져오기
+  const addFiles = async (files: File[]) => {
+    if (!project) return
+    const glbs = files.filter((f) => /\.glb$/i.test(f.name))
+    if (!glbs.length) return flash('glb 파일만 가져올 수 있음')
+    try {
+      const added: ModelRec[] = []
+      for (const f of glbs) added.push(await importModel(project.id, f, kind))
+      setRecs((rs) => [...rs, ...added])
+      onChange({ assetId: added[0].id })
+      flash(`3D 파일 ${added.length}개 가져옴`)
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault()
+    setDrop(false)
+    void addFiles([...e.dataTransfer.files])
+  }
+  const removeItem = async (it: Item) => {
+    await dropModel(it.id)
+    setRecs((rs) => rs.filter((r) => r.id !== it.id))
+    setChecked((c) => c.filter((x) => x !== it.id))
+    setDelAsk(null)
+    if (state.assetId === it.id) onChange({ assetId: '' })
+  }
+  const pick = (it: Item, multi: boolean) => {
+    if (multi) return setChecked((c) => (c.includes(it.id) ? c.filter((x) => x !== it.id) : [...c, it.id]))
+    onChange({ assetId: it.id })
+  }
+
+  if (missing) {
+    return (
+      <div className="kiln-app k-wk">
+        <header className="k-top">
+          <Link to="/" className="k-brand">
+            <Icon name="kiln" />
+            Kiln<span className="k-sr"> 홈</span>
+          </Link>
+        </header>
+        <div className="k-missing">
+          <b>작업을 찾을 수 없음</b>
+          <p className="k-note">이 기기에 저장된 작업이 아니거나 삭제된 작업.</p>
+        </div>
+      </div>
+    )
+  }
+  if (!work || !ready) return <div className="kiln-app k-wk" aria-busy="true" />
+
+  const checks = runChecks(state, size, palette)
+  const open = openChecks(checks)
+  const errors = open.filter((c) => c.sev === 'err').length
+  const score = scoreOf(checks)
+  const sig = signatureOf(state, size, angles, checked)
+  const fired = firedSig === sig
+  const fireOk = !!asset && errors === 0 && !busy
+  const step = fired ? 3 : !asset ? 0 : errors === 0 ? 2 : 1
+  const fixPlan = autofix(state, size, palette)
+  const angleLabel = PRESETS.find((p) => p.id === matchPreset(state.rotation))?.label ?? `Y ${state.rotation.y}°`
+  const sev = !asset ? undefined : errors ? 'err' : open.length ? 'warn' : 'ok'
+  const r = state.rotation
+  const setRot = (k: 'x' | 'y' | 'z', v: number) => onChange({ rotation: { ...r, [k]: Math.round(wrapDegrees(v)) } })
+  const bg = state.background
+  const clip = clips.find((c) => c.name === anim.clip)
+  const fileName = exportFileName(asset?.name ?? 'model', r)
+  const fix = () => {
+    setHist((h) => pushHistory(endGroup(h), fixPlan.state))
+    setSize(fixPlan.size as ExportSize)
+  }
+  const fire = async () => {
+    if (await runBatch()) setFiredSig(sig)
+  }
+  const toggleAngle = (a: PresetId) => setAngles((cur) => (cur.includes(a) ? (cur.length > 1 ? cur.filter((x) => x !== a) : cur) : [...cur, a]))
+
+  const checkPanel = <CheckList checks={checks} note />
+  const exportBlock = (
+    <>
+      <div className="k3-seg" role="group" aria-label="내보내기 크기">
+        {EXPORT_SIZES.map((s) => (
+          <button key={s} type="button" aria-pressed={size === s} className={`${size === s ? 'is-on' : ''} ${s < 1024 ? 'is-bad' : ''} k-m`} onClick={() => setSize(s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+      <span className="k3-hint k-m">{fileName}</span>
+      <Button block icon="download" disabled={!asset || busy} onClick={() => void doExport(size, fileName)} data-testid="export-btn">
+        PNG 내보내기
+      </Button>
+      <span className="k3-hint">일괄: 각도를 여러 개 고르고, 왼쪽에서 ⌘ 클릭으로 파일을 여러 개 고르기</span>
+      <div className="k3-seg is-multi" role="group" aria-label="일괄 각도">
+        {PRESETS.map((p) => (
+          <button key={p.id} type="button" aria-pressed={angles.includes(p.id)} className={angles.includes(p.id) ? 'is-on' : ''} onClick={() => toggleAngle(p.id)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <span className="k3-hint">
+        파일 <b className="k-m">{targets.length}</b> x 각도 <b className="k-m">{rotations.length}</b> = <b className="k-m">{total}</b>장, {size}px
+      </span>
+      {progress && (
+        <div className="k3-progress" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} data-testid="batch-progress">
+          <div style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+          <span className="k-m">
+            {progress.done} / {progress.total}
+          </span>
+        </div>
+      )}
+      <Button block icon="layers" disabled={!asset || busy || !total} onClick={() => void runBatch()} data-testid="batch-btn">
+        ZIP 으로 내보내기
+      </Button>
+    </>
+  )
+
+  return (
+    <div className="kiln-app k-wk k-w3">
+      <header className="k-top">
+        <Link to="/" className="k-brand">
+          <Icon name="kiln" />
+          Kiln<span className="k-sr"> 홈</span>
+        </Link>
+        {project && (
+          <Link to={`/p/${project.id}`} className="k-pjchip" aria-label={`${project.name} 프로젝트 개요`}>
+            <span className="k-pj-av">{[...project.name][0]}</span>
+            <b>{project.name}</b>
+          </Link>
+        )}
+        <i className="k-topsep">/</i>
+        <BenchSeg projectId={project?.id} current="3d" />
+        <ol className="k-steps" aria-label="단계">
+          {STEPS.map((s, i) => (
+            <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
+              <i>{i + 1}</i>
+              {s}
+            </li>
+          ))}
+        </ol>
+        <div className="k-addr">
+          <Dot sev={sev} />
+          <div className="k-path">
+            {editing ? (
+              <input
+                className="k-name k-rename"
+                aria-label="작업 이름"
+                defaultValue={work.name}
+                autoFocus
+                onBlur={async (e) => {
+                  const v = e.target.value.trim()
+                  setEditing(false)
+                  if (v && v !== work.name) setWork(await touchWork(work, { name: v }))
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              />
+            ) : (
+              <button type="button" className="k-name k-namebtn" title="이름 바꾸기" onClick={() => setEditing(true)}>
+                {work.name}
+              </button>
+            )}
+            {asset && <span>/</span>}
+            {asset && <span>{asset.name}</span>}
+          </div>
+        </div>
+        <div className="k-right-tools">
+          <div className="k-badge">
+            <span>
+              점수 <b className={`k-m is-${sevOfScore(score)}`}>{asset ? score : '-'}</b>
+            </span>
+            <span>
+              어긋남 <b className="k-m">{asset ? open.length : 0}</b>
+            </span>
+            <span>
+              <Dot sev="err" />
+              <b className="k-m">{asset ? errors : 0}</b>
+              <Dot sev="warn" />
+              <b className="k-m">{asset ? open.length - errors : 0}</b>
+            </span>
+          </div>
+          <span className="k-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
+            <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : fireOk ? 'flame' : 'lock'} disabled={!fireOk || fired} onClick={() => void fire()} data-testid="fire">
+              {fired ? '굽기 완료' : '굽기'}
+            </Button>
+            {tip && !fireOk && !fired && <span className="k-tip">{!asset ? '3D 파일을 먼저 고르기' : busy ? '내보내는 중' : `꼭 고칠 것 ${errors}개 남음`}</span>}
+          </span>
+        </div>
+      </header>
+
+      <div className="k-main">
+        <aside className="k-left">
+          <Panel title="자산" icon="shapes" className="k3-assets" right={<span className="k-chip"><Icon name="link" size="xs" />프로젝트 공용</span>}>
+            <label className="k3-search">
+              <Icon name="search" />
+              <input type="search" placeholder="자산 찾기" aria-label="자산 찾기" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </label>
+            <div className="k3-kinds k-seg" role="tablist" aria-label="자산 종류">
+              {(['character', 'icon'] as const).map((k) => (
+                <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => setKind(k)}>
+                  {k === 'character' ? '캐릭터' : '3D 아이콘'}
+                  <b className="k-m">{count(k)}</b>
+                </button>
+              ))}
+            </div>
+            {shown.length === 0 ? (
+              <div className="k3-aempty">
+                <b>{items.some((i) => i.kind === kind) ? '찾는 자산 없음' : kind === 'character' ? '캐릭터 없음' : '3D 아이콘 없음'}</b>
+                <p>아래 「3D 파일」로 glb 를 가져오면 이 프로젝트 모든 3D 작업에서 씀</p>
+              </div>
+            ) : (
+              <ul className="k3-alist" aria-label="3D 파일 목록">
+                {shown.map((it) => (
+                  <li key={it.id} className={`k3-as ${state.assetId === it.id ? 'is-on' : ''}`}>
+                    <button type="button" className="k3-pick" aria-pressed={state.assetId === it.id} onClick={(e) => pick(it, e.metaKey || e.ctrlKey || e.shiftKey)}>
+                      <span className="k3-tl">{it.thumb ? <img src={it.thumb} alt="" /> : <Icon name="cube" />}</span>
+                      <span className="k3-an">{it.name}</span>
+                      {it.dev && <i className="k3-dev">예시</i>}
+                      {state.assetId === it.id && <small className="k-m">{angleLabel}</small>}
+                    </button>
+                    <button type="button" role="checkbox" aria-checked={checked.includes(it.id)} aria-label={`${it.name} 일괄 선택`} className={`k3-chk ${checked.includes(it.id) ? 'is-on' : ''}`} onClick={() => pick(it, true)}>
+                      {checked.includes(it.id) && <Icon name="check" size="xs" />}
+                    </button>
+                    {!it.dev &&
+                      (delAsk === it.id ? (
+                        <button type="button" className="k3-del is-ask" onClick={() => void removeItem(it)} onBlur={() => setDelAsk(null)} autoFocus>
+                          지우기
+                        </button>
+                      ) : (
+                        <button type="button" className="k3-del" aria-label={`${it.name} 지우기`} title="지우기" onClick={() => setDelAsk(it.id)}>
+                          <Icon name="close" size="xs" />
+                        </button>
+                      ))}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel title="다른 3D 가져오기" icon="plus" className="k-impanel">
+            <ul className="k-wk-imp" aria-label="3D 가져오는 길">
+              <li>
+                <button type="button" className="is-soon" aria-disabled="true">
+                  <Icon name="eye" />
+                  이미지로 3D 만들기
+                  <i>준비 중</i>
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => fileRef.current?.click()} data-testid="import-3d">
+                  <Icon name="cube" />
+                  3D 파일
+                  <i>glb</i>
+                </button>
+              </li>
+              <li>
+                <button type="button" className="is-soon" aria-disabled="true">
+                  <Icon name="layers" />
+                  생성기 결과
+                  <i>준비 중</i>
+                </button>
+              </li>
+            </ul>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".glb,model/gltf-binary"
+              multiple
+              hidden
+              data-testid="file-3d"
+              onChange={(e) => {
+                void addFiles([...(e.target.files ?? [])])
+                e.target.value = ''
+              }}
+            />
+          </Panel>
+        </aside>
+
+        <main className={`k-panel k3-center ${drop ? 'is-drop' : ''}`} aria-label="3D 보기" onDragOver={(e) => (e.preventDefault(), setDrop(true))} onDragLeave={() => setDrop(false)} onDrop={onDrop}>
+          <div className="k3-meta">
+            {asset ? (
+              <>
+                <span>
+                  <Dot sev={sev} />
+                  <b>
+                    {asset.name} {angleLabel}
+                  </b>
+                  {score}점
+                </span>
+                <span className="k3-mut k-m">
+                  {size} × {size}
+                </span>
+              </>
+            ) : (
+              <span className="k3-mut">3D 파일을 고르면 여기에 보임</span>
+            )}
+          </div>
+          <Viewport3d
+            state={viewState}
+            url={url}
+            handleRef={handleRef}
+            loadedRef={loadedRef}
+            onChange={onChange}
+            anim={override ? NO_ANIM : anim}
+            onClips={onClips}
+            onAnimTime={onAnimTime}
+            onLoadError={() => setLoadFail(state.assetId)}
+            overlay={
+              !asset || loadFail ? (
+                <div className="k3-empty" data-testid="empty-3d">
+                  <span className="k3-eglyph">
+                    <Icon name="cube" />
+                  </span>
+                  {loadFail ? (
+                    <>
+                      <b>3D 파일을 읽지 못함</b>
+                      <p>압축된 glb 이거나 깨진 파일일 수 있음. 다른 파일을 가져오기.</p>
+                    </>
+                  ) : items.length === 0 ? (
+                    <>
+                      <b>아직 3D 파일 없음</b>
+                      <p>glb 파일을 끌어다 놓거나 골라서 시작. 파일은 이 기기에만 저장되고 프로젝트 모든 3D 작업에서 씀.</p>
+                    </>
+                  ) : (
+                    <>
+                      <b>왼쪽에서 3D 파일 고르기</b>
+                      <p>고른 파일을 기준 각도, 조명, 배경에 맞춰 이미지로 내보냄.</p>
+                    </>
+                  )}
+                  {(loadFail || items.length === 0) && (
+                    <Button variant="primary" icon="cube" data-nodrag onClick={() => fileRef.current?.click()}>
+                      3D 파일 가져오기
+                    </Button>
+                  )}
+                </div>
+              ) : undefined
+            }
+          />
+          <div className="k3-vtool" role="toolbar" aria-label="보기 도구">
+            <button type="button" className="t k-m" aria-label="확대" onClick={() => onChange({ distance: Math.max(LIMITS.distance.min, state.distance - 0.5) })}>
+              +
+            </button>
+            <button type="button" className="t k-m" aria-label="축소" onClick={() => onChange({ distance: Math.min(LIMITS.distance.max, state.distance + 0.5) })}>
+              -
+            </button>
+            <i className="k-psep" />
+            <button type="button" className="t" aria-label="되돌리기" title="되돌리기 (⌘Z)" disabled={!canUndo(hist)} onClick={() => setHist((h) => undo(h))} data-testid="undo">
+              <Icon name="undo" />
+            </button>
+            <button type="button" className="t" aria-label="다시하기" title="다시하기 (⌘⇧Z)" disabled={!canRedo(hist)} onClick={() => setHist((h) => redo(h))} data-testid="redo">
+              <Icon name="redo" />
+            </button>
+            <i className="k-psep" />
+            <button type="button" className="t" title="우클릭 또는 스페이스를 누른 채 끌면 화면 이동" disabled={state.pan.x === 0 && state.pan.y === 0} onClick={() => onChange({ pan: { x: 0, y: 0 } })} data-testid="fit">
+              화면 맞춤
+            </button>
+            <span className="t k-m" data-testid="angle-read">
+              Y {r.y}° X {r.x}° Z {r.z}°
+            </span>
+          </div>
+          {toast && (
+            <div className="k3-toast" role="status">
+              {toast}
+            </div>
+          )}
+        </main>
+
+        <Panel
+          title="다듬기"
+          icon="sliders"
+          className="k-right"
+          right={
+            <div className="k-seg" role="tablist" aria-label="오른쪽 패널">
+              {(
+                [
+                  ['props', '속성', undefined],
+                  ['check', '점검', asset ? open.length : undefined],
+                  ['ai', 'AI', undefined],
+                ] as const
+              ).map(([v, label, n]) => (
+                <button key={v} type="button" role="tab" aria-selected={tab === v} className={tab === v ? 'is-on' : ''} onClick={() => setTab(v)} data-testid={`tab-${v}`}>
+                  {label}
+                  {n !== undefined && <b className="k-m k3-tn">{n}</b>}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          {tab === 'props' && (
+            <div className="k-rbody k3-body">
+              <Sec title="각도">
+                <div className="k3-row3">
+                  <Num label="Y" value={r.y} min={-180} max={180} onChange={(v) => setRot('y', v)} />
+                  <Num label="X" value={r.x} min={-180} max={180} onChange={(v) => setRot('x', v)} />
+                  <Num label="Z" value={r.z} min={-180} max={180} onChange={(v) => setRot('z', v)} />
+                </div>
+                <div className="k3-seg" role="group" aria-label="각도 프리셋">
+                  {PRESETS.map((p) => (
+                    <button key={p.id} type="button" aria-pressed={matchPreset(r) === p.id} className={matchPreset(r) === p.id ? 'is-on' : ''} onClick={() => onChange({ rotation: { ...p.rotation } })}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </Sec>
+              <Sec title="카메라" open={false}>
+                <div className="k3-row2">
+                  <Num label="거리" value={state.distance} min={LIMITS.distance.min} max={LIMITS.distance.max} step={0.1} onChange={(v) => onChange({ distance: Math.round(v * 100) / 100 })} />
+                  <Num label="시야" value={state.fov} min={LIMITS.fov.min} max={LIMITS.fov.max} unit="°" onChange={(v) => onChange({ fov: v })} />
+                </div>
+              </Sec>
+              <Sec title="배경">
+                <div className="k3-sw" role="group" aria-label="배경">
+                  {palette.map((c) => {
+                    const on = bg.mode === 'solid' && colorEq(bg.color, c)
+                    return <button key={c} type="button" style={{ background: c }} aria-label={`배경 ${c}`} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => onChange({ background: { mode: 'solid', color: c } })} />
+                  })}
+                  <button type="button" className={`is-none ${bg.mode === 'transparent' ? 'is-on' : ''}`} aria-label="배경 투명" title="투명" aria-pressed={bg.mode === 'transparent'} onClick={() => onChange({ background: { mode: 'transparent' } })} />
+                </div>
+                <p className="k3-hint">스타일 기준의 색만 고를 수 있음</p>
+              </Sec>
+              <Sec title="조명과 그림자">
+                <div className="k3-seg" role="group" aria-label="조명">
+                  {LIGHTS.map((l) => (
+                    <button key={l.id} type="button" aria-pressed={state.light === l.id} className={state.light === l.id ? 'is-on' : ''} onClick={() => onChange({ light: l.id })}>
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+                <Num label="그림자 세기" value={state.shadow} min={0} max={1} step={0.05} tone={state.shadow > 0.4 ? 'warn' : undefined} onChange={(v) => onChange({ shadow: Math.round(v * 100) / 100 })} />
+              </Sec>
+              <Sec title="재질 결" open={false}>
+                <div className="k3-seg" role="group" aria-label="재질 결">
+                  {FINISHES.map((f) => (
+                    <button key={f.id} type="button" aria-pressed={state.finish === f.id} className={state.finish === f.id ? 'is-on' : ''} onClick={() => onChange({ finish: f.id })}>
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </Sec>
+              {clips.length > 0 && (
+                <Sec title="애니메이션">
+                  <div className="k3-seg is-wrap" role="group" aria-label="애니메이션 클립">
+                    {[{ name: '', label: '기본 자세' }, ...clips.map((c) => ({ name: c.name, label: c.name }))].map((c) => (
+                      <button
+                        key={c.name}
+                        type="button"
+                        aria-pressed={(anim.clip ?? '') === c.name}
+                        className={(anim.clip ?? '') === c.name ? 'is-on' : ''}
+                        onClick={() => setAnim(c.name ? { clip: c.name, time: 0, playing: true } : NO_ANIM)}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                  {clip && (
+                    <>
+                      <div className="k3-playrow">
+                        <Button small onClick={() => setAnim((a) => ({ ...a, playing: !a.playing }))} data-testid="anim-play">
+                          {anim.playing ? '멈춤' : '재생'}
+                        </Button>
+                        <span className="k-m" data-testid="anim-read">
+                          {anim.time.toFixed(2)} / {clip.duration.toFixed(2)}초
+                        </span>
+                      </div>
+                      <input type="range" className="k3-range" min={0} max={clip.duration} step={0.01} value={Math.min(anim.time, clip.duration)} aria-label="프레임 시간" data-testid="anim-time" onChange={(e) => setAnim((a) => ({ ...a, playing: false, time: Number(e.target.value) }))} />
+                      <p className="k3-hint">멈춘 프레임 그대로 내보냄</p>
+                    </>
+                  )}
+                </Sec>
+              )}
+              <Sec title="점검" right={open.length > 0 && asset ? <span className="k-chip">{open.length}</span> : undefined}>
+                {checkPanel}
+              </Sec>
+              <Sec title="내보내기 크기">{exportBlock}</Sec>
+            </div>
+          )}
+          {tab === 'check' && (
+            <div className="k-rbody k3-body">
+              <div className="k-sum">
+                <span className={`k-score is-${sevOfScore(score)}`}>{asset ? score : '-'}</span>
+                <span className="k-of">/ 100</span>
+                <dl>
+                  <div>
+                    <dt className="k-muted">꼭 고칠 것</dt>
+                    <dd className="k-m">{asset ? errors : 0}</dd>
+                  </div>
+                  <div>
+                    <dt className="k-muted">살펴볼 것</dt>
+                    <dd className="k-m">{asset ? open.length - errors : 0}</dd>
+                  </div>
+                </dl>
+              </div>
+              {checkPanel}
+              <Sec title="내보내기 크기">{exportBlock}</Sec>
+            </div>
+          )}
+          {tab === 'ai' && (
+            <div className="k-rbody k3-body">
+              <AiPane state={state} assets={items.map((i) => ({ id: i.id, name: i.name }))} onApply={onApply} health={bridge} onRecheck={recheck} />
+            </div>
+          )}
+          {tab !== 'ai' && (
+            <div className="k-rfoot">
+              {asset && open.length > 0 ? (
+                <>
+                  <span>
+                    <Dot sev={errors ? 'err' : 'warn'} /> 남음 <span className="k-m">{open.length}</span>
+                    <span className="k3-mut"> 자동 {fixPlan.fixed}</span>
+                  </span>
+                  <Button variant="primary" disabled={!fixPlan.fixed} onClick={fix} data-testid="autofix">
+                    안전한 것 고치기 <span className="k-m">{fixPlan.fixed}</span>
+                  </Button>
+                </>
+              ) : (
+                <span>{asset ? '남은 어긋남 없음' : '3D 파일을 고르면 점검 시작'}</span>
+              )}
+            </div>
+          )}
+        </Panel>
+      </div>
+      <StatusBar
+        right={
+          <>
+            <StatusItem dot={bridge ? 'ok' : undefined}>AI 연결 {bridge === undefined ? '확인 중' : bridge ? '켜짐' : '꺼짐'}</StatusItem>
+            <StatusSep />
+            <StatusItem icon="sliders">{style.name}</StatusItem>
+          </>
+        }
+      >
+        <StatusItem icon={saving ? undefined : 'check'}>{saving ? '저장 중' : '이 기기에 저장됨'}</StatusItem>
+        <StatusSep />
+        <StatusItem icon="cube">
+          {asset ? asset.name : '고른 파일 없음'} {asset && <span className="k-m">{angleLabel}</span>}
+        </StatusItem>
+        <StatusSep />
+        <StatusItem dot={sev}>{asset ? (open.length ? `어긋남 ${open.length}` : '점검 끝 · 어긋남 0') : '점검 대기'}</StatusItem>
+      </StatusBar>
+    </div>
+  )
+}
+

@@ -12,7 +12,8 @@ import './kit.css'
 import './wk.css'
 import { Frame, analysisOf } from './Frame'
 import { createExampleWork, importInto } from './example'
-import { BENCHES, IMPORT_SOURCES } from './benches'
+import { IMPORT_SOURCES } from './benches'
+import { BenchSeg } from './BenchSeg'
 import { ImportSheet, type ImportInput } from './ImportSheet'
 import { Right, type Tab } from './Panels'
 import { Icon, type IconName } from './icons'
@@ -55,7 +56,6 @@ export function Wk({ id }: { id: string }) {
   const [work, setWork] = useState<Work | null>(null)
   const [project, setProject] = useState<Project | null>(null)
   const [importOpen, setImportOpen] = useState(false)
-  const [soon, setSoon] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [versions, setVersions] = useState<Version[]>([])
   const [missing, setMissing] = useState(false)
@@ -319,31 +319,7 @@ export function Wk({ id }: { id: string }) {
           </Link>
         )}
         <i className="k-topsep">/</i>
-        <div className="k-benchseg" role="group" aria-label="작업대">
-          {BENCHES.map((b) => (
-            <button
-              key={b.key}
-              type="button"
-              className={b.ready ? 'is-on' : 'is-soon'}
-              aria-pressed={b.ready}
-              aria-disabled={!b.ready}
-              onMouseEnter={() => !b.ready && setSoon(b.key)}
-              onMouseLeave={() => setSoon(null)}
-              onFocus={() => !b.ready && setSoon(b.key)}
-              onBlur={() => setSoon(null)}
-            >
-              <Icon name={b.icon} />
-              {b.label}
-            </button>
-          ))}
-          {soon && (
-            <span className="k-benchtip" role="status">
-              <b>{BENCHES.find((b) => b.key === soon)!.label} 작업대</b>
-              <i>준비 중</i>
-              <small>같은 스타일 기준을 쓰게 될 자리. 아직 열리지 않음.</small>
-            </span>
-          )}
-        </div>
+        <BenchSeg projectId={project?.id} current="screen" />
         <ol className="k-steps" aria-label="단계">
           {STEPS.map((s, i) => (
             <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
