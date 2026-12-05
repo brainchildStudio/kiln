@@ -18,6 +18,7 @@ import { BenchSeg } from './BenchSeg'
 import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { AiPane, CheckList, Num, Sec, useBridge } from './Wk3Parts'
+import { ViewGizmo } from './ViewGizmo'
 import { Viewport3d, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
 
 const STEPS = ['가져오기', '다듬기', '굽기']
@@ -58,6 +59,7 @@ export function Wk3({ id }: { id: string }) {
   const [clips, setClips] = useState<ClipInfo[]>([])
   const [anim, setAnim] = useState<AnimState>(NO_ANIM)
   const [override, setOverride] = useState<{ assetId: string; rotation: SceneState['rotation'] } | null>(null)
+  const [tween, setTween] = useState<SceneState['rotation'] | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [tab, setTab] = useState<'props' | 'check' | 'ai'>('props')
   const [toast, setToast] = useState<string | null>(null)
@@ -166,7 +168,7 @@ export function Wk3({ id }: { id: string }) {
     setLoadFail(null)
   }, [state.assetId])
 
-  const viewState = override ? { ...state, ...override } : state
+  const viewState = override ? { ...state, ...override } : tween ? { ...state, rotation: tween } : state
   const viewItem = items.find((i) => i.id === viewState.assetId)
   const url = viewItem?.url
   const flash = (t: string) => {
@@ -608,6 +610,7 @@ export function Wk3({ id }: { id: string }) {
               ) : undefined
             }
           />
+          {asset && !loadFail && <ViewGizmo state={viewState} onChange={onChange} onPreview={setTween} />}
           <div className="k3-vtool" role="toolbar" aria-label="보기 도구">
             <button type="button" className="t k-m" aria-label="확대" onClick={() => onChange({ distance: Math.max(LIMITS.distance.min, state.distance - 0.5) })}>
               +

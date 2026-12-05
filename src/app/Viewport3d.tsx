@@ -3,7 +3,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
 import { AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type PerspectiveCamera as Cam } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { LIMITS, clamp, wrapDegrees, type Finish, type LightId, type SceneState } from '../bench3d/scene'
+import { dragPan, dragRotation } from '../bench3d/gizmo'
+import { LIMITS, clamp, type Finish, type LightId, type SceneState } from '../bench3d/scene'
 
 export type ViewportHandle = { exportPng(size: number): Promise<Blob> }
 
@@ -274,15 +275,11 @@ export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, o
       drag = { x: e.clientX, y: e.clientY, pan: isPan }
       const s = stateRef.current
       if (isPan) {
-        // 화면 한 픽셀이 월드에서 얼마인지: 세로 시야 기준
         const frame = el.querySelector<HTMLElement>('.k3-frame')
-        const perPx = (2 * s.distance * Math.tan(deg(s.fov) / 2)) / Math.max(frame?.clientHeight ?? el.clientHeight, 1)
-        const lim = LIMITS.pan
-        onChange({ pan: { x: Math.round(clamp(s.pan.x + dx * perPx, lim.min, lim.max) * 1000) / 1000, y: Math.round(clamp(s.pan.y - dy * perPx, lim.min, lim.max) * 1000) / 1000 } })
+        onChange({ pan: dragPan(s, dx, dy, frame?.clientHeight ?? el.clientHeight) })
         return
       }
-      const r = s.rotation
-      onChange({ rotation: { ...r, y: Math.round(wrapDegrees(r.y + dx * 0.5)), x: Math.round(wrapDegrees(r.x + dy * 0.5)) } })
+      onChange({ rotation: dragRotation(s.rotation, dx, dy) })
     }
     const up = () => (drag = null)
     const menu = (e: Event) => e.preventDefault()
