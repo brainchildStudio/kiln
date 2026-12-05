@@ -1,6 +1,7 @@
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
+import { faceVisibility } from '../bench3d/face'
 import { AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type PerspectiveCamera as Cam } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { dragPan, dragRotation } from '../bench3d/gizmo'
@@ -46,6 +47,10 @@ function useNormalized(url: string) {
   const gltf = useGLTF(url, false)
   return useMemo(() => {
     const root = clone(gltf.scene)
+    const names: string[] = []
+    root.traverse((o) => names.push(o.name))
+    const face = faceVisibility(names)
+    if (face) root.traverse((o) => { if (face.has(o.name)) o.visible = face.get(o.name)! })
     const box = new Box3().setFromObject(root)
     const size = box.getSize(new Vector3())
     const center = box.getCenter(new Vector3())
