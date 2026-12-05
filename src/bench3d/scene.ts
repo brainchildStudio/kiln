@@ -22,6 +22,8 @@ export type SceneState = {
   pan: Pan
   /** 마스코트 표정(face.ts 의 FACES id). 표정 부품이 없는 파일에는 쓰이지 않는다 */
   face: string
+  /** 주색을 바꿀 색(#rrggbb). 빈 글자면 파일 색 그대로 */
+  tint: string
 }
 
 export const LIMITS = {
@@ -68,6 +70,7 @@ export const DEFAULT_STATE: SceneState = {
   shadow: 0.3,
   pan: { x: 0, y: 0 },
   face: 'smile',
+  tint: '',
 }
 
 export const DEFAULT_SIZE: ExportSize = 1024

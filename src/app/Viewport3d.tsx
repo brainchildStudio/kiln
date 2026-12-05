@@ -2,9 +2,10 @@ import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
 import { availableFaces, faceVisibility, type FaceId } from '../bench3d/face'
-import { AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type PerspectiveCamera as Cam } from 'three'
+import { AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { dragPan, dragRotation } from '../bench3d/gizmo'
+import { planTint, type TintMaterial } from '../bench3d/tint'
 import { LIMITS, clamp, type Finish, type LightId, type SceneState } from '../bench3d/scene'
 
 export type ViewportHandle = { exportPng(size: number): Promise<Blob> }
@@ -20,20 +21,66 @@ const FINISH_PROPS = {
   glass: { roughness: 0.06, clearcoat: 0, transmission: 0.9 },
 } as const
 
-function applyFinish(root: Object3D, finish: Finish) {
+/** 메시 겉넓이(월드 단위). 꼭짓점 수는 둥근 부품이 크게 잡혀서 넓이로 잰다 */
+function surfaceArea(mesh: Mesh, start = 0, count = Infinity): number {
+  const pos = mesh.geometry.attributes.position
+  if (!pos) return 0
+  mesh.updateWorldMatrix(true, false)
+  const idx = mesh.geometry.index
+  const total = idx ? idx.count : pos.count
+  const end = Math.min(total, start + count)
+  const a = new Vector3(), b = new Vector3(), c = new Vector3()
+  const at = (i: number, v: Vector3) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld)
+  let sum = 0
+  for (let i = start; i + 2 < end; i += 3) {
+    at(i, a); at(i + 1, b); at(i + 2, c)
+    sum += b.sub(a).cross(c.sub(a)).length() / 2
+  }
+  return sum
+}
+
+/** 파일에 든 재질의 색, 겉넓이, 이름. 주색 고르기에 쓴다 */
+function originalMaterials(root: Object3D): TintMaterial[] {
+  const byId = new Map<string, TintMaterial>()
+  root.traverse((o) => {
+    const mesh = o as Mesh
+    if (!mesh.isMesh) return
+    const orig = (mesh.userData.origMaterial ??= mesh.material) as Material | Material[]
+    const list = Array.isArray(orig) ? orig : [orig]
+    list.forEach((m, i) => {
+      const c = (m as MeshStandardMaterial).color
+      if (!c) return
+      const group = Array.isArray(orig) ? mesh.geometry.groups.filter((g) => g.materialIndex === i).reduce((n, g) => n + surfaceArea(mesh, g.start, g.count), 0) : surfaceArea(mesh)
+      const prev = byId.get(m.uuid)
+      if (prev) prev.weight += group
+      else byId.set(m.uuid, { key: m.uuid, hex: `#${c.getHexString(SRGBColorSpace)}`, weight: group, name: m.name || mesh.name })
+    })
+  })
+  return [...byId.values()]
+}
+
+function applyLook(root: Object3D, finish: Finish, tint: string) {
+  const plan = tint ? planTint(originalMaterials(root), tint) : new Map<string, string>()
   root.traverse((o) => {
     const mesh = o as Mesh
     if (!mesh.isMesh) return
     mesh.userData.origMaterial ??= mesh.material
     const orig = mesh.userData.origMaterial as Material | Material[]
-    if (finish === 'original') {
+    if (finish === 'original' && plan.size === 0) {
       mesh.material = orig
       return
     }
-    const f = FINISH_PROPS[finish]
     const convert = (m: Material) => {
       const src = m as MeshStandardMaterial
-      return new MeshPhysicalMaterial({ color: src.color, map: src.map, vertexColors: src.vertexColors, side: src.side, roughness: f.roughness, metalness: 0, clearcoat: f.clearcoat, transmission: f.transmission, thickness: 0.4, ior: 1.45 })
+      let out: Material
+      if (finish === 'original') out = m.clone()
+      else {
+        const f = FINISH_PROPS[finish]
+        out = new MeshPhysicalMaterial({ color: src.color, map: src.map, vertexColors: src.vertexColors, side: src.side, roughness: f.roughness, metalness: 0, clearcoat: f.clearcoat, transmission: f.transmission, thickness: 0.4, ior: 1.45 })
+      }
+      const hex = plan.get(m.uuid)
+      if (hex) (out as MeshStandardMaterial).color = new Color().setStyle(hex, SRGBColorSpace)
+      return out
     }
     mesh.material = Array.isArray(orig) ? orig.map(convert) : convert(orig)
   })
@@ -88,8 +135,8 @@ function Model({ url, state, anim, onLoaded, onClips, onFaces, onAnimTime }: Mod
     onFaces(availableFaces(names))
   }, [names, onFaces])
   useEffect(() => {
-    applyFinish(obj, state.finish)
-  }, [obj, state.finish])
+    applyLook(obj, state.finish, state.tint)
+  }, [obj, state.finish, state.tint])
   useEffect(() => {
     const vis = faceVisibility(names, state.face)
     if (vis) obj.traverse((o) => { if (vis.has(o.name)) o.visible = vis.get(o.name)! })

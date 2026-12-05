@@ -708,7 +708,20 @@ export function Wk3({ id }: { id: string }) {
                 </div>
                 <Num label="그림자 세기" value={state.shadow} min={0} max={1} step={0.05} tone={state.shadow > 0.4 ? 'warn' : undefined} onChange={(v) => onChange({ shadow: Math.round(v * 100) / 100 })} />
               </Sec>
-              <Sec title="재질 결" open={false}>
+              <Sec title="색">
+                <div className="k3-sw" role="group" aria-label="주색">
+                  <button type="button" className={`is-orig ${state.tint ? '' : 'is-on'}`} aria-label="파일 색 그대로" title="원본" aria-pressed={!state.tint} onClick={() => onChange({ tint: '' })} data-testid="tint-orig" />
+                  {palette.map((c) => {
+                    const on = !!state.tint && colorEq(state.tint, c)
+                    return <button key={c} type="button" style={{ background: c }} aria-label={`주색 ${c}`} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => onChange({ tint: c })} />
+                  })}
+                  <label className={`k3-tintpick ${state.tint && !palette.some((c) => colorEq(c, state.tint)) ? 'is-on' : ''}`} title="직접 고르기">
+                    <input type="color" aria-label="주색 직접 고르기" value={state.tint || '#888888'} onChange={(e) => onChange({ tint: e.target.value.toLowerCase() })} data-testid="tint-pick" />
+                  </label>
+                </div>
+                <p className="k3-hint">주색 계열만 바뀌고 흰색, 회색, 얼굴 부품은 그대로</p>
+              </Sec>
+              <Sec title="재질 결">
                 <div className="k3-seg" role="group" aria-label="재질 결">
                   {FINISHES.map((f) => (
                     <button key={f.id} type="button" aria-pressed={state.finish === f.id} className={state.finish === f.id ? 'is-on' : ''} onClick={() => onChange({ finish: f.id })}>
