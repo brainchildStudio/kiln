@@ -1,7 +1,7 @@
 // 작업과 판을 만드는 규칙. 검사 결과(Analysis)는 호출하는 쪽이 만들어 넘긴다.
 import type { Analysis, Lang } from '../lint/analyze'
 import { carryNumbers } from '../lint/numbering'
-import { newId, save, type ExceptionRec, type LaneMeta, type Source, type Version, type Work } from './db'
+import { newId, save, type Bench, type ExceptionRec, type LaneMeta, type Source, type Version, type Work } from './db'
 import { carryExceptions, scoreWith } from './exceptions'
 
 export function versionFrom(work: Pick<Work, 'id'>, a: Analysis, o: { parentId: string | null; source: Source; lang: Lang; code: string; parentFindings?: Analysis['findings'] }): Version {
@@ -19,9 +19,9 @@ export function versionFrom(work: Pick<Work, 'id'>, a: Analysis, o: { parentId: 
   }
 }
 
-export async function createWork(o: { name: string; lang: Lang; code: string; analysis: Analysis; example?: boolean }): Promise<{ work: Work; version: Version }> {
+export async function createWork(o: { projectId: string; bench?: Bench; name: string; lang: Lang; code: string; analysis: Analysis; example?: boolean }): Promise<{ work: Work; version: Version }> {
   const now = Date.now()
-  const work: Work = { id: newId(), name: o.name, lang: o.lang, currentId: '', example: !!o.example, createdAt: now, updatedAt: now }
+  const work: Work = { id: newId(), projectId: o.projectId, bench: o.bench ?? 'screen', name: o.name, lang: o.lang, currentId: '', example: !!o.example, createdAt: now, updatedAt: now }
   const version = versionFrom(work, o.analysis, { parentId: null, source: 'original', lang: o.lang, code: o.code })
   work.currentId = version.id
   await save(work, [version])

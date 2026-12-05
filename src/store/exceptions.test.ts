@@ -58,7 +58,7 @@ describe('예외와 점수', () => {
 describe('예시 흐름 (저장소)', () => {
   test('자동 고침 14 → 예외로 모두 두면 굽기, 구운 판 보호', async () => {
     await clearAll()
-    const { work, version } = await createWork({ name: '송금', lang: 'react', code: example, analysis: analyze('react', example), example: true })
+    const { work, version } = await createWork({ projectId: 'p1', name: '송금', lang: 'react', code: example, analysis: analyze('react', example), example: true })
     const fixedCode = autofix('react', example).text
     const r1 = await addVersion(work, version, 'autofix', fixedCode, analyze('react', fixedCode))
     expect(r1.version.violations).toHaveLength(14)
@@ -96,7 +96,7 @@ describe('예시 흐름 (저장소)', () => {
 
   test('지금 판을 지우면 부모가 지금 판, 전체 지우기', async () => {
     await clearAll()
-    const { work, version } = await createWork({ name: 'a', lang: 'react', code: example, analysis: analyze('react', example) })
+    const { work, version } = await createWork({ projectId: 'p1', name: 'a', lang: 'react', code: example, analysis: analyze('react', example) })
     const fixedCode = autofix('react', example).text
     const r1 = await addVersion(work, version, 'autofix', fixedCode, analyze('react', fixedCode))
     const del = await removeVersion(r1.work, [version, r1.version], r1.version.id)

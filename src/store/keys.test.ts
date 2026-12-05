@@ -53,7 +53,7 @@ describe('v1 저장소 올리기', () => {
     expect((await getWork('old'))?.name).toBe('옛 작업')
     await setKey('openai', 'sk-x')
     expect(await getKey('openai')).toBe('sk-x')
-    const { work, version } = await createWork({ name: 'n', lang: 'html', code, analysis: analyze('html', code) })
+    const { work, version } = await createWork({ projectId: 'p1', name: 'n', lang: 'html', code, analysis: analyze('html', code) })
     const r = await addVersion(work, version, 'lane:claude', code, analyze('html', code), { model: 'm', ms: 1200, tokens: 9 })
     expect((await listVersions(work.id)).find((v) => v.id === r.version.id)?.meta).toEqual({ model: 'm', ms: 1200, tokens: 9 })
   })

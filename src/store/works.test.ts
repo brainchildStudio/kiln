@@ -11,7 +11,7 @@ host.parse = parseSync as never
 
 describe('저장소', () => {
   test('작업 만들기, 자동 고침 판, 삭제', async () => {
-    const { work, version } = await createWork({ name: '송금', lang: 'react', code: example, analysis: analyze('react', example), example: true })
+    const { work, version } = await createWork({ projectId: 'p1', name: '송금', lang: 'react', code: example, analysis: analyze('react', example), example: true })
     expect(version.source).toBe('original')
     expect(version.violations).toHaveLength(42)
     const fixed = autofix('react', example).text

@@ -1,4 +1,4 @@
-// 기기 안 저장소(IndexedDB). 로그인 없음. 작업(works)과 판(versions) 두 칸.
+// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys) 네 칸.
 import type { Finding, Lang } from '../lint/analyze'
 
 export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired'
@@ -40,8 +40,26 @@ export interface KeyRec {
   savedAt: number
 }
 
+/** 작업대 종류. 지금 쓸 수 있는 것은 screen 하나 */
+export type Bench = 'screen' | '3d' | 'icon' | 'studio'
+
+/** 스타일 기준 한 벌의 참조. 지금은 앱에 들어 있는 기본 묶음(토큰 CSS와 지킬 것)만 있다 */
+export type StyleRef = { kind: 'default' }
+
+export interface Project {
+  id: string
+  name: string
+  style: StyleRef
+  createdAt: number
+  updatedAt: number
+}
+
 export interface Work {
   id: string
+  /** 속한 프로젝트 */
+  projectId: string
+  /** 작업대 종류. 비어 있으면 screen */
+  bench: Bench
   name: string
   lang: Lang
   /** 지금 판 id */
@@ -52,7 +70,8 @@ export interface Work {
 }
 
 const DB = 'kiln'
-const VER = 2
+const VER = 3
+export const DEFAULT_PROJECT_NAME = '내 첫 프로젝트'
 
 let opened: Promise<IDBDatabase> | null = null
 export function open(): Promise<IDBDatabase> {
@@ -60,12 +79,30 @@ export function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB, VER)
     req.onupgradeneeded = (e) => {
       const db = req.result
-      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys 추가)
+      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects 추가)
       if (e.oldVersion < 1) {
         db.createObjectStore('works', { keyPath: 'id' })
         db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
       }
       if (e.oldVersion < 2) db.createObjectStore('keys', { keyPath: 'provider' })
+      if (e.oldVersion < 3) {
+        const projects = db.createObjectStore('projects', { keyPath: 'id' })
+        // 이미 있던 작업은 기본 프로젝트 하나에 넣는다. 작업이 없으면 프로젝트도 만들지 않는다
+        const works = req.transaction!.objectStore('works')
+        works.getAll().onsuccess = (ev) => {
+          const all = (ev.target as IDBRequest<Work[]>).result
+          if (!all.length) return
+          const project: Project = {
+            id: newId(),
+            name: DEFAULT_PROJECT_NAME,
+            style: { kind: 'default' },
+            createdAt: Math.min(...all.map((w) => w.createdAt)),
+            updatedAt: Math.max(...all.map((w) => w.updatedAt)),
+          }
+          projects.put(project)
+          for (const w of all) works.put({ ...w, projectId: project.id, bench: 'screen' })
+        }
+      }
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
@@ -93,15 +130,48 @@ const wrap = <T>(req: IDBRequest<T>) =>
 
 export const newId = () => crypto.randomUUID().slice(0, 8)
 
+const benchOf = (w: Work): Work => (w.bench ? w : { ...w, bench: 'screen' })
+
 export async function listWorks(): Promise<Work[]> {
   const db = await open()
   const all = await wrap<Work[]>(db.transaction('works').objectStore('works').getAll())
-  return all.sort((a, b) => b.updatedAt - a.updatedAt)
+  return all.map(benchOf).sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export async function getWork(id: string): Promise<Work | undefined> {
   const db = await open()
-  return wrap<Work | undefined>(db.transaction('works').objectStore('works').get(id))
+  const w = await wrap<Work | undefined>(db.transaction('works').objectStore('works').get(id))
+  return w && benchOf(w)
+}
+
+export async function listProjects(): Promise<Project[]> {
+  const db = await open()
+  const all = await wrap<Project[]>(db.transaction('projects').objectStore('projects').getAll())
+  return all.sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export async function getProject(id: string): Promise<Project | undefined> {
+  const db = await open()
+  return wrap<Project | undefined>(db.transaction('projects').objectStore('projects').get(id))
+}
+
+export async function saveProject(project: Project): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('projects', 'readwrite')
+  tx.objectStore('projects').put(project)
+  await done(tx)
+}
+
+/** 프로젝트와 안의 작업, 판을 모두 지운다 */
+export async function removeProject(id: string): Promise<void> {
+  const works = (await listWorks()).filter((w) => w.projectId === id)
+  const versions = (await Promise.all(works.map((w) => listVersions(w.id)))).flat()
+  const db = await open()
+  const tx = db.transaction(['projects', 'works', 'versions'], 'readwrite')
+  tx.objectStore('projects').delete(id)
+  for (const w of works) tx.objectStore('works').delete(w.id)
+  for (const v of versions) tx.objectStore('versions').delete(v.id)
+  await done(tx)
 }
 
 export async function listVersions(workId: string): Promise<Version[]> {
@@ -132,7 +202,8 @@ export async function removeWork(id: string): Promise<void> {
 /** 이 기기 데이터 전부 지우기. 저장한 키도 함께 지운다 */
 export async function clearAll(): Promise<void> {
   const db = await open()
-  const tx = db.transaction(['works', 'versions', 'keys'], 'readwrite')
+  const tx = db.transaction(['projects', 'works', 'versions', 'keys'], 'readwrite')
+  tx.objectStore('projects').clear()
   tx.objectStore('works').clear()
   tx.objectStore('versions').clear()
   tx.objectStore('keys').clear()
