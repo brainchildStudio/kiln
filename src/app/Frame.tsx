@@ -69,7 +69,7 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
       <div className="k-perr" role="alert">
         <b>
           <Icon name="alert" size="s" />
-          미리보기 오류
+          미리보기를 그리지 못함
         </b>
         <p>{error.message}{error.line ? ` (${error.line}행)` : ''}</p>
         <Button small onClick={onShowCode}>
@@ -114,7 +114,7 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
               <button
                 key={c.key}
                 type="button"
-                aria-label={extra > 0 ? `위반 ${f.n} 외 ${extra}개` : `위반 ${f.n}`}
+                aria-label={extra > 0 ? `어긋남 ${f.n} 외 ${extra}개` : `어긋남 ${f.n}`}
                 className={`k-pin ${f.severity === 'error' ? 'is-err' : 'is-warn'} ${inCluster ? 'is-focus' : numbered ? '' : 'is-dot'} ${c.side === 'left' ? 'is-left' : ''}`}
                 style={{ left: c.x, top: c.y, width: c.w, height: c.h }}
                 data-pin={f.n}

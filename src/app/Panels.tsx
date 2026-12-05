@@ -9,6 +9,13 @@ import { PROVIDERS, useLanes, type Phase } from './useLanes'
 import { Icon } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 
+import { ruleTitle } from './words'
+
+const ruleTitleOf = (id: string) => {
+  const r = RULES.find((x) => x.id === id)
+  return r ? ruleTitle(r) : id
+}
+
 export type Tab = 'check' | 'ai' | 'code'
 
 interface FixInfo {
@@ -60,11 +67,11 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
           <span className="k-of">/ 100</span>
           <dl>
             <div>
-              <dt className="k-muted">오류</dt>
+              <dt className="k-muted">꼭 고칠 것</dt>
               <dd className="k-m">{errors}</dd>
             </div>
             <div>
-              <dt className="k-muted">경고</dt>
+              <dt className="k-muted">살펴볼 것</dt>
               <dd className="k-m">{warns}</dd>
             </div>
             <div>
@@ -81,7 +88,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
         </div>
         {open.length === 0 ? (
           <div className="k-zero">
-            <b>위반 0</b>
+            <b>어긋남 0</b>
             <span>{ro ? '구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요.' : '굽기를 켤 수 있어요.'}</span>
           </div>
         ) : (
@@ -93,7 +100,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
                   <button type="button" className="k-ghead" aria-expanded={on} onClick={() => setOpenG(on ? undefined : r.id)}>
                     <Icon name={on ? 'chevD' : 'chevR'} />
                     <Dot sev={r.severity === 'error' ? 'err' : 'warn'} />
-                    <span className="k-gtitle">{r.title}</span>
+                    <span className="k-gtitle">{ruleTitle(r)}</span>
                     <span className="k-gcount k-m">{items.length}</span>
                   </button>
                   {on && (
@@ -110,7 +117,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
                               <button
                                 type="button"
                                 className="k-more"
-                                aria-label={`위반 ${v.n} 예외로 두기`}
+                                aria-label={`어긋남 ${v.n} 예외로 두기`}
                                 title="예외로 두기"
                                 onClick={(e) => {
                                   e.stopPropagation()
@@ -137,7 +144,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
               <div key={`${v.n}`} className="k-exrow">
                 <div className="k-exline">
                   <span className={`k-num ${v.severity === 'error' ? 'is-err' : 'is-warn'}`}>{v.n}</span>
-                  <span className="k-gtitle">{RULES.find((r) => r.id === v.ruleId)?.title ?? v.ruleId}</span>
+                  <span className="k-gtitle">{ruleTitleOf(v.ruleId)}</span>
                   {!ro && (
                     <Button variant="ghost" small aria-label={`예외 ${v.n} 풀기`} onClick={() => onUnexcept(rec)}>
                       예외 풀기
@@ -155,7 +162,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
           {fix.fixed > 0 ? (
             <>
               <span>
-                <Dot sev={open.length ? 'err' : 'ok'} /> 위반 <span className="k-m">{open.length}</span> 남음
+                <Dot sev={open.length ? 'err' : 'ok'} /> 어긋남 <span className="k-m">{open.length}</span> 남음
               </span>
               <Button variant="primary" disabled={fix.busy} onClick={onFix}>
                 안전한 것 자동 고침({fix.fixed}개)
@@ -173,7 +180,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
 const STAGES: { phase: Phase; label: string }[] = [
   { phase: 'sending', label: '보내는 중' },
   { phase: 'receiving', label: '받는 중' },
-  { phase: 'checking', label: '검사 중' },
+  { phase: 'checking', label: '점검 중' },
 ]
 
 function Progress({ phase }: { phase: Phase }) {
@@ -301,7 +308,7 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
         </Button>
       )}
       {ro && <p className="k-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
-      {!ro && none && <p className="k-note">남은 위반이 없어요</p>}
+      {!ro && none && <p className="k-note">남은 어긋남 없음</p>}
     </>
   )
 }
@@ -372,7 +379,7 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
       {editing && (
         <>
           <textarea className="k-edit" aria-label="코드 편집" spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <p className="k-note">「새 판으로」를 누르면 「직접 고침」 판을 만들고 바로 다시 검사해요</p>
+          <p className="k-note">「새 판으로」를 누르면 「직접 고침」 판을 만들고 바로 다시 점검해요</p>
           <div className="k-modal-actions">
             <Button disabled={saving} onClick={() => setDraft(null)}>
               취소
@@ -413,7 +420,7 @@ interface RightProps extends CheckProps {
 }
 
 const TABS: { value: Tab; label: string; icon: 'checks' | 'spark' | 'code' }[] = [
-  { value: 'check', label: '검사', icon: 'checks' },
+  { value: 'check', label: '점검', icon: 'checks' },
   { value: 'ai', label: 'AI', icon: 'spark' },
   { value: 'code', label: '코드', icon: 'code' },
 ]

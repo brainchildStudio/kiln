@@ -1,5 +1,6 @@
 // WK 위에 뜨는 시트 셋: SH-EX 예외 사유, SH-FIRE 굽기, 판 삭제 확인. 모양은 시안 D 의 k-modal(kit.css)
 import { useState, type FormEvent } from 'react'
+import { ruleTitle } from './words'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Finding } from '../lint/analyze'
 import type { Version } from '../store/db'
@@ -7,7 +8,10 @@ import { exceptedFindings, openFindings } from '../store/exceptions'
 import { SOURCE_NAME, ZIP_NAME } from '../fire/bundle'
 import { Button } from './kit'
 
-const titleOf = (id: string) => RULES.find((r) => r.id === id)?.title ?? id
+const titleOf = (id: string) => {
+  const r = RULES.find((x) => x.id === id)
+  return r ? ruleTitle(r) : id
+}
 
 export function ExceptionSheet({ target, sameRule, onClose, onSubmit }: { target: Finding; sameRule: number; onClose: () => void; onSubmit: (reason: string, wholeRule: boolean) => void }) {
   const [reason, setReason] = useState('')
@@ -34,7 +38,7 @@ export function ExceptionSheet({ target, sameRule, onClose, onSubmit }: { target
           <label className={`k-check ${whole ? 'is-on' : ''}`}>
             <input type="checkbox" className="k-sr" checked={whole} onChange={(e) => setWhole(e.target.checked)} />
             <i />
-            같은 규칙 전부 적용({sameRule}개)
+            같은 지킬 것 전부 적용({sameRule}개)
           </label>
         )}
         <div className="k-modal-actions">
@@ -61,7 +65,7 @@ export function FireSheet({ workName, cur, busy, onClose, onFire }: { workName: 
   const excepted = exceptedFindings(cur)
   const items: [keyof Parts, string][] = [
     ['code', cur.lang === 'react' ? '코드 파일(.tsx)' : '코드 파일(.html)'],
-    ['tokens', '토큰 CSS'],
+    ['tokens', '스타일 기준 파일(CSS)'],
     ['report', '점수 보고서(md)'],
   ]
   return (
@@ -78,7 +82,7 @@ export function FireSheet({ workName, cur, busy, onClose, onFire }: { workName: 
             <dd className="k-m">{cur.score}</dd>
           </div>
           <div>
-            <dt>위반</dt>
+            <dt>어긋남</dt>
             <dd className="k-m">{openFindings(cur).length}</dd>
           </div>
           <div>
