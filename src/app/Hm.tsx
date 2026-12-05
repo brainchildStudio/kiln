@@ -271,7 +271,7 @@ export function Hm() {
                     {b.ready ? (
                       <b className="k-m">
                         {n}
-                        <small>시안</small>
+                        <small>{b.key === 'screen' ? '시안' : '작업'}</small>
                       </b>
                     ) : (
                       <em>준비 중</em>

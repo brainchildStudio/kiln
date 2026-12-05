@@ -4,6 +4,7 @@ import { getKeys, getWork, removeWork, type Provider, type Work } from '../store
 import { openFindings } from '../store/exceptions'
 import { renameProject, stepsOf, styleOf } from '../store/projects'
 import { renameWork } from '../store/works'
+import { createWork3d, duplicateWork3d } from '../store/bench3d'
 import { BENCHES, benchOf } from './benches'
 import { curOf, duplicateWork, firedOf, loadRows, type Row } from './Hm'
 import { importInto } from './example'
@@ -69,6 +70,7 @@ export function Pj({ id }: { id: string }) {
   const { project: p, works } = row
   const screens = works.filter((w) => w.bench === 'screen')
   const bakedWorks = works.filter((w) => firedOf(row.vs.get(w.id)).length > 0)
+  const works3d = works.filter((w) => w.bench === '3d')
   const latest = screens[0]
   const doImport = async (i: ImportInput) => {
     setBusy(true)
@@ -138,7 +140,43 @@ export function Pj({ id }: { id: string }) {
           </div>
           <div className="k-pj-benches">
             {BENCHES.map((b) =>
-              b.ready ? (
+              b.key === '3d' ? (
+                <section key={b.key} className="k-pj-bench-card is-live" aria-label={`${b.label} 작업대`}>
+                  <div className="k-pj-bt">
+                    <span className="k-pj-gl">
+                      <Icon name={b.icon} />
+                    </span>
+                    <h3>{b.label}</h3>
+                    <span className="k-pj-chip is-ok">
+                      <Dot sev="ok" />
+                      사용 가능
+                    </span>
+                  </div>
+                  <p>{b.blurb}</p>
+                  <div className="k-pj-imp" aria-label="가져올 수 있는 것">
+                    <span className="k-pj-chip is-soon">이미지로 3D 만들기</span>
+                    <span className="k-pj-chip">3D 파일</span>
+                    <span className="k-pj-chip is-soon">생성기 결과</span>
+                  </div>
+                  <div className="k-pj-bf">
+                    <span className="k-pj-stat">
+                      <b className="k-m">{works3d.length}</b>작업
+                    </span>
+                    <Button
+                      small
+                      icon="plus"
+                      onClick={async () => {
+                        navigate(`/w/${(await createWork3d(p.id)).id}`)
+                      }}
+                    >
+                      새 3D 작업
+                    </Button>
+                    <Button small variant="primary" disabled={!works3d[0]} onClick={() => works3d[0] && navigate(`/w/${works3d[0].id}`)}>
+                      열기
+                    </Button>
+                  </div>
+                </section>
+              ) : b.ready ? (
                 <section key={b.key} className="k-pj-bench-card is-live" aria-label={`${b.label} 작업대`}>
                   <div className="k-pj-bt">
                     <span className="k-pj-gl">
@@ -275,7 +313,7 @@ export function Pj({ id }: { id: string }) {
                           type="button"
                           role="menuitem"
                           onClick={async () => {
-                            await duplicateWork(w)
+                            await (w.bench === '3d' ? duplicateWork3d(w) : duplicateWork(w))
                             await load()
                           }}
                         >
