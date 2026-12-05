@@ -1,6 +1,7 @@
 // 3D 작업대의 작업, 장면, 3D 파일을 만들고 읽는 규칙
 import { FIRST_SAMPLE_ID } from '../bench3d/devModels'
 import { DEFAULT_SIZE, DEFAULT_STATE, readState, type ExportSize, type SceneState } from '../bench3d/scene'
+import { createWorkStudio } from './studio'
 import { getProject, getScene, listModels, listWorks, newId, putModel, putScene, removeModel, save, saveProject, type Bench, type ModelRec, type SceneRec, type Work } from './db'
 
 export const NEW_3D_NAME = '새 3D 작업'
@@ -50,6 +51,7 @@ export async function benchTarget(projectId: string, bench: Bench): Promise<stri
   const mine = (await listWorks()).filter((w) => w.projectId === projectId && w.bench === bench)
   if (mine[0]) return `/w/${mine[0].id}`
   if (bench === '3d') return `/w/${(await createWork3d(projectId)).id}`
+  if (bench === 'studio') return `/w/${(await createWorkStudio(projectId, 'sns')).id}`
   return null
 }
 

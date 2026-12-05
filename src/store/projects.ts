@@ -1,5 +1,5 @@
 // 프로젝트를 만들고 고치는 규칙. 프로젝트 하나가 스타일 기준 한 벌을 가진다.
-import { defaultProfile, profileOf, validateProfile, type ProjectProfile } from '../profile/model'
+import { STORY_LISTS, defaultProfile, profileOf, validateProfile, type ProjectProfile } from '../profile/model'
 import { tokensCssFor } from '../profile/tokens'
 import { RULES, type Rule } from '../lint/vendor/rules/rules.ts'
 import { DEFAULT_PROJECT_NAME, listProjects, newId, saveProject, type Project } from './db'
@@ -54,8 +54,10 @@ export async function ensureDefaultProject(): Promise<Project> {
 export async function saveProfile(project: Project, raw: ProjectProfile): Promise<Project> {
   // 줄 칸의 빈 줄과 앞뒤 공백은 저장 때 정리한다
   const lines = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean)
-  const { problem, solution, traction, roadmap } = raw.story
-  const profile: ProjectProfile = { ...raw, story: { ...raw.story, problem: lines(problem), solution: lines(solution), traction: lines(traction), roadmap: lines(roadmap) } }
+  const story = { ...raw.story }
+  for (const k of STORY_LISTS) story[k] = lines(raw.story[k])
+  // 이름 없는 메뉴와 사람은 저장 때 걷는다
+  const profile: ProjectProfile = { ...raw, story, offers: raw.offers.filter((o) => o.name.trim()), members: raw.members.filter((m) => m.name.trim()) }
   const bad = validateProfile(profile)
   if (bad) throw new Error(bad)
   const next = { ...project, profile, updatedAt: Date.now() }

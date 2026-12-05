@@ -3,8 +3,8 @@ import { DEFAULT_STATE, PRESETS, matchPreset, type ExportSize, type SceneState }
 
 export type CheckSev = 'ok' | 'warn' | 'err'
 
-export interface Check {
-  id: 'bg' | 'front' | 'shadow' | 'size'
+export interface Check<I extends string = 'bg' | 'front' | 'shadow' | 'size'> {
+  id: I
   label: string
   sev: CheckSev
   /** 오른쪽에 보이는 값. 통과면 「통과」 */
@@ -39,9 +39,9 @@ export function runChecks(state: SceneState, size: number, palette: readonly str
 }
 
 /** 꼭 고칠 것 -10, 살펴볼 것 -7 */
-export const scoreOf = (checks: readonly Check[]) => Math.max(0, 100 - checks.filter((c) => c.sev === 'err').length * 10 - checks.filter((c) => c.sev === 'warn').length * 7)
+export const scoreOf = (checks: readonly Pick<Check<string>, 'sev'>[]) => Math.max(0, 100 - checks.filter((c) => c.sev === 'err').length * 10 - checks.filter((c) => c.sev === 'warn').length * 7)
 
-export const openChecks = (checks: readonly Check[]) => checks.filter((c) => c.sev !== 'ok')
+export const openChecks = <C extends Pick<Check<string>, 'sev'>>(checks: readonly C[]): C[] => checks.filter((c) => c.sev !== 'ok')
 
 /** 걸린 항목만 안전한 값으로 되돌린다. 배경은 기준 색의 첫 색 */
 export function autofix(state: SceneState, size: ExportSize | number, palette: readonly string[]): { state: SceneState; size: number; fixed: number } {

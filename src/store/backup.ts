@@ -14,11 +14,11 @@ const toBase64 = async (blob: Blob): Promise<string> => {
 const packBlob = async (b: Blob) => ({ type: b.type, base64: await toBase64(b) })
 
 export async function exportAll(): Promise<Backup> {
-  const { projects, works, versions, scenes, models } = await readAll()
+  const { projects, works, versions, scenes, models, docs } = await readAll()
   const packed: ModelBackup[] = await Promise.all(
     models.map(async (m) => ({ id: m.id, projectId: m.projectId, name: m.name, kind: m.kind, createdAt: m.createdAt, blob: await packBlob(m.blob), ...(m.thumb ? { thumb: await packBlob(m.thumb) } : {}) })),
   )
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), projects, works, versions, scenes, models: packed }
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), projects, works, versions, scenes, models: packed, docs }
 }
 
 export const backupText = (b: Backup) => JSON.stringify(b)
@@ -31,14 +31,15 @@ export interface ImportCount {
   works: number
   versions: number
   models: number
+  docs: number
 }
 
 /** 검사를 통과한 백업을 쓴다. 쓴 개수를 돌려준다 */
 export async function importAll(b: Backup): Promise<ImportCount> {
   const blob = (x: { type: string; base64: string }) => new Blob([bytesOf(x.base64) as BlobPart], { type: x.type })
   const models: ModelRec[] = b.models.map((m) => ({ id: m.id, projectId: m.projectId, name: m.name, kind: m.kind, createdAt: m.createdAt, blob: blob(m.blob), ...(m.thumb ? { thumb: blob(m.thumb) } : {}) }))
-  await writeAll({ projects: b.projects, works: b.works, versions: b.versions, scenes: b.scenes, models })
-  return { projects: b.projects.length, works: b.works.length, versions: b.versions.length, models: b.models.length }
+  await writeAll({ projects: b.projects, works: b.works, versions: b.versions, scenes: b.scenes, models, docs: b.docs })
+  return { projects: b.projects.length, works: b.works.length, versions: b.versions.length, models: b.models.length, docs: b.docs.length }
 }
 
 /** 파일 글을 검사하고 쓴다. 검사에서 틀리면 BackupError 를 던지고 아무것도 쓰지 않는다 */

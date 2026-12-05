@@ -1,11 +1,14 @@
 // 백업 JSON 의 형식과 검사. React, DOM, IndexedDB 를 쓰지 않는다. 팀 스튜디오(d13e689)의 backup-parse 를 킬른 저장소에 맞게 옮겼다.
 // 가져오기는 먼저 전부 검사한다. 하나라도 틀리면 던지고, 아무것도 쓰이지 않는다.
-import { validateProfile } from '../profile/model'
-import type { Bench, Project, SceneRec, Source, Version, Work } from './db'
+import { validateDocBody } from '../studio/model'
+import { migrateProfile, validateProfile } from '../profile/model'
+import type { Bench, DocRec, Project, SceneRec, Source, Version, Work } from './db'
 
 export const BACKUP_FORMAT = 'kiln-backup'
 /** 형식 버전. 읽지 못하는 판은 거절한다 */
-export const BACKUP_VERSION = 1
+export const BACKUP_VERSION = 2
+/** 읽을 수 있는 옛 형식. 1 은 스튜디오 문서(docs) 칸이 없다 */
+export const BACKUP_READABLE = [1, 2]
 export const ID_RE = /^[A-Za-z0-9_-]{1,80}$/
 
 /** 3D 파일 한 개. 파일은 base64 글로 담는다 */
@@ -22,13 +25,14 @@ export interface ModelBackup {
 /** 검사를 통과한 백업. 키(keys)는 담지 않는다 */
 export interface Backup {
   format: typeof BACKUP_FORMAT
-  version: typeof BACKUP_VERSION
+  version: number
   exportedAt: string
   projects: Project[]
   works: Work[]
   versions: Version[]
   scenes: SceneRec[]
   models: ModelBackup[]
+  docs: DocRec[]
 }
 
 export class BackupError extends Error {}
@@ -69,8 +73,11 @@ function readProject(o: Obj, i: number): Project {
   if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt)) fail(`${L}: 이름이나 시각이 올바르지 않음.`)
   if (!isObj(o.style) || o.style.kind !== 'default') fail(`${L}: 스타일 기준을 읽지 못함.`)
   if (o.profile !== undefined) {
-    const bad = validateProfile(o.profile)
+    // 형식 1 백업에는 1판 프로필이 들어 있다. 올린 뒤 검사한다
+    const up = migrateProfile(o.profile)
+    const bad = validateProfile(up)
     if (bad) fail(`${L}: ${bad}`)
+    return { ...o, profile: up } as unknown as Project
   }
   return o as unknown as Project
 }
@@ -115,6 +122,19 @@ function readScene(o: Obj, i: number, works: Set<string>): SceneRec {
   return o as unknown as SceneRec
 }
 
+function readDoc(o: Obj, i: number, works: Work[]): DocRec {
+  const L = `스튜디오 문서 ${i + 1}번째`
+  only(o, ['workId', 'kind', 'body', 'firedSig', 'updatedAt'], L)
+  const w = works.find((x) => x.id === o.workId)
+  if (!w || w.bench !== 'studio') fail(`${L}: 속한 스튜디오 작업이 백업에 없음.`)
+  if (o.kind !== 'sns' && o.kind !== 'print') fail(`${L}: 문서 종류를 읽지 못함.`)
+  if (!isObj(o.body)) fail(`${L}: 본문이 올바르지 않음.`)
+  const bad = validateDocBody(o.kind as 'sns' | 'print', o.body)
+  if (bad) fail(`${L}: ${bad}`)
+  if (!num(o.updatedAt) || (o.firedSig !== null && !str(o.firedSig))) fail(`${L}: 값이 올바르지 않음.`)
+  return o as unknown as DocRec
+}
+
 const readBlob = (v: unknown, L: string): { type: string; base64: string } => {
   if (!isObj(v) || !str(v.type) || !str(v.base64) || !B64.test(v.base64 as string) || (v.base64 as string).length % 4 !== 0) fail(`${L}: 파일을 읽지 못함.`)
   return v as unknown as { type: string; base64: string }
@@ -149,9 +169,10 @@ export function parseBackup(text: string): Backup {
     return fail('JSON 파일이 아님.')
   }
   if (!isObj(raw) || raw.format !== BACKUP_FORMAT) return fail('킬른에서 내보낸 백업 파일이 아님.')
-  if (raw.version !== BACKUP_VERSION) return fail(`백업 형식 버전 ${String(raw.version)} 은(는) 이 앱이 읽지 못함.`)
+  if (typeof raw.version !== 'number' || !BACKUP_READABLE.includes(raw.version)) return fail(`백업 형식 버전 ${String(raw.version)} 은(는) 이 앱이 읽지 못함.`)
   if ('keys' in raw) return fail('백업에는 키가 들어갈 수 없음.')
-  only(raw, ['format', 'version', 'exportedAt', 'projects', 'works', 'versions', 'scenes', 'models'], '백업')
+  only(raw, ['format', 'version', 'exportedAt', 'projects', 'works', 'versions', 'scenes', 'models', 'docs'], '백업')
+  if (raw.version === 1 && 'docs' in raw) return fail('형식 1 백업에는 스튜디오 문서가 들어갈 수 없음.')
 
   const pObjs = items(raw.projects, '프로젝트')
   const projectIds = ids('프로젝트', pObjs, 'id')
@@ -167,8 +188,8 @@ export function parseBackup(text: string): Backup {
     if (v.parentId !== null && byId.get(v.parentId)?.workId !== v.workId) fail(`판 ${i + 1}번째: 부모 판이 같은 작업 안에 없음.`)
   })
   works.forEach((w, i) => {
-    // 3D 작업은 판 없이 장면만 가져 currentId 가 빈 글이다
-    const ok = w.currentId === '' ? w.bench === '3d' : byId.get(w.currentId)?.workId === w.id
+    // 3D 작업과 스튜디오 작업은 판 없이 장면이나 문서만 가져 currentId 가 빈 글이다
+    const ok = w.currentId === '' ? w.bench === '3d' || w.bench === 'studio' : byId.get(w.currentId)?.workId === w.id
     if (!ok) fail(`작업 ${i + 1}번째: 지금 판이 백업에 없음.`)
   })
   const sObjs = items(raw.scenes, '3D 장면')
@@ -177,5 +198,8 @@ export function parseBackup(text: string): Backup {
   const mObjs = items(raw.models, '3D 파일')
   ids('3D 파일', mObjs, 'id')
   const models = mObjs.map((o, i) => readModel(o, i, projectIds))
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: str(raw.exportedAt) ? (raw.exportedAt as string) : '', projects, works, versions, scenes, models }
+  const dObjs = raw.version === 1 ? [] : items(raw.docs, '스튜디오 문서')
+  ids('스튜디오 문서', dObjs, 'workId')
+  const docs = dObjs.map((o, i) => readDoc(o, i, works))
+  return { format: BACKUP_FORMAT, version: raw.version as number, exportedAt: str(raw.exportedAt) ? (raw.exportedAt as string) : '', projects, works, versions, scenes, models, docs }
 }

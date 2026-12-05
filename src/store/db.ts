@@ -1,4 +1,4 @@
-// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models) 여섯 칸.
+// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오 문서(docs) 일곱 칸.
 import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
 
@@ -41,7 +41,7 @@ export interface KeyRec {
   savedAt: number
 }
 
-/** 작업대 종류. 지금 쓸 수 있는 것은 screen 하나 */
+/** 작업대 종류 */
 export type Bench = 'screen' | '3d' | 'icon' | 'studio'
 
 /** 스타일 기준 한 벌의 참조. 지금은 앱에 들어 있는 기본 묶음(토큰 CSS와 지킬 것)만 있다 */
@@ -65,6 +65,17 @@ export interface SceneRec {
   size: number
   angles: string[]
   /** 굽기를 마친 장면의 표시. 장면이 바뀌면 달라진다 */
+  firedSig: string | null
+  updatedAt: number
+}
+
+/** 스튜디오 작업대의 문서. 작업(bench studio) 하나에 한 칸. SNS 카드 묶음 또는 인쇄물 한 건. 본문 모양은 src/studio/model.ts */
+export interface DocRec {
+  workId: string
+  kind: 'sns' | 'print'
+  /** 문서 본문 그대로(저장소는 모양을 모른다) */
+  body: unknown
+  /** 굽기를 마친 문서의 표시. 문서나 프로필이 바뀌면 달라진다 */
   firedSig: string | null
   updatedAt: number
 }
@@ -97,7 +108,7 @@ export interface Work {
 }
 
 const DB = 'kiln'
-const VER = 5
+const VER = 6
 export const DEFAULT_PROJECT_NAME = '내 첫 프로젝트'
 
 /** 저장소를 못 열 때의 오류. message 가 그대로 화면 안내가 된다 */
@@ -114,7 +125,7 @@ export function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB, VER)
     req.onupgradeneeded = (e) => {
       const db = req.result
-      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가, v5 에서 프로젝트에 profile 칸)
+      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가, v5 에서 프로젝트에 profile 칸, v6 에서 스튜디오 문서 docs)
       if (e.oldVersion < 1) {
         db.createObjectStore('works', { keyPath: 'id' })
         db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
@@ -124,6 +135,7 @@ export function open(): Promise<IDBDatabase> {
         db.createObjectStore('scenes', { keyPath: 'workId' })
         db.createObjectStore('models', { keyPath: 'id' }).createIndex('projectId', 'projectId')
       }
+      if (e.oldVersion < 6) db.createObjectStore('docs', { keyPath: 'workId' })
       if (e.oldVersion < 3) {
         const projects = db.createObjectStore('projects', { keyPath: 'id' })
         // 이미 있던 작업은 기본 프로젝트 하나에 넣는다. 작업이 없으면 프로젝트도 만들지 않는다
@@ -230,11 +242,12 @@ export async function removeProject(id: string): Promise<void> {
   const versions = (await Promise.all(works.map((w) => listVersions(w.id)))).flat()
   const db = await open()
   const models = await listModels(id)
-  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models'], 'readwrite')
+  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models', 'docs'], 'readwrite')
   tx.objectStore('projects').delete(id)
   for (const w of works) {
     tx.objectStore('works').delete(w.id)
     tx.objectStore('scenes').delete(w.id)
+    tx.objectStore('docs').delete(w.id)
   }
   for (const v of versions) tx.objectStore('versions').delete(v.id)
   for (const m of models) tx.objectStore('models').delete(m.id)
@@ -260,9 +273,10 @@ export async function save(work: Work, versions: Version[] = [], drop: string[] 
 export async function removeWork(id: string): Promise<void> {
   const db = await open()
   const versions = await listVersions(id)
-  const tx = db.transaction(['works', 'versions', 'scenes'], 'readwrite')
+  const tx = db.transaction(['works', 'versions', 'scenes', 'docs'], 'readwrite')
   tx.objectStore('works').delete(id)
   tx.objectStore('scenes').delete(id)
+  tx.objectStore('docs').delete(id)
   for (const v of versions) tx.objectStore('versions').delete(v.id)
   await done(tx)
 }
@@ -270,7 +284,8 @@ export async function removeWork(id: string): Promise<void> {
 /** 이 기기 데이터 전부 지우기. 저장한 키도 함께 지운다 */
 export async function clearAll(): Promise<void> {
   const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions', 'keys', 'scenes', 'models'], 'readwrite')
+  const tx = db.transaction(['projects', 'works', 'versions', 'keys', 'scenes', 'models', 'docs'], 'readwrite')
+  tx.objectStore('docs').clear()
   tx.objectStore('scenes').clear()
   tx.objectStore('models').clear()
   tx.objectStore('projects').clear()
@@ -317,6 +332,18 @@ export async function putScene(rec: SceneRec): Promise<void> {
   await done(tx)
 }
 
+export async function getDoc(workId: string): Promise<DocRec | undefined> {
+  const db = await open()
+  return wrap<DocRec | undefined>(db.transaction('docs').objectStore('docs').get(workId))
+}
+
+export async function putDoc(rec: DocRec): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('docs', 'readwrite')
+  tx.objectStore('docs').put(rec)
+  await done(tx)
+}
+
 export async function listModels(projectId: string): Promise<ModelRec[]> {
   const db = await open()
   const all = await wrap<ModelRec[]>(db.transaction('models').objectStore('models').index('projectId').getAll(projectId))
@@ -337,19 +364,28 @@ export async function removeModel(id: string): Promise<void> {
   await done(tx)
 }
 
-/** 백업용: 다섯 칸을 한 번에 읽는다(키는 읽지 않는다). 한 읽기 트랜잭션이라 중간에 바뀌지 않은 모습이다 */
-export async function readAll(): Promise<{ projects: Project[]; works: Work[]; versions: Version[]; scenes: SceneRec[]; models: ModelRec[] }> {
-  const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models'])
-  const all = <T>(name: string) => wrap<T[]>(tx.objectStore(name).getAll())
-  const [projects, works, versions, scenes, models] = await Promise.all([all<Project>('projects'), all<Work>('works'), all<Version>('versions'), all<SceneRec>('scenes'), all<ModelRec>('models')])
-  return { projects, works: works.map(benchOf), versions, scenes, models }
+export interface AllData {
+  projects: Project[]
+  works: Work[]
+  versions: Version[]
+  scenes: SceneRec[]
+  models: ModelRec[]
+  docs: DocRec[]
 }
 
-/** 백업 가져오기: 다섯 칸에 한 트랜잭션으로 쓴다. 같은 번호는 덮어쓰고 나머지는 그대로 둔다. 하나라도 실패하면 아무것도 쓰이지 않는다. 키는 건드리지 않는다 */
-export async function writeAll(data: { projects: Project[]; works: Work[]; versions: Version[]; scenes: SceneRec[]; models: ModelRec[] }): Promise<void> {
+/** 백업용: 여섯 칸을 한 번에 읽는다(키는 읽지 않는다). 한 읽기 트랜잭션이라 중간에 바뀌지 않은 모습이다 */
+export async function readAll(): Promise<AllData> {
   const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models'], 'readwrite')
+  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models', 'docs'])
+  const all = <T>(name: string) => wrap<T[]>(tx.objectStore(name).getAll())
+  const [projects, works, versions, scenes, models, docs] = await Promise.all([all<Project>('projects'), all<Work>('works'), all<Version>('versions'), all<SceneRec>('scenes'), all<ModelRec>('models'), all<DocRec>('docs')])
+  return { projects, works: works.map(benchOf), versions, scenes, models, docs }
+}
+
+/** 백업 가져오기: 여섯 칸에 한 트랜잭션으로 쓴다. 같은 번호는 덮어쓰고 나머지는 그대로 둔다. 하나라도 실패하면 아무것도 쓰이지 않는다. 키는 건드리지 않는다 */
+export async function writeAll(data: AllData): Promise<void> {
+  const db = await open()
+  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models', 'docs'], 'readwrite')
   const finished = done(tx)
   try {
     for (const [name, rows] of Object.entries(data)) for (const r of rows) tx.objectStore(name).put(r)

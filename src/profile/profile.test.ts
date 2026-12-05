@@ -52,4 +52,15 @@ describe('강조색에서 만드는 스타일 기준', () => {
     const outs = COLOR_PAIRS.filter((c) => c.accent).map((c) => tokensCssFor(c.accent))
     expect(new Set(outs).size).toBe(outs.length)
   })
+
+  test('1판 프로필은 새 칸을 빈 값으로 더해 올려 읽는다', () => {
+    const old = { version: 1, name: '달빛', industry: '빵집', tagline: '새벽 빵', accent: '#2563eb', story: { oneLiner: '한 줄', problem: ['a'], solution: [], traction: [], roadmap: [] } }
+    const p = profileOf({ profile: old })
+    expect(p.version).toBe(2)
+    expect(p.name).toBe('달빛')
+    expect(p.story.problem).toEqual(['a'])
+    expect(p.story.market).toEqual([])
+    expect(p.members).toEqual([])
+    expect(validateProfile(p)).toBeNull()
+  })
 })

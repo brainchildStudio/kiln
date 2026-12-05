@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { defaultProfile } from '../profile/model'
 import { BackupError, backupText, exportAll, importAll, parseBackup } from './backup'
-import { clearAll, getKeys, listModels, listProjects, listVersions, listWorks, getScene, putModel, putScene, saveProject, save, setKey, writeAll, type Project, type Version, type Work } from './db'
+import { clearAll, getKeys, listModels, listProjects, listVersions, listWorks, getDoc, getScene, putDoc, putModel, putScene, saveProject, save, setKey, writeAll, type Project, type Version, type Work } from './db'
 
 const project: Project = { id: 'p1', name: '프로젝트', style: { kind: 'default' }, profile: { ...defaultProfile(), name: '달빛', accent: '#2563eb' }, createdAt: 1, updatedAt: 2 }
 const work: Work = { id: 'w1', projectId: 'p1', bench: 'screen', name: '시안', lang: 'react', currentId: 'v2', example: false, createdAt: 1, updatedAt: 2 }
@@ -19,6 +19,8 @@ const ver = (id: string, parentId: string | null): Version => ({
   exceptions: [{ ruleId: 'R1', line: 1, col: 2, reason: '이유' }],
   createdAt: 5,
 })
+const workStudio: Work = { id: 'ws', projectId: 'p1', bench: 'studio', name: '명함', lang: 'html', currentId: '', example: false, createdAt: 1, updatedAt: 2 }
+const studioBody = { print: 'card', style: 'a', size: 'card', mark: 'ring', accent: '#2563eb' }
 const GLB = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0, 1, 2, 3, 4, 250, 251, 252, 253, 254, 255])
 
 async function seed() {
@@ -27,6 +29,8 @@ async function seed() {
   await save(work3d)
   await putScene({ workId: 'w3', state: { assetId: 'm1' }, size: 1024, angles: ['front', 'side'], firedSig: 'sig', updatedAt: 9 })
   await putModel({ id: 'm1', projectId: 'p1', name: '몽이', kind: 'character', blob: new Blob([GLB], { type: 'model/gltf-binary' }), thumb: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }), createdAt: 3 })
+  await save(workStudio)
+  await putDoc({ workId: 'ws', kind: 'print', body: studioBody, firedSig: 's', updatedAt: 4 })
   await setKey('anthropic', 'sk-secret-value')
 }
 
@@ -37,7 +41,7 @@ beforeEach(async () => {
 })
 
 describe('백업 내보내기와 가져오기', () => {
-  test('지웠다가 가져오면 프로젝트, 작업, 판(예외 포함), 장면, 3D 파일이 그대로 돌아오고 키는 담기지 않는다', async () => {
+  test('지웠다가 가져오면 프로젝트, 작업, 판(예외 포함), 장면, 3D 파일, 스튜디오 문서가 그대로 돌아오고 키는 담기지 않는다', async () => {
     await seed()
     const text = backupText(await exportAll())
     expect(text).not.toContain('sk-secret-value')
@@ -47,10 +51,14 @@ describe('백업 내보내기와 가져오기', () => {
     expect(await listProjects()).toEqual([])
 
     const count = await importAll(parseBackup(text))
-    expect(count).toEqual({ projects: 1, works: 2, versions: 2, models: 1 })
+    expect(count).toEqual({ projects: 1, works: 3, versions: 2, models: 1, docs: 1 })
     const [p] = await listProjects()
     expect(p.profile).toEqual(project.profile)
-    expect((await listWorks()).map((w) => w.id).sort()).toEqual(['w1', 'w3'])
+    expect((await listWorks()).map((w) => w.id).sort()).toEqual(['w1', 'w3', 'ws'])
+    const d = (await getDoc('ws'))!
+    expect(d.kind).toBe('print')
+    expect(d.body).toEqual(studioBody)
+    expect(d.firedSig).toBe('s')
     const vs = await listVersions('w1')
     expect(vs.map((v) => v.id)).toEqual(['v1', 'v2'])
     expect(vs[1].exceptions).toEqual([{ ruleId: 'R1', line: 1, col: 2, reason: '이유' }])
@@ -103,13 +111,32 @@ describe('백업 내보내기와 가져오기', () => {
     await rejects((b) => (b.models[0].blob.base64 = '!!!'), /파일을 읽지 못함/)
     await rejects((b) => (b.models[0].blob.base64 = btoa('PNG....')), /3D 파일\(glb\)이 아님/)
     await rejects((b) => (b.projects[0].id = '../x'), /번호 꼴/)
+    await rejects((b) => (b.docs[0].body.accent = 'red'), /강조색/)
+    await rejects((b) => (b.docs[0].workId = 'nope'), /속한 스튜디오 작업/)
+  })
+
+  test('형식 1 백업(스튜디오 문서 칸이 없는 것)도 읽고, 옛 판 프로필은 올려서 담는다', async () => {
+    const b = await (async () => {
+      await seed()
+      return JSON.parse(backupText(await exportAll()))
+    })()
+    b.version = 1
+    delete b.docs
+    b.works = b.works.filter((w: Work) => w.bench !== 'studio')
+    const { version: _v, ...old } = b.projects[0].profile
+    b.projects[0].profile = { version: 1, name: old.name, industry: old.industry, tagline: old.tagline, accent: old.accent, story: { oneLiner: '', problem: [], solution: [], traction: [], roadmap: [] } }
+    await clearAll()
+    const count = await importAll(parseBackup(JSON.stringify(b)))
+    expect(count.docs).toBe(0)
+    const [p] = await listProjects()
+    expect((p.profile as { version: number }).version).toBe(2)
   })
 
   test('가져오는 도중 쓰기가 실패하면 아무것도 바뀌지 않는다', async () => {
     await seed()
     const before = (await listWorks()).length
     const bad = { ...work, id: undefined } as unknown as Work
-    await expect(writeAll({ projects: [{ ...project, name: '새 이름' }], works: [bad], versions: [], scenes: [], models: [] })).rejects.toThrow()
+    await expect(writeAll({ projects: [{ ...project, name: '새 이름' }], works: [bad], versions: [], scenes: [], models: [], docs: [] })).rejects.toThrow()
     expect((await listProjects())[0].name).toBe('프로젝트')
     expect((await listWorks()).length).toBe(before)
   })
