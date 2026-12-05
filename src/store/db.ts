@@ -1,4 +1,4 @@
-// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오 문서(docs) 일곱 칸.
+// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오와 아이콘 문서(docs) 일곱 칸.
 import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
 
@@ -72,7 +72,7 @@ export interface SceneRec {
 /** 스튜디오 작업대의 문서. 작업(bench studio) 하나에 한 칸. SNS 카드 묶음 또는 인쇄물 한 건. 본문 모양은 src/studio/model.ts */
 export interface DocRec {
   workId: string
-  kind: 'sns' | 'print'
+  kind: 'sns' | 'print' | 'brand'
   /** 문서 본문 그대로(저장소는 모양을 모른다) */
   body: unknown
   /** 굽기를 마친 문서의 표시. 문서나 프로필이 바뀌면 달라진다 */

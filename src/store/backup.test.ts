@@ -21,6 +21,8 @@ const ver = (id: string, parentId: string | null): Version => ({
 })
 const workStudio: Work = { id: 'ws', projectId: 'p1', bench: 'studio', name: '명함', lang: 'html', currentId: '', example: false, createdAt: 1, updatedAt: 2 }
 const studioBody = { print: 'card', style: 'a', size: 'card', mark: 'ring', accent: '#2563eb' }
+const workIcon: Work = { id: 'wi', projectId: 'p1', bench: 'icon', name: '아이콘', lang: 'html', currentId: '', example: false, createdAt: 1, updatedAt: 2 }
+const iconBody = { mark: 'arch', shape: 'soft', bg: 'solid', glyph: 70, word: 'Moon', weight: 900, accent: '#2563eb', sizes: [16, 512] }
 const GLB = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0, 1, 2, 3, 4, 250, 251, 252, 253, 254, 255])
 
 async function seed() {
@@ -31,6 +33,8 @@ async function seed() {
   await putModel({ id: 'm1', projectId: 'p1', name: '몽이', kind: 'character', blob: new Blob([GLB], { type: 'model/gltf-binary' }), thumb: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }), createdAt: 3 })
   await save(workStudio)
   await putDoc({ workId: 'ws', kind: 'print', body: studioBody, firedSig: 's', updatedAt: 4 })
+  await save(workIcon)
+  await putDoc({ workId: 'wi', kind: 'brand', body: iconBody, firedSig: 'i', updatedAt: 6 })
   await setKey('anthropic', 'sk-secret-value')
 }
 
@@ -51,14 +55,18 @@ describe('백업 내보내기와 가져오기', () => {
     expect(await listProjects()).toEqual([])
 
     const count = await importAll(parseBackup(text))
-    expect(count).toEqual({ projects: 1, works: 3, versions: 2, models: 1, docs: 1 })
+    expect(count).toEqual({ projects: 1, works: 4, versions: 2, models: 1, docs: 2 })
     const [p] = await listProjects()
     expect(p.profile).toEqual(project.profile)
-    expect((await listWorks()).map((w) => w.id).sort()).toEqual(['w1', 'w3', 'ws'])
+    expect((await listWorks()).map((w) => w.id).sort()).toEqual(['w1', 'w3', 'wi', 'ws'])
     const d = (await getDoc('ws'))!
     expect(d.kind).toBe('print')
     expect(d.body).toEqual(studioBody)
     expect(d.firedSig).toBe('s')
+    const di = (await getDoc('wi'))!
+    expect(di.kind).toBe('brand')
+    expect(di.body).toEqual(iconBody)
+    expect(di.firedSig).toBe('i')
     const vs = await listVersions('w1')
     expect(vs.map((v) => v.id)).toEqual(['v1', 'v2'])
     expect(vs[1].exceptions).toEqual([{ ruleId: 'R1', line: 1, col: 2, reason: '이유' }])
@@ -111,8 +119,12 @@ describe('백업 내보내기와 가져오기', () => {
     await rejects((b) => (b.models[0].blob.base64 = '!!!'), /파일을 읽지 못함/)
     await rejects((b) => (b.models[0].blob.base64 = btoa('PNG....')), /3D 파일\(glb\)이 아님/)
     await rejects((b) => (b.projects[0].id = '../x'), /번호 꼴/)
-    await rejects((b) => (b.docs[0].body.accent = 'red'), /강조색/)
-    await rejects((b) => (b.docs[0].workId = 'nope'), /속한 스튜디오 작업/)
+    await rejects((b) => (b.docs[1].body.accent = 'red'), /강조색/)
+    await rejects((b) => (b.docs[1].workId = 'nope'), /속한 스튜디오 작업/)
+    await rejects((b) => (b.docs[0].body.mark = 'A B'), /마크 값/)
+    await rejects((b) => (b.docs[0].body.sizes = [7]), /PNG 크기/)
+    await rejects((b) => (b.docs[0].workId = 'w3'), /속한 아이콘 작업/)
+    await rejects((b) => (b.version = 2), /아이콘 문서가 들어갈 수 없음/)
   })
 
   test('형식 1 백업(스튜디오 문서 칸이 없는 것)도 읽고, 옛 판 프로필은 올려서 담는다', async () => {
@@ -122,7 +134,7 @@ describe('백업 내보내기와 가져오기', () => {
     })()
     b.version = 1
     delete b.docs
-    b.works = b.works.filter((w: Work) => w.bench !== 'studio')
+    b.works = b.works.filter((w: Work) => w.bench !== 'studio' && w.bench !== 'icon')
     const { version: _v, ...old } = b.projects[0].profile
     b.projects[0].profile = { version: 1, name: old.name, industry: old.industry, tagline: old.tagline, accent: old.accent, story: { oneLiner: '', problem: [], solution: [], traction: [], roadmap: [] } }
     await clearAll()

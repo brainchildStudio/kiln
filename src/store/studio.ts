@@ -12,7 +12,7 @@ export interface StudioRec {
 /** 작업 하나를 읽는다. 문서가 없거나 깨졌으면 null */
 export async function loadStudioDoc(workId: string): Promise<StudioRec | null> {
   const r = await getDoc(workId)
-  if (!r) return null
+  if (!r || r.kind === 'brand') return null
   const doc = readDoc(r.kind, r.body)
   return doc ? { doc, firedSig: r.firedSig } : null
 }

@@ -1,14 +1,15 @@
 // 백업 JSON 의 형식과 검사. React, DOM, IndexedDB 를 쓰지 않는다. 팀 스튜디오(d13e689)의 backup-parse 를 킬른 저장소에 맞게 옮겼다.
 // 가져오기는 먼저 전부 검사한다. 하나라도 틀리면 던지고, 아무것도 쓰이지 않는다.
+import { validateIconBody } from '../icon/model'
 import { validateDocBody } from '../studio/model'
 import { migrateProfile, validateProfile } from '../profile/model'
 import type { Bench, DocRec, Project, SceneRec, Source, Version, Work } from './db'
 
 export const BACKUP_FORMAT = 'kiln-backup'
 /** 형식 버전. 읽지 못하는 판은 거절한다 */
-export const BACKUP_VERSION = 2
-/** 읽을 수 있는 옛 형식. 1 은 스튜디오 문서(docs) 칸이 없다 */
-export const BACKUP_READABLE = [1, 2]
+export const BACKUP_VERSION = 3
+/** 읽을 수 있는 옛 형식. 1 은 문서(docs) 칸이 없고, 2 는 문서가 스튜디오 것뿐이다(아이콘 문서는 3 부터) */
+export const BACKUP_READABLE = [1, 2, 3]
 export const ID_RE = /^[A-Za-z0-9_-]{1,80}$/
 
 /** 3D 파일 한 개. 파일은 base64 글로 담는다 */
@@ -122,14 +123,16 @@ function readScene(o: Obj, i: number, works: Set<string>): SceneRec {
   return o as unknown as SceneRec
 }
 
-function readDoc(o: Obj, i: number, works: Work[]): DocRec {
-  const L = `스튜디오 문서 ${i + 1}번째`
+function readDoc(o: Obj, i: number, works: Work[], version: number): DocRec {
+  const L = `문서 ${i + 1}번째`
   only(o, ['workId', 'kind', 'body', 'firedSig', 'updatedAt'], L)
   const w = works.find((x) => x.id === o.workId)
-  if (!w || w.bench !== 'studio') fail(`${L}: 속한 스튜디오 작업이 백업에 없음.`)
-  if (o.kind !== 'sns' && o.kind !== 'print') fail(`${L}: 문서 종류를 읽지 못함.`)
+  if (o.kind !== 'sns' && o.kind !== 'print' && o.kind !== 'brand') fail(`${L}: 문서 종류를 읽지 못함.`)
+  if (o.kind === 'brand' && version < 3) fail(`${L}: 형식 ${version} 백업에는 아이콘 문서가 들어갈 수 없음.`)
+  const bench = o.kind === 'brand' ? 'icon' : 'studio'
+  if (!w || w.bench !== bench) fail(`${L}: 속한 ${bench === 'icon' ? '아이콘' : '스튜디오'} 작업이 백업에 없음.`)
   if (!isObj(o.body)) fail(`${L}: 본문이 올바르지 않음.`)
-  const bad = validateDocBody(o.kind as 'sns' | 'print', o.body)
+  const bad = o.kind === 'brand' ? validateIconBody(o.body) : validateDocBody(o.kind as 'sns' | 'print', o.body)
   if (bad) fail(`${L}: ${bad}`)
   if (!num(o.updatedAt) || (o.firedSig !== null && !str(o.firedSig))) fail(`${L}: 값이 올바르지 않음.`)
   return o as unknown as DocRec
@@ -172,7 +175,7 @@ export function parseBackup(text: string): Backup {
   if (typeof raw.version !== 'number' || !BACKUP_READABLE.includes(raw.version)) return fail(`백업 형식 버전 ${String(raw.version)} 은(는) 이 앱이 읽지 못함.`)
   if ('keys' in raw) return fail('백업에는 키가 들어갈 수 없음.')
   only(raw, ['format', 'version', 'exportedAt', 'projects', 'works', 'versions', 'scenes', 'models', 'docs'], '백업')
-  if (raw.version === 1 && 'docs' in raw) return fail('형식 1 백업에는 스튜디오 문서가 들어갈 수 없음.')
+  if (raw.version === 1 && 'docs' in raw) return fail('형식 1 백업에는 문서가 들어갈 수 없음.')
 
   const pObjs = items(raw.projects, '프로젝트')
   const projectIds = ids('프로젝트', pObjs, 'id')
@@ -188,8 +191,8 @@ export function parseBackup(text: string): Backup {
     if (v.parentId !== null && byId.get(v.parentId)?.workId !== v.workId) fail(`판 ${i + 1}번째: 부모 판이 같은 작업 안에 없음.`)
   })
   works.forEach((w, i) => {
-    // 3D 작업과 스튜디오 작업은 판 없이 장면이나 문서만 가져 currentId 가 빈 글이다
-    const ok = w.currentId === '' ? w.bench === '3d' || w.bench === 'studio' : byId.get(w.currentId)?.workId === w.id
+    // 3D, 스튜디오, 아이콘 작업은 판 없이 장면이나 문서만 가져 currentId 가 빈 글이다
+    const ok = w.currentId === '' ? w.bench === '3d' || w.bench === 'studio' || w.bench === 'icon' : byId.get(w.currentId)?.workId === w.id
     if (!ok) fail(`작업 ${i + 1}번째: 지금 판이 백업에 없음.`)
   })
   const sObjs = items(raw.scenes, '3D 장면')
@@ -198,8 +201,8 @@ export function parseBackup(text: string): Backup {
   const mObjs = items(raw.models, '3D 파일')
   ids('3D 파일', mObjs, 'id')
   const models = mObjs.map((o, i) => readModel(o, i, projectIds))
-  const dObjs = raw.version === 1 ? [] : items(raw.docs, '스튜디오 문서')
-  ids('스튜디오 문서', dObjs, 'workId')
-  const docs = dObjs.map((o, i) => readDoc(o, i, works))
+  const dObjs = raw.version === 1 ? [] : items(raw.docs, '문서')
+  ids('문서', dObjs, 'workId')
+  const docs = dObjs.map((o, i) => readDoc(o, i, works, raw.version as number))
   return { format: BACKUP_FORMAT, version: raw.version as number, exportedAt: str(raw.exportedAt) ? (raw.exportedAt as string) : '', projects, works, versions, scenes, models, docs }
 }

@@ -2,6 +2,7 @@
 import { FIRST_SAMPLE_ID } from '../bench3d/devModels'
 import { DEFAULT_SIZE, DEFAULT_STATE, readState, type ExportSize, type SceneState } from '../bench3d/scene'
 import { createWorkStudio } from './studio'
+import { createWorkIcon } from './icon'
 import { getProject, getScene, listModels, listWorks, newId, putModel, putScene, removeModel, save, saveProject, type Bench, type ModelRec, type SceneRec, type Work } from './db'
 
 export const NEW_3D_NAME = '새 3D 작업'
@@ -52,6 +53,7 @@ export async function benchTarget(projectId: string, bench: Bench): Promise<stri
   if (mine[0]) return `/w/${mine[0].id}`
   if (bench === '3d') return `/w/${(await createWork3d(projectId)).id}`
   if (bench === 'studio') return `/w/${(await createWorkStudio(projectId, 'sns')).id}`
+  if (bench === 'icon') return `/w/${(await createWorkIcon(projectId)).id}`
   return null
 }
 
