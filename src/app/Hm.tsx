@@ -1,41 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, navigate } from '../router'
-import { analyzeCode } from '../lint/client'
-import example from '../lint/vendor/transfer-confirm.example.tsx?raw'
-import { buildPreview } from '../preview/srcdoc'
-import { getKeys, getWork, listVersions, listWorks, newId, removeWork, save, type Provider, type Version, type Work } from '../store/db'
-import { openFindings } from '../store/exceptions'
-import { createWork, renameWork } from '../store/works'
+import { getKeys, listProjects, listVersions, listWorks, newId, removeProject, save, type Project, type Provider, type Version, type Work } from '../store/db'
+import { createProject, renameProject, styleOf } from '../store/projects'
+import { BENCHES } from './benches'
+import { createExampleWork } from './example'
 import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
-import { ImportSheet, type ImportInput } from './ImportSheet'
+import { Thumb } from './Thumb'
 import { ago } from './time'
 import './theme.css'
 import './kit.css'
 import './hm.css'
+import './pj.css'
 
-export const EXAMPLE_NAME = '송금 확인 화면'
-export const EXAMPLE_VIOLATIONS = 42
-
-interface Row {
-  work: Work
-  vs: Version[]
-  cur: Version | undefined
+export interface Row {
+  project: Project
+  works: Work[]
+  vs: Map<string, Version[]>
+  /** 프로젝트 안에서 마지막으로 손댄 때 */
+  last: number
 }
-type Tab = 'all' | '가져오기' | '다듬기' | '굽기'
-const TABS: Tab[] = ['all', '가져오기', '다듬기', '굽기']
-const SRC: Record<Version['source'], string> = { original: '원본', autofix: '자동 고침', 'lane:claude': 'AI 고침', 'lane:gpt': 'AI 고침', manual: '직접 고침', fired: '구운 판' }
+type Tab = 'all' | 'baked'
 
-const stageOf = (v: Version | undefined): Exclude<Tab, 'all'> => (!v || v.source === 'original' ? '가져오기' : v.source === 'fired' ? '굽기' : '다듬기')
 const bytes = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+export const firedOf = (vs: Version[] | undefined) => (vs ?? []).filter((v) => v.source === 'fired')
+export const curOf = (w: Work, vs: Map<string, Version[]>) => vs.get(w.id)?.find((v) => v.id === w.currentId)
 
-export async function createExampleWork(): Promise<Work> {
-  const analysis = await analyzeCode('react', example)
-  const { work } = await createWork({ name: `${EXAMPLE_NAME} (예시 복사)`, lang: 'react', code: example, analysis, example: true })
-  return work
+/** 프로젝트 안에서 가장 최근에 구운 판 */
+export function lastBaked(row: Row): { work: Work; version: Version } | null {
+  let best: { work: Work; version: Version } | null = null
+  for (const w of row.works) for (const v of firedOf(row.vs.get(w.id))) if (!best || v.createdAt > best.version.createdAt) best = { work: w, version: v }
+  return best
 }
 
-async function duplicate(work: Work) {
+/** 프로젝트 복제 없이, 작업 하나를 판 통째로 복제한다 */
+export async function duplicateWork(work: Work) {
   const vs = await listVersions(work.id)
   const id = newId()
   const map = new Map(vs.map((v) => [v.id, newId()]))
@@ -44,56 +43,74 @@ async function duplicate(work: Work) {
   await save({ ...work, id, name: `${work.name} (복제)`, currentId: map.get(work.currentId)!, createdAt: now, updatedAt: now }, copies)
 }
 
-// 실제 작업 코드로 만든 미리보기. 보일 때 한 번만 만들고, 못 만들면 언어 표시만 남긴다. 샌드박스 iframe 은 클릭을 받지 않는다
-function Thumb({ lang, code, scale = 0.5 }: { lang: 'react' | 'html'; code: string; scale?: number }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [seen, setSeen] = useState(false)
-  const [doc, setDoc] = useState<string | null>(null)
-  useEffect(() => {
-    const el = box.current
-    if (!el || seen) return
-    const io = new IntersectionObserver(([e]) => e?.isIntersecting && setSeen(true), { rootMargin: '120px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [seen])
-  useEffect(() => {
-    if (!seen) return
-    let dead = false
-    analyzeCode(lang, code)
-      .then((a) => buildPreview(lang, a))
-      .then((b) => !dead && b.ok && setDoc(b.srcdoc))
-      .catch(() => {})
-    return () => {
-      dead = true
-    }
-  }, [seen, lang, code])
+export async function loadRows(): Promise<Row[]> {
+  const [projects, works] = await Promise.all([listProjects(), listWorks()])
+  const all = await Promise.all(works.map((w) => listVersions(w.id)))
+  const vs = new Map(works.map((w, i) => [w.id, all[i]]))
+  return projects
+    .map((project) => {
+      const mine = works.filter((w) => w.projectId === project.id)
+      return { project, works: mine, vs, last: Math.max(project.updatedAt, ...mine.map((w) => w.updatedAt)) }
+    })
+    .sort((a, b) => b.last - a.last)
+}
+
+const START = [
+  { key: 'figma', label: 'Figma 에서 스타일 가져오기', hint: '색, 글자, 간격', icon: 'link', ready: false },
+  { key: 'image', label: '이미지 한 장에서 뽑기', hint: '색, 분위기', icon: 'eye', ready: false },
+  { key: 'default', label: '기본 스타일로 시작', hint: '바로 시작', icon: 'sliders', ready: true },
+] as const
+
+function NewProjectSheet({ busy, onClose, onCreate }: { busy: boolean; onClose: () => void; onCreate: (name: string) => void }) {
+  const [name, setName] = useState('')
   return (
-    <div ref={box} className="k-hm-thumb" style={{ ['--s' as string]: scale }}>
-      <span className="k-hm-lang k-m">{lang === 'html' ? 'HTML' : 'React'}</span>
-      {doc && (
-        <div className="k-hm-ph">
-          <iframe title="" aria-hidden tabIndex={-1} sandbox="allow-scripts" srcDoc={doc} />
+    <div className="k-scrim">
+      <form
+        className="k-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="새 프로젝트"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onCreate(name)
+        }}
+      >
+        <h2>새 프로젝트</h2>
+        <label className="k-label">
+          <span>이름</span>
+          <input className="k-input" aria-label="프로젝트 이름" value={name} placeholder="예: 새온 송금" autoFocus onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="k-label">
+          <span>스타일 기준을 가져오는 길</span>
+          <ul className="k-pj-starts" aria-label="시작 방법">
+            {START.map((s) => (
+              <li key={s.key}>
+                <button type="button" className={s.ready ? 'is-on' : 'is-soon'} disabled={!s.ready} aria-pressed={s.ready}>
+                  <Icon name={s.icon} />
+                  {s.label}
+                  {s.ready ? <small>{s.hint}</small> : <i>준비 중</i>}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
-      )}
+        <div className="k-modal-actions">
+          <Button onClick={onClose}>취소</Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            만들기
+          </Button>
+        </div>
+      </form>
     </div>
   )
 }
 
-const ScorePill = ({ score }: { score: number | undefined }) =>
-  score === undefined ? null : (
-    <span className={`k-hm-score is-${sevOfScore(score)}`}>
-      <Dot sev={sevOfScore(score)} />
-      <b className="k-m">{score}</b>
-      <small>점</small>
-    </span>
-  )
-
 export function Hm() {
   const [rows, setRows] = useState<Row[] | null>(null)
-  const [sheet, setSheet] = useState<'im' | null>(null)
+  const [sheet, setSheet] = useState(false)
   const [menu, setMenu] = useState<string | null>(null)
-  const [del, setDel] = useState<Work | null>(null)
-  const [ren, setRen] = useState<Work | null>(null)
+  const [del, setDel] = useState<Project | null>(null)
+  const [ren, setRen] = useState<Project | null>(null)
   const [busy, setBusy] = useState(false)
   const [full, setFull] = useState(false)
   const [tab, setTab] = useState<Tab>('all')
@@ -103,9 +120,7 @@ export function Hm() {
   const search = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
-    const works = await listWorks()
-    const all = await Promise.all(works.map((w) => listVersions(w.id)))
-    setRows(works.map((work, i) => ({ work, vs: all[i], cur: all[i].find((v) => v.id === work.currentId) })))
+    setRows(await loadRows())
     getKeys().then(setKeys).catch(() => {})
     navigator.storage?.estimate?.().then((e) => e.usage !== undefined && e.quota !== undefined && setUsage({ used: e.usage, quota: e.quota })).catch(() => {})
   }, [])
@@ -141,110 +156,173 @@ export function Hm() {
       setBusy(false)
     }
   }
+  const make = (name: string) =>
+    guard(async () => {
+      const p = await createProject(name)
+      navigate(`/p/${p.id}`)
+    })
   const startExample = () =>
     guard(async () => {
-      navigate(`/w/${(await createExampleWork()).id}`)
-    })
-  const doImport = (i: ImportInput) =>
-    guard(async () => {
-      const analysis = await analyzeCode(i.lang, i.code)
-      const { work } = await createWork({ ...i, analysis })
-      navigate(`/w/${work.id}`)
+      const p = await createProject('예시 프로젝트')
+      const w = await createExampleWork(p.id)
+      navigate(`/w/${w.id}`)
     })
 
-  const works = rows ?? []
-  const first = rows !== null && works.length === 0
-  const counts = useMemo(() => {
-    const c: Record<Tab, number> = { all: works.length, 가져오기: 0, 다듬기: 0, 굽기: 0 }
-    for (const r of works) c[stageOf(r.cur)]++
-    return c
-  }, [works])
+  const list = rows ?? []
+  const first = rows !== null && list.length === 0
   const needle = q.trim().toLowerCase()
-  const shown = works.filter((r) => (tab === 'all' || stageOf(r.cur) === tab) && (!needle || r.work.name.toLowerCase().includes(needle)))
-  const showExample = tab === 'all' && (!needle || EXAMPLE_NAME.includes(needle))
+  const shown = list.filter((r) => (tab === 'all' || lastBaked(r)) && (!needle || r.project.name.toLowerCase().includes(needle)))
+  const bakedCount = list.filter((r) => lastBaked(r)).length
 
   const sum = useMemo(() => {
-    const dist = { ok: 0, warn: 0, err: 0 }
-    let open = 0
+    let works = 0
     let fired = 0
     let code = 0
-    for (const r of works) {
-      if (r.cur) {
-        dist[sevOfScore(r.cur.score)]++
-        open += openFindings(r.cur).length
-      }
-      for (const v of r.vs) {
-        if (v.source === 'fired') fired++
-        code += v.code.length
+    const recent: { v: Version; w: Work; p: Project }[] = []
+    const going: { w: Work; p: Project; v: Version }[] = []
+    for (const r of list) {
+      works += r.works.length
+      for (const w of r.works) {
+        const vs = r.vs.get(w.id) ?? []
+        for (const v of vs) {
+          code += v.code.length
+          if (v.source === 'fired') {
+            fired++
+            recent.push({ v, w, p: r.project })
+          }
+        }
+        const cur = vs.find((v) => v.id === w.currentId)
+        if (cur && cur.source !== 'fired') going.push({ w, p: r.project, v: cur })
       }
     }
-    const recent = works
-      .flatMap((r) => r.vs.map((v) => ({ v, name: r.work.name, id: r.work.id })))
-      .sort((a, b) => b.v.createdAt - a.v.createdAt)
-      .slice(0, 5)
-    return { dist, open, fired, code, recent }
-  }, [works])
+    recent.sort((a, b) => b.v.createdAt - a.v.createdAt)
+    going.sort((a, b) => b.w.updatedAt - a.w.updatedAt)
+    return { works, fired, code, recent: recent.slice(0, 5), going: going.slice(0, 3) }
+  }, [list])
   const other = usage ? Math.max(0, usage.used - sum.code) : 0
   const room = usage ? usage.quota - usage.used : 0
 
+  const newCard = (
+    <li className="k-pj-card is-new" aria-label="새 프로젝트 시작">
+      <h3>
+        <Icon name="plus" />
+        새 프로젝트
+      </h3>
+      <p>프로젝트 하나가 스타일 기준 한 벌(색, 글자, 간격)을 가짐. 모든 작업대가 같은 기준을 씀.</p>
+      <ul className="k-pj-starts" aria-label="시작 방법">
+        {START.map((s) => (
+          <li key={s.key}>
+            <button type="button" className={s.ready ? '' : 'is-soon'} disabled={!s.ready || full} onClick={() => setSheet(true)}>
+              <Icon name={s.icon} />
+              {s.label}
+              {s.ready ? <small>{s.hint}</small> : <i>준비 중</i>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Button small icon="flame" className="k-pj-ex" disabled={busy || full} onClick={startExample}>
+        예시 시안으로 해 보기
+      </Button>
+    </li>
+  )
+
   const card = (r: Row) => {
-    const { work, cur } = r
-    const to = `/w/${work.id}`
-    const stage = stageOf(cur)
+    const { project: p } = r
+    const screens = r.works.filter((w) => w.bench === 'screen')
+    const baked = lastBaked(r)
+    const colors = styleOf(p).colors.slice(0, 5)
+    const bakedCnt = r.works.filter((w) => firedOf(r.vs.get(w.id)).length > 0).length
+    const slots = [0, 1, 2].map((i) => screens[i])
     return (
-      <li key={work.id} className={`k-hm-card${menu === work.id ? ' is-menu' : ''}`}>
-        <Link to={to} className="k-hm-open">
-          {cur ? <Thumb lang={cur.lang} code={cur.code} /> : <div className="k-hm-thumb" />}
-          <span className="k-hm-name k-hm-pill">{work.name}</span>
-          <ScorePill score={cur?.score} />
+      <li key={p.id} className={`k-pj-card${menu === p.id ? ' is-menu' : ''}`}>
+        <Link to={`/p/${p.id}`} className="k-pj-open" aria-label={`${p.name} 프로젝트 열기`}>
+          <div className="k-pj-strip">
+            {slots.map((w, i) => {
+              const cur = w && curOf(w, r.vs)
+              return (
+                <div key={i} className="k-pj-cell">
+                  {cur ? <Thumb lang={cur.lang} code={cur.code} scale={0.3} label={false} /> : <span className="k-pj-ghost">{i === screens.length ? '시안 없음' : ''}</span>}
+                </div>
+              )
+            })}
+          </div>
+          <div className="k-pj-body">
+            <div className="k-pj-top">
+              <span className="k-pj-av">{[...p.name][0]}</span>
+              <div>
+                <b>{p.name}</b>
+                <small>스타일 기준 {styleOf(p).name}</small>
+              </div>
+              <span className="k-pj-sw" aria-hidden>
+                {colors.map((c) => (
+                  <i key={c} style={{ background: c }} />
+                ))}
+              </span>
+            </div>
+            <div className="k-pj-bench">
+              {BENCHES.map((b) => {
+                const n = r.works.filter((w) => w.bench === b.key).length
+                return (
+                  <div key={b.key} className={b.ready ? '' : 'is-soon'}>
+                    <span>
+                      <Icon name={b.icon} size="s" />
+                      {b.label}
+                    </span>
+                    {b.ready ? (
+                      <b className="k-m">
+                        {n}
+                        <small>시안</small>
+                      </b>
+                    ) : (
+                      <em>준비 중</em>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
         </Link>
-        <div className="k-hm-foot">
-          {stage === '굽기' ? (
-            <span className="k-hm-baked">
-              <Icon name="flame" size="s" />
-              구움
-            </span>
+        <div className="k-pj-foot">
+          {baked ? (
+            <>
+              <span className="k-pj-baked">
+                <Icon name="flame" size="s" />
+                구움
+              </span>
+              <span className="k-pj-bn">{baked.work.name}</span>
+              <b className="k-m">{baked.version.score}</b>
+            </>
           ) : (
-            <span>{stage}</span>
+            <span className="k-pj-nobake">
+              <Dot />
+              아직 구운 것 없음
+            </span>
           )}
-          <i className="k-hm-sep">·</i>
-          <span>
-            남은 위반 <b className="k-m">{cur ? openFindings(cur).length : '-'}</b>
+          <span className="k-pj-when">
+            {bakedCnt > 0 && <span className="k-m">{bakedCnt}개 구움 · </span>}
+            {ago(r.last)}
           </span>
-          <span className="k-hm-when">{ago(work.updatedAt)}</span>
-          <button
-            type="button"
-            className={`k-hm-more${menu === work.id ? ' is-on' : ''}`}
-            aria-label={`${work.name} 더보기`}
-            aria-haspopup="menu"
-            aria-expanded={menu === work.id}
-            onClick={(e) => {
-              e.stopPropagation()
-              setMenu(menu === work.id ? null : work.id)
-            }}
-          >
-            <i />
-          </button>
         </div>
-        {menu === work.id && (
-          <div className="k-hm-menu" role="menu">
-            <button type="button" role="menuitem" onClick={() => setRen(work)}>
+        <button
+          type="button"
+          className={`k-hm-more k-pj-more${menu === p.id ? ' is-on' : ''}`}
+          aria-label={`${p.name} 더보기`}
+          aria-haspopup="menu"
+          aria-expanded={menu === p.id}
+          onClick={(e) => {
+            e.stopPropagation()
+            setMenu(menu === p.id ? null : p.id)
+          }}
+        >
+          <i />
+        </button>
+        {menu === p.id && (
+          <div className="k-hm-menu k-pj-menu" role="menu">
+            <button type="button" role="menuitem" onClick={() => setRen(p)}>
               이름 바꾸기
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() =>
-                guard(async () => {
-                  await duplicate(work)
-                  await load()
-                })
-              }
-            >
-              복제
-            </button>
             <hr />
-            <button type="button" role="menuitem" className="is-del" onClick={() => setDel(work)}>
+            <button type="button" role="menuitem" className="is-del" onClick={() => setDel(p)}>
               삭제
             </button>
           </div>
@@ -252,29 +330,6 @@ export function Hm() {
       </li>
     )
   }
-
-  const exampleCard = (
-    <li className="k-hm-card is-example" aria-label="예시 작업">
-      <div className="k-hm-open">
-        <Thumb lang="react" code={example} />
-        <span className="k-hm-name k-hm-pill">
-          <i className="k-hm-tag k-m">예시</i>
-          {EXAMPLE_NAME}
-        </span>
-        <ScorePill score={0} />
-      </div>
-      <div className="k-hm-foot">
-        <span>
-          위반 <b className="k-m">{EXAMPLE_VIOLATIONS}</b>
-        </span>
-        <i className="k-hm-sep">·</i>
-        <span>React + Tailwind</span>
-        <Button small icon="flame" className="k-hm-go" disabled={busy || full} onClick={startExample}>
-          예시로 해 보기
-        </Button>
-      </div>
-    </li>
-  )
 
   return (
     <div className="kiln-app k-hm">
@@ -286,13 +341,13 @@ export function Hm() {
           </Link>
           <label className="k-hm-search">
             <Icon name="search" size="s" />
-            <input ref={search} aria-label="작업 찾기" placeholder="작업 찾기" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (setQ(''), e.currentTarget.blur())} />
+            <input ref={search} aria-label="프로젝트 찾기" placeholder="프로젝트 찾기" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (setQ(''), e.currentTarget.blur())} />
             <kbd className="k-kbd">/</kbd>
           </label>
           <nav className="k-hm-nav" aria-label="메뉴">
             <Link to="/" className="is-on" aria-current="page">
-              <Icon name="layers" />
-              작업<span className="k-m">{works.length}</span>
+              <Icon name="folder" />
+              프로젝트<span className="k-m">{list.length}</span>
             </Link>
             <Link to="/settings">
               <Icon name="sliders" />
@@ -305,92 +360,77 @@ export function Hm() {
               <Icon name="key" />
               키 보관
             </div>
-            <p>키는 이 브라우저에만 저장돼요. 킬른 서버로 보내지 않아요.</p>
+            <p>키는 이 브라우저에만 저장. 킬른 서버로 보내지 않음.</p>
           </div>
         </aside>
 
         <main className="k-panel k-hm-center">
           <div className="k-hm-head">
             <h1>
-              {first ? '시작하기' : '작업'}
-              {!first && <span className="k-m">{works.length}</span>}
+              {first ? '시작하기' : '프로젝트'}
+              {!first && <span className="k-m">{list.length}</span>}
             </h1>
-            <Button variant="primary" icon="plus" disabled={full} onClick={() => setSheet('im')}>
-              새 작업
+            <Button variant="primary" icon="plus" disabled={full} onClick={() => setSheet(true)}>
+              새 프로젝트
             </Button>
           </div>
           {full && (
             <div className="k-hm-notice" role="alert">
               <Icon name="alert" />
               <b>저장 공간 부족</b>
-              <span>이 기기의 저장 공간이 가득 차서 새 작업을 저장할 수 없어요. 작업을 지우거나 내보내 주세요.</span>
+              <span>이 기기의 저장 공간이 가득 차서 새로 저장할 수 없음. 프로젝트를 지우거나 내보내기 필요.</span>
               <Link to="/settings" className="k-btn is-sm">
                 설정
               </Link>
             </div>
           )}
           {rows === null ? null : first ? (
-            <section className="k-hm-hero" aria-label="예시 작업">
-              <div className="k-hm-hero-view">
-                <Thumb lang="react" code={example} scale={0.62} />
-              </div>
-              <div className="k-hm-hero-body">
-                <span className="k-chip is-solid">예시</span>
-                <h2>{EXAMPLE_NAME}</h2>
-                <p>규칙을 일부러 어긴 화면이에요. 키 없이도 가져오기부터 굽기까지 끝까지 해 볼 수 있어요.</p>
-                <dl className="k-facts k-hm-facts">
-                  <div>
-                    <dt>위반</dt>
-                    <dd className="k-m">{EXAMPLE_VIOLATIONS}</dd>
-                  </div>
-                  <div>
-                    <dt>종류</dt>
-                    <dd>React + Tailwind</dd>
-                  </div>
-                </dl>
-                <Button variant="primary" icon="flame" disabled={busy || full} onClick={startExample}>
-                  예시로 해 보기
-                </Button>
-                <ol className="k-hm-steps">
-                  <li>
-                    <i className="k-m">1</i>
-                    <b>가져오기</b>
-                    <span>AI 가 만든 코드를 붙여 넣으면 바로 점수가 나와요.</span>
-                  </li>
-                  <li>
-                    <i className="k-m">2</i>
-                    <b>다듬기</b>
-                    <span>안전한 것은 자동으로 고치고, 나머지는 AI 나 직접 고쳐요.</span>
-                  </li>
-                  <li>
-                    <i className="k-m">3</i>
-                    <b>굽기</b>
-                    <span>위반이 없으면 코드, 토큰, 보고서를 묶어 내려받아요.</span>
-                  </li>
-                </ol>
-              </div>
+            <section className="k-pj-first" aria-label="처음 시작">
+              <ul className="k-pj-grid is-one">{newCard}</ul>
+              <ol className="k-pj-flow">
+                <li>
+                  <i className="k-m">1</i>
+                  <b>가져오기</b>
+                  <span>AI 가 만든 시안을 가져오면 바로 점수가 나옴.</span>
+                </li>
+                <li>
+                  <i className="k-m">2</i>
+                  <b>다듬기</b>
+                  <span>안전한 것은 자동으로 고치고, 나머지는 AI 나 직접 고침.</span>
+                </li>
+                <li>
+                  <i className="k-m">3</i>
+                  <b>굽기</b>
+                  <span>어긋남이 없으면 코드, 스타일 기준 파일, 보고서를 묶어 내려받음.</span>
+                </li>
+              </ol>
             </section>
           ) : (
             <>
               <div className="k-hm-tools">
-                <div className="k-seg" role="tablist" aria-label="단계로 거르기">
-                  {TABS.map((t) => (
-                    <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'is-on' : ''} onClick={() => setTab(t)}>
-                      {t === 'all' ? '전체' : t}
-                      <b className="k-m">{counts[t]}</b>
+                <div className="k-seg" role="tablist" aria-label="거르기">
+                  {(
+                    [
+                      ['all', '전체', list.length],
+                      ['baked', '구운 것이 있는 프로젝트', bakedCount],
+                    ] as const
+                  ).map(([k, label, n]) => (
+                    <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>
+                      {label}
+                      <b className="k-m">{n}</b>
                     </button>
                   ))}
                 </div>
               </div>
               <div className="k-sec k-hm-sec">
                 <Icon name="grid" size="s" />
-                작업 목록
+                스타일 기준 한 벌과 작업대
               </div>
-              <ul className="k-hm-grid" aria-label="작업 목록">
-                {showExample && exampleCard}
+              <ul className="k-pj-grid" aria-label="프로젝트 목록">
                 {shown.map(card)}
+                {tab === 'all' && !needle && newCard}
               </ul>
-              {shown.length === 0 && !showExample && <p className="k-hm-none">맞는 작업이 없어요</p>}
+              {shown.length === 0 && <p className="k-hm-none">맞는 프로젝트 없음</p>}
             </>
           )}
         </main>
@@ -400,22 +440,25 @@ export function Hm() {
           <Panel title="이 기기에 저장됨" icon="save" className="k-hm-card2">
             <div className="k-hm-nums">
               <div>
-                <span>작업</span>
+                <span>프로젝트</span>
                 <b className="k-m">
-                  {works.length}
+                  {list.length}
                   <small>개</small>
                 </b>
               </div>
               <div>
-                <span>구운 판</span>
+                <span>작업</span>
+                <b className="k-m">
+                  {sum.works}
+                  <small>개</small>
+                </b>
+              </div>
+              <div>
+                <span>구운 것</span>
                 <b className="k-m">
                   {sum.fired}
                   <small>개</small>
                 </b>
-              </div>
-              <div>
-                <span>남은 위반</span>
-                <b className={`k-m${sum.open ? ' is-err' : ''}`}>{sum.open}</b>
               </div>
             </div>
             {usage && (
@@ -445,17 +488,19 @@ export function Hm() {
               </div>
             )}
           </Panel>
-          <Panel title="최근 판" icon="code" count={sum.recent.length} className="k-hm-card2">
+          <Panel title="최근 구운 것" icon="flame" count={sum.recent.length} className="k-hm-card2">
             {sum.recent.length === 0 ? (
-              <p className="k-hm-empty">아직 판이 없어요</p>
+              <p className="k-hm-empty">아직 구운 것 없음</p>
             ) : (
               <ul className="k-hm-rec">
-                {sum.recent.map(({ v, name, id }) => (
+                {sum.recent.map(({ v, w, p }) => (
                   <li key={v.id}>
-                    <Link to={`/w/${id}`}>
-                      <span className="k-hm-rn">{name}</span>
+                    <Link to={`/w/${w.id}?v=${v.id}`}>
+                      <span className="k-hm-rn">{w.name}</span>
                       <span className="k-hm-rk">
-                        {SRC[v.source]}
+                        {p.name}
+                        <i>·</i>
+                        <span>화면</span>
                         <i>·</i>
                         <span className="k-m">{ago(v.createdAt)}</span>
                       </span>
@@ -469,22 +514,29 @@ export function Hm() {
               </ul>
             )}
           </Panel>
-          <Panel title="점수 분포" icon="filter" className="k-hm-card2">
-            <ul className="k-hm-rec is-dist">
-              {(
-                [
-                  ['ok', '100점 (굽기 가능)'],
-                  ['warn', '70~99점'],
-                  ['err', '69점 이하'],
-                ] as const
-              ).map(([s, label]) => (
-                <li key={s}>
-                  <Dot sev={s} />
-                  <span className="k-hm-rn">{label}</span>
-                  <span className="k-m">{sum.dist[s]}</span>
-                </li>
-              ))}
-            </ul>
+          <Panel title="이어서 하기" icon="clock" className="k-hm-card2">
+            {sum.going.length === 0 ? (
+              <p className="k-hm-empty">다듬는 중인 시안 없음</p>
+            ) : (
+              <ul className="k-hm-rec">
+                {sum.going.map(({ w, p, v }) => (
+                  <li key={w.id}>
+                    <Link to={`/w/${w.id}`}>
+                      <span className="k-hm-rn">{w.name}</span>
+                      <span className="k-hm-rk">
+                        {p.name}
+                        <i>·</i>
+                        <span className="k-m">{ago(w.updatedAt)}</span>
+                      </span>
+                      <span className={`k-hm-rp is-${sevOfScore(v.score)} k-m`}>
+                        {v.score}
+                        <small>점</small>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
         </aside>
       </div>
@@ -501,27 +553,27 @@ export function Hm() {
           이 기기에 저장됨 {usage && <b className="k-m">{bytes(usage.used)}</b>}
         </StatusItem>
         <StatusSep />
-        <StatusItem icon="layers">
-          작업 <b className="k-m">{works.length}</b>
+        <StatusItem icon="folder">
+          프로젝트 <b className="k-m">{list.length}</b>
         </StatusItem>
       </StatusBar>
 
-      {sheet === 'im' && <ImportSheet busy={busy} onClose={() => setSheet(null)} onImport={doImport} />}
+      {sheet && <NewProjectSheet busy={busy} onClose={() => setSheet(false)} onCreate={make} />}
       {del && (
         <div className="k-scrim">
-          <section className="k-modal" role="alertdialog" aria-modal="true" aria-label="작업 삭제">
-            <h2>작업 삭제</h2>
+          <section className="k-modal" role="alertdialog" aria-modal="true" aria-label="프로젝트 삭제">
+            <h2>프로젝트 삭제</h2>
             <p className="k-note">
-              <b>{del.name}</b> 작업을 삭제해요.
+              <b>{del.name}</b> 프로젝트와 안의 시안, 판을 모두 삭제.
               <br />
-              이 기기에서 지워지고 되살릴 수 없어요.
+              이 기기에서 지워지고 되살릴 수 없음.
             </p>
             <div className="k-modal-actions">
               <Button onClick={() => setDel(null)}>취소</Button>
               <Button
                 variant="danger"
                 onClick={async () => {
-                  await removeWork(del.id)
+                  await removeProject(del.id)
                   setDel(null)
                   await load()
                 }}
@@ -542,7 +594,7 @@ export function Hm() {
             onSubmit={async (e) => {
               e.preventDefault()
               const v = new FormData(e.currentTarget).get('name') as string
-              if (v.trim()) await renameWork((await getWork(ren.id)) ?? ren, v.trim())
+              if (v.trim()) await renameProject(ren, v.trim())
               setRen(null)
               await load()
             }}

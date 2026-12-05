@@ -90,6 +90,51 @@ const P: Record<string, ReactNode> = {
       <path d="M6 3.5v-1h4v1M6 7.5h4M6 10h2.5" />
     </>
   ),
+  folder: <path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.8h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" />,
+  phone: (
+    <>
+      <rect x="4.5" y="2" width="7" height="12" rx="1.6" />
+      <path d="M7 11.8h2" />
+    </>
+  ),
+  cube: (
+    <>
+      <path d="M8 2l5 2.8v6.4L8 14l-5-2.8V4.8z" />
+      <path d="M3 4.8l5 2.8 5-2.8M8 7.6V14" />
+    </>
+  ),
+  shapes: (
+    <>
+      <circle cx="5.2" cy="5.2" r="2.7" />
+      <rect x="8.6" y="8.6" width="5" height="5" rx="1.2" />
+    </>
+  ),
+  layout: (
+    <>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="M2.5 6.5h11M7 6.5v6.5" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M1.8 8s2.2-4.2 6.2-4.2S14.2 8 14.2 8s-2.2 4.2-6.2 4.2S1.8 8 1.8 8z" />
+      <circle cx="8" cy="8" r="1.8" />
+    </>
+  ),
+  link: <path d="M6.8 9.2l2.4-2.4M7 5l.9-.9a2.4 2.4 0 0 1 3.4 3.4l-.9.9M9 11l-.9.9a2.4 2.4 0 0 1-3.4-3.4l.9-.9" />,
+  stack: (
+    <>
+      <path d="M8 2.5l5.5 3L8 8.5l-5.5-3z" />
+      <path d="M2.5 8.5L8 11.5l5.5-3M2.5 11L8 14l5.5-3" />
+    </>
+  ),
+  download: <path d="M8 2.5v7M5 7l3 3 3-3M3 12.5h10" />,
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 5v3.2l2 1.3" />
+    </>
+  ),
   alert: (
     <>
       <path d="M8 2.5l6 10.5H2z" />

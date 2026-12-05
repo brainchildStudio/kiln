@@ -1,6 +1,7 @@
 import { usePath } from './router'
 import { Home } from './Home'
 import { Hm } from './app/Hm'
+import { Pj } from './app/Pj'
 import { St } from './app/St'
 import { Wk } from './app/Wk'
 import { IaBoard } from './design/IaBoard'
@@ -10,6 +11,8 @@ import { WIRES } from './wire/registry'
 export function App() {
   const path = usePath().replace(/\/+$/, '') || '/'
   if (path === '/') return <Hm />
+  const project = path.match(/^\/p\/([\w-]+)$/)
+  if (project) return <Pj key={project[1]} id={project[1]} />
   const work = path.match(/^\/w\/([\w-]+)$/)
   if (work) return <Wk key={work[1]} id={work[1]} />
   if (path === '/settings') return <St />

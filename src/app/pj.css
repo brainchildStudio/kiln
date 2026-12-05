@@ -1,0 +1,749 @@
+/*
+ * 홈(프로젝트 목록)과 프로젝트 첫 화면. 껍데기 시안 shell-v1 의 home, project 를 시안 D 토큰으로 옮김.
+ * 틀(왼쪽 레일, 가운데, 오른쪽 요약)은 hm.css 를 같이 씀. 클래스는 k-pj-*
+ */
+.k-hm .k-chip,
+.k-pj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  font-size: 10.5px;
+  color: var(--tx-98);
+  white-space: nowrap;
+}
+.k-pj-chip b {
+  font-weight: 500;
+  color: var(--tx-f0);
+}
+.k-pj-chip.is-soon {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-12);
+  color: var(--tx-80);
+}
+.k-pj-chip.is-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+  box-shadow: none;
+}
+.k-pj-chip.is-fire {
+  background: var(--accent-bg);
+  color: var(--accent);
+  box-shadow: none;
+}
+.k-pj-av {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  box-shadow: inset 0 1px 0 #ffffff14;
+}
+
+/* 프로젝트 카드 목록 */
+.kiln-app .k-pj-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  grid-auto-rows: 346px;
+  gap: 12px;
+  padding: 6px 20px 20px;
+  align-content: start;
+}
+.kiln-app .k-pj-grid.is-one {
+  flex: none;
+  overflow: visible;
+  grid-template-columns: minmax(0, 560px);
+  grid-auto-rows: auto;
+  padding-bottom: 0;
+}
+.k-pj-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--ink-25);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-08);
+  overflow: hidden;
+  transition: box-shadow var(--ease);
+}
+.k-pj-card:hover,
+.k-pj-card.is-menu {
+  box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-18);
+}
+.k-pj-card.is-menu {
+  overflow: visible;
+}
+.k-pj-open {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.k-pj-strip {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--line-05);
+}
+.k-pj-cell {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 1px 1px, #ffffff12 1px, transparent 1.4px) 0 0 / 14px 14px, #171717;
+}
+.k-pj-cell .k-hm-ph {
+  top: 16px;
+}
+.k-pj-ghost {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--tx-56);
+  font-size: var(--fs-xs);
+}
+.k-pj-body {
+  flex: none;
+  padding: 12px 14px 10px;
+}
+.k-pj-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.k-pj-top b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.k-pj-top small {
+  display: block;
+  margin-top: 2px;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+}
+.k-pj-sw {
+  margin-left: auto;
+  display: flex;
+  gap: 3px;
+  padding-right: 26px;
+}
+.k-pj-sw i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+.k-pj-bench {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 11px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.k-pj-bench > div {
+  padding: 7px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.k-pj-bench > div + div {
+  box-shadow: inset 1px 0 0 var(--line-08);
+}
+.k-pj-bench span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-pj-bench b {
+  font-size: 15px;
+  line-height: 18px;
+  letter-spacing: -0.04em;
+}
+.k-pj-bench b small {
+  margin-left: 2px;
+  font: 450 10.5px var(--sans);
+  color: var(--tx-80);
+  letter-spacing: 0;
+}
+.k-pj-bench em {
+  font-style: normal;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--tx-56);
+}
+.k-pj-bench .is-soon span {
+  color: var(--tx-56);
+}
+.k-pj-foot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  flex: none;
+  padding: 0 14px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+  box-shadow: inset 0 1px 0 var(--line-05);
+}
+.k-pj-baked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok);
+}
+.k-pj-bn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-pj-nobake {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tx-80);
+}
+.k-pj-when {
+  margin-left: auto;
+  color: var(--tx-80);
+  white-space: nowrap;
+}
+.k-pj-more {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.k-pj-menu {
+  top: 36px;
+  bottom: auto;
+}
+
+/* 새 프로젝트 카드 */
+.k-pj-card.is-new {
+  justify-content: center;
+  padding: 22px 24px;
+  background: var(--ink-1f);
+  box-shadow: inset 0 0 0 1px var(--line-12);
+}
+.k-pj-card.is-new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  border: 1px dashed #f0f0f033;
+  pointer-events: none;
+}
+.k-pj-card.is-new h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.k-pj-card.is-new p {
+  margin-top: 4px;
+  color: var(--tx-80);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.k-pj-ex {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+.kiln-app .k-pj-starts {
+  margin-top: 14px;
+  display: grid;
+  gap: 6px;
+}
+.kiln-app .k-modal .k-pj-starts {
+  margin-top: 0;
+}
+.k-pj-starts button,
+.k-pj-src button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--ink-25);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  text-align: left;
+  transition: box-shadow var(--ease), background var(--ease);
+}
+.k-pj-starts button:not(:disabled):hover,
+.k-pj-src button:not(:disabled):hover {
+  background: var(--ink-2a);
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-pj-starts button .k-ic,
+.k-pj-src button .k-ic {
+  width: 15px;
+  height: 15px;
+  color: var(--tx-98);
+}
+.k-pj-starts small {
+  margin-left: auto;
+  color: var(--tx-80);
+  font-weight: 450;
+  font-size: var(--fs-xs);
+}
+.k-pj-starts i,
+.k-pj-src i {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 450;
+  font-size: var(--fs-2xs);
+  color: var(--tx-80);
+  padding: 0 6px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-12);
+}
+.k-pj-starts .is-soon,
+.k-pj-src .is-soon {
+  color: var(--tx-56);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line-05);
+  cursor: not-allowed;
+}
+.k-pj-starts .is-soon .k-ic,
+.k-pj-src .is-soon .k-ic {
+  color: var(--tx-56);
+}
+.k-pj-src {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.k-pj-src button {
+  height: 32px;
+  padding: 0 8px;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.k-pj-src button.is-on {
+  background: var(--ink-2a);
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-pj-src i {
+  display: none;
+}
+.k-pj-src .is-soon {
+  position: relative;
+}
+.k-pj-src .is-soon::after {
+  content: '준비 중';
+  position: absolute;
+  top: -7px;
+  right: 6px;
+  height: 14px;
+  line-height: 14px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ink-1f);
+  box-shadow: inset 0 0 0 1px var(--line-12);
+  font-size: 9.5px;
+  font-weight: 450;
+  color: var(--tx-80);
+}
+.k-pj-first {
+  display: grid;
+  gap: 18px;
+  padding: 10px 20px 20px;
+  overflow: auto;
+}
+.kiln-app .k-pj-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 560px;
+}
+.kiln-app .k-pj-flow li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-l);
+  background: var(--ink-25);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-80);
+  line-height: 16px;
+}
+.kiln-app .k-pj-flow i {
+  font-style: normal;
+  color: var(--tx-56);
+}
+.kiln-app .k-pj-flow b {
+  color: var(--tx-f0);
+  font-size: var(--fs-md);
+}
+
+/* 프로젝트 첫 화면 */
+.k-pj-back {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  margin: 0 10px 10px;
+  padding: 0 9px;
+  border-radius: var(--r-l);
+  color: var(--tx-80);
+  font-size: 11.5px;
+}
+.k-pj-back .k-ic {
+  transform: scaleX(-1);
+}
+.k-pj-back:hover {
+  color: var(--tx-f0);
+  background: var(--ink-25);
+}
+.k-pj-switch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 10px;
+  padding: 7px 9px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  flex: none;
+}
+.k-pj-switch .k-pj-av {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.k-pj-switch b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.k-pj-switch small {
+  display: block;
+  color: var(--tx-80);
+  font-size: 10.5px;
+}
+.k-pj-rn {
+  margin-left: auto;
+}
+.k-pj-secr {
+  margin-left: auto;
+  color: var(--tx-80);
+}
+.k-pj-benches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 6px 20px 14px;
+  flex: none;
+}
+.k-pj-bench-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 214px;
+  padding: 14px 16px 12px;
+  border-radius: 12px;
+  background: var(--ink-25);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-08);
+  overflow: hidden;
+}
+.k-pj-bench-card.is-live::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffffff40, transparent);
+}
+.k-pj-bench-card.is-soon {
+  background: var(--ink-1f);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.k-pj-bench-card.is-soon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  border: 1px dashed #f0f0f026;
+  pointer-events: none;
+}
+.k-pj-bt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.k-pj-bt .k-pj-chip {
+  margin-left: auto;
+}
+.k-pj-bt h3 {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.k-pj-gl {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.k-pj-gl .k-ic {
+  width: 15px;
+  height: 15px;
+}
+.k-pj-bench-card p {
+  margin-top: 12px;
+  max-width: 58%;
+  color: var(--tx-98);
+  font-size: 11.5px;
+  line-height: 17px;
+}
+.k-pj-bench-card.is-soon p {
+  color: var(--tx-80);
+}
+.k-pj-bench-card.is-soon .k-pj-gl .k-ic,
+.k-pj-bench-card.is-soon h3 {
+  color: var(--tx-98);
+}
+.k-pj-imp {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 62%;
+}
+.k-pj-imp small {
+  color: var(--tx-56);
+  font-size: var(--fs-xs);
+}
+.k-pj-mini {
+  position: absolute;
+  right: 14px;
+  top: 46px;
+  display: flex;
+  gap: 8px;
+}
+.k-pj-mcell {
+  position: relative;
+  width: 104px;
+  height: 112px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: radial-gradient(circle at 1px 1px, #ffffff12 1px, transparent 1.4px) 0 0 / 10px 10px, #171717;
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.k-pj-mcell .k-hm-ph {
+  top: 10px;
+}
+.k-pj-bf {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+}
+.k-pj-bf .k-btn:first-of-type {
+  margin-left: auto;
+}
+.k-pj-bf .k-pj-nobake + .k-btn {
+  margin-left: auto;
+}
+.k-pj-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+}
+.k-pj-stat b {
+  font-size: 12.5px;
+  color: var(--tx-f0);
+  margin-right: 2px;
+}
+.kiln-app .k-pj-list {
+  margin: 4px 20px 16px;
+  border-radius: 12px;
+  background: var(--ink-25);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  flex: none;
+}
+.kiln-app .k-pj-list li {
+  position: relative;
+}
+.kiln-app .k-pj-list li + li {
+  box-shadow: inset 0 1px 0 var(--line-05);
+}
+.kiln-app .k-pj-list.is-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  color: var(--tx-80);
+}
+.kiln-app .k-pj-list.is-empty p {
+  flex: 1;
+}
+.k-pj-li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto 64px 22px;
+  gap: 12px;
+  align-items: center;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: var(--r-m);
+  transition: background var(--ease);
+}
+.k-pj-li:hover {
+  background: var(--ink-2a);
+}
+.k-pj-th {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 1px 1px, #ffffff12 1px, transparent 1.4px) 0 0 / 8px 8px, #171717;
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+}
+.k-pj-n {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+  font-size: 12.5px;
+}
+.k-pj-n small {
+  display: block;
+  margin-top: 1px;
+  font-weight: 450;
+  font-size: var(--fs-xs);
+  color: var(--tx-80);
+}
+.k-pj-p {
+  min-width: 40px;
+  text-align: right;
+}
+.k-pj-p small {
+  margin-left: 2px;
+  font: 450 10px var(--sans);
+  color: var(--tx-80);
+}
+.k-pj-p.is-ok {
+  color: var(--ok);
+}
+.k-pj-p.is-warn {
+  color: var(--warn);
+}
+.k-pj-p.is-err {
+  color: var(--err);
+}
+.k-pj-t {
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+  text-align: right;
+}
+.k-pj-wmore {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+.k-pj-wmenu {
+  top: 34px;
+  bottom: auto;
+}
+.k-pj-missing {
+  margin: auto;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  color: var(--tx-80);
+}
+.k-pj-missing b {
+  color: var(--tx-f0);
+  font-size: var(--fs-lg);
+}
+
+/* 오른쪽: 스타일 기준 */
+.k-pj-rhs {
+  margin-left: auto;
+  padding-right: 6px;
+  color: var(--tx-80);
+  font-weight: 450;
+  font-size: var(--fs-xs);
+}
+.k-pj-sw2 {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  padding: 11px 12px 8px;
+}
+.k-pj-sw2 i {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+.k-pj-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 11px;
+}
+.kiln-app .k-pj-rules li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+}
+.kiln-app .k-pj-rules li + li {
+  box-shadow: inset 0 1px 0 var(--line-05);
+}
+.k-pj-fold {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0 0 12px 12px;
+  background: none;
+  color: var(--tx-80);
+  box-shadow: inset 0 1px 0 var(--line-05);
+}
+.k-pj-fold:hover {
+  color: var(--tx-f0);
+}
