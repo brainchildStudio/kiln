@@ -1,4 +1,4 @@
-// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys) 네 칸.
+// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models) 여섯 칸.
 import type { Finding, Lang } from '../lint/analyze'
 
 export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired'
@@ -54,6 +54,30 @@ export interface Project {
   updatedAt: number
 }
 
+/** 3D 작업대의 장면. 작업(bench 3d) 하나에 한 칸. 장면 모양은 src/bench3d/scene.ts */
+export interface SceneRec {
+  workId: string
+  /** SceneState 그대로(저장소는 모양을 모른다) */
+  state: unknown
+  size: number
+  angles: string[]
+  /** 굽기를 마친 장면의 표시. 장면이 바뀌면 달라진다 */
+  firedSig: string | null
+  updatedAt: number
+}
+
+/** 가져온 3D 파일 한 개. 프로젝트별로 둔다 */
+export interface ModelRec {
+  id: string
+  projectId: string
+  name: string
+  kind: 'character' | 'icon'
+  blob: Blob
+  /** 목록용 작은 그림(PNG). 처음 불러올 때 찍는다 */
+  thumb?: Blob
+  createdAt: number
+}
+
 export interface Work {
   id: string
   /** 속한 프로젝트 */
@@ -70,7 +94,7 @@ export interface Work {
 }
 
 const DB = 'kiln'
-const VER = 3
+const VER = 4
 export const DEFAULT_PROJECT_NAME = '내 첫 프로젝트'
 
 let opened: Promise<IDBDatabase> | null = null
@@ -79,12 +103,16 @@ export function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB, VER)
     req.onupgradeneeded = (e) => {
       const db = req.result
-      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects 추가)
+      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가)
       if (e.oldVersion < 1) {
         db.createObjectStore('works', { keyPath: 'id' })
         db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
       }
       if (e.oldVersion < 2) db.createObjectStore('keys', { keyPath: 'provider' })
+      if (e.oldVersion < 4) {
+        db.createObjectStore('scenes', { keyPath: 'workId' })
+        db.createObjectStore('models', { keyPath: 'id' }).createIndex('projectId', 'projectId')
+      }
       if (e.oldVersion < 3) {
         const projects = db.createObjectStore('projects', { keyPath: 'id' })
         // 이미 있던 작업은 기본 프로젝트 하나에 넣는다. 작업이 없으면 프로젝트도 만들지 않는다
@@ -167,10 +195,15 @@ export async function removeProject(id: string): Promise<void> {
   const works = (await listWorks()).filter((w) => w.projectId === id)
   const versions = (await Promise.all(works.map((w) => listVersions(w.id)))).flat()
   const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions'], 'readwrite')
+  const models = await listModels(id)
+  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models'], 'readwrite')
   tx.objectStore('projects').delete(id)
-  for (const w of works) tx.objectStore('works').delete(w.id)
+  for (const w of works) {
+    tx.objectStore('works').delete(w.id)
+    tx.objectStore('scenes').delete(w.id)
+  }
   for (const v of versions) tx.objectStore('versions').delete(v.id)
+  for (const m of models) tx.objectStore('models').delete(m.id)
   await done(tx)
 }
 
@@ -193,8 +226,9 @@ export async function save(work: Work, versions: Version[] = [], drop: string[] 
 export async function removeWork(id: string): Promise<void> {
   const db = await open()
   const versions = await listVersions(id)
-  const tx = db.transaction(['works', 'versions'], 'readwrite')
+  const tx = db.transaction(['works', 'versions', 'scenes'], 'readwrite')
   tx.objectStore('works').delete(id)
+  tx.objectStore('scenes').delete(id)
   for (const v of versions) tx.objectStore('versions').delete(v.id)
   await done(tx)
 }
@@ -202,7 +236,9 @@ export async function removeWork(id: string): Promise<void> {
 /** 이 기기 데이터 전부 지우기. 저장한 키도 함께 지운다 */
 export async function clearAll(): Promise<void> {
   const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions', 'keys'], 'readwrite')
+  const tx = db.transaction(['projects', 'works', 'versions', 'keys', 'scenes', 'models'], 'readwrite')
+  tx.objectStore('scenes').clear()
+  tx.objectStore('models').clear()
   tx.objectStore('projects').clear()
   tx.objectStore('works').clear()
   tx.objectStore('versions').clear()
@@ -232,5 +268,37 @@ export async function removeKey(provider: Provider): Promise<void> {
   const db = await open()
   const tx = db.transaction('keys', 'readwrite')
   tx.objectStore('keys').delete(provider)
+  await done(tx)
+}
+
+export async function getScene(workId: string): Promise<SceneRec | undefined> {
+  const db = await open()
+  return wrap<SceneRec | undefined>(db.transaction('scenes').objectStore('scenes').get(workId))
+}
+
+export async function putScene(rec: SceneRec): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('scenes', 'readwrite')
+  tx.objectStore('scenes').put(rec)
+  await done(tx)
+}
+
+export async function listModels(projectId: string): Promise<ModelRec[]> {
+  const db = await open()
+  const all = await wrap<ModelRec[]>(db.transaction('models').objectStore('models').index('projectId').getAll(projectId))
+  return all.sort((a, b) => a.createdAt - b.createdAt)
+}
+
+export async function putModel(rec: ModelRec): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('models', 'readwrite')
+  tx.objectStore('models').put(rec)
+  await done(tx)
+}
+
+export async function removeModel(id: string): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('models', 'readwrite')
+  tx.objectStore('models').delete(id)
   await done(tx)
 }

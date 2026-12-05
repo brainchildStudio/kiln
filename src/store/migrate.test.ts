@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, test } from 'vitest'
-import { getKeys, getProject, getWork, listProjects, listVersions, listWorks, open, resetConnection } from './db'
+import { getKeys, getProject, getScene, getWork, listModels, listProjects, listVersions, listWorks, open, putModel, putScene, removeModel, resetConnection } from './db'
 
 // v2 저장소(프로젝트 없음)를 손으로 만들고, v3 로 열었을 때 기존 데이터가 그대로 기본 프로젝트에 들어가는지 본다
 function seedV2(works: object[], versions: object[], keys: object[]) {
@@ -65,5 +65,61 @@ describe('v2 에서 v3 로 올리기', () => {
     resetConnection()
     await open()
     expect(await listProjects()).toEqual([])
+  })
+})
+
+// v3 저장소(장면·3D 파일 칸 없음)를 v4 로 올려도 기존 데이터가 그대로이고 새 칸이 생기는지 본다
+function seedV3(project: object, work: object) {
+  return new Promise<void>((resolve, reject) => {
+    const req = indexedDB.open('kiln', 3)
+    req.onupgradeneeded = () => {
+      const db = req.result
+      db.createObjectStore('works', { keyPath: 'id' })
+      db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
+      db.createObjectStore('keys', { keyPath: 'provider' })
+      db.createObjectStore('projects', { keyPath: 'id' })
+    }
+    req.onsuccess = () => {
+      const db = req.result
+      const tx = db.transaction(['projects', 'works'], 'readwrite')
+      tx.objectStore('projects').put(project)
+      tx.objectStore('works').put(work)
+      tx.oncomplete = () => {
+        db.close()
+        resolve()
+      }
+      tx.onerror = () => reject(tx.error)
+    }
+    req.onerror = () => reject(req.error)
+  })
+}
+
+describe('v3 에서 v4 로 올리기', () => {
+  test('기존 프로젝트와 작업은 그대로, 장면과 3D 파일 칸이 새로 생긴다', async () => {
+    // 앞 시험이 열어 둔 연결을 닫아야 저장소를 지울 수 있다
+    ;(await open()).close()
+    resetConnection()
+    await new Promise<void>((r) => {
+      const d = indexedDB.deleteDatabase('kiln')
+      d.onsuccess = () => r()
+    })
+    const project = { id: 'p1', name: '내 프로젝트', style: { kind: 'default' }, createdAt: 1, updatedAt: 2 }
+    const work = { id: 'w1', projectId: 'p1', bench: 'screen', name: '작업', lang: 'react', currentId: 'v1', example: false, createdAt: 1, updatedAt: 2 }
+    await seedV3(project, work)
+    resetConnection()
+    const db = await open()
+    expect([...db.objectStoreNames].sort()).toEqual(['keys', 'models', 'projects', 'scenes', 'versions', 'works'])
+    expect((await getProject('p1'))!.name).toBe('내 프로젝트')
+    expect((await getWork('w1'))!.bench).toBe('screen')
+
+    // 새 칸에 쓰고 읽는다. 3D 파일은 프로젝트별로 나뉜다
+    await putScene({ workId: 'w3', state: { assetId: 'm1' }, size: 1024, angles: ['front'], firedSig: null, updatedAt: 5 })
+    expect((await getScene('w3'))!.size).toBe(1024)
+    const blob = new Blob([new Uint8Array([103, 108, 84, 70])])
+    await putModel({ id: 'm1', projectId: 'p1', name: '몽이', kind: 'character', blob, createdAt: 1 })
+    await putModel({ id: 'm2', projectId: 'p2', name: '다른 프로젝트', kind: 'icon', blob, createdAt: 2 })
+    expect((await listModels('p1')).map((m) => m.id)).toEqual(['m1'])
+    await removeModel('m1')
+    expect(await listModels('p1')).toEqual([])
   })
 })
