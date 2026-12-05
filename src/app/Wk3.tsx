@@ -3,7 +3,7 @@ import { zipSync } from 'fflate'
 import { Link } from '../router'
 import { applyActions, type Action } from '../bench3d/actions'
 import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../bench3d/checks'
-import { loadDevModels, SAMPLES, type DevModel } from '../bench3d/devModels'
+import { SAMPLES } from '../bench3d/devModels'
 import { useHistory } from '../history/useHistory'
 import { groupKeyOf } from '../bench3d/groups'
 import { DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, matchPreset, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../bench3d/scene'
@@ -24,7 +24,7 @@ const STEPS = ['가져오기', '다듬기', '굽기']
 const rafs = (n: number) => new Promise<void>((ok) => (function t(i: number) { i <= 0 ? ok() : requestAnimationFrame(() => t(i - 1)) })(n))
 const NO_ANIM: AnimState = { clip: null, time: 0, playing: false }
 
-/** 목록에 보이는 3D 파일 하나. 가져온 것(rec)이거나 개발 서버의 예시(dev) */
+/** 목록에 보이는 3D 파일 하나. 가져온 것(rec)이거나 기본 샘플(dev) */
 interface Item {
   id: string
   name: string
@@ -50,7 +50,6 @@ export function Wk3({ id }: { id: string }) {
   const [firedSig, setFiredSig] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
   const [recs, setRecs] = useState<ModelRec[]>([])
-  const [dev, setDev] = useState<DevModel[]>([])
   const [urls, setUrls] = useState<Record<string, { url: string; thumb: string | null }>>({})
   const [kind, setKind] = useState<'character' | 'icon'>('character')
   const [query, setQuery] = useState('')
@@ -99,9 +98,6 @@ export function Wk3({ id }: { id: string }) {
       dead = true
     }
   }, [id])
-  useEffect(() => {
-    void loadDevModels().then(setDev)
-  }, [])
 
   // 가져온 파일은 주소(object URL)로 바꿔 쓴다. 새 것만 만들고 사라진 것은 거둔다
   useEffect(() => {
@@ -135,9 +131,8 @@ export function Wk3({ id }: { id: string }) {
     () => [
       ...SAMPLES.map((d) => ({ id: d.id, name: d.name, kind: d.kind, url: d.url, thumb: d.thumb, dev: true, sample: true })),
       ...recs.filter((r) => urls[r.id]).map((r) => ({ id: r.id, name: r.name, kind: r.kind, url: urls[r.id].url, thumb: urls[r.id].thumb, dev: false })),
-      ...dev.map((d) => ({ id: d.id, name: d.name, kind: d.kind, url: d.url, thumb: d.thumb, dev: true })),
     ],
-    [recs, urls, dev],
+    [recs, urls],
   )
   const shown = items.filter((i) => i.kind === kind && i.name.toLowerCase().includes(query.trim().toLowerCase()))
   const count = (k: 'character' | 'icon') => items.filter((i) => i.kind === k).length
@@ -494,7 +489,6 @@ export function Wk3({ id }: { id: string }) {
                     <button type="button" className="k3-pick" aria-pressed={state.assetId === it.id} onClick={(e) => pick(it, e.metaKey || e.ctrlKey || e.shiftKey)}>
                       <span className="k3-tl">{it.thumb ? <img src={it.thumb} alt="" /> : <Icon name="cube" />}</span>
                       <span className="k3-an">{it.name}</span>
-                      {it.dev && !it.sample && <i className="k3-dev">예시</i>}
                       {state.assetId === it.id && <small className="k-m">{angleLabel}</small>}
                     </button>
                     <button type="button" role="checkbox" aria-checked={checked.includes(it.id)} aria-label={`${it.name} 일괄 선택`} className={`k3-chk ${checked.includes(it.id) ? 'is-on' : ''}`} onClick={() => pick(it, true)}>
