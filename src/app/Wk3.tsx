@@ -6,6 +6,7 @@ import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '.
 import { SAMPLES } from '../bench3d/devModels'
 import { useHistory } from '../history/useHistory'
 import { groupKeyOf } from '../bench3d/groups'
+import { DEFAULT_FACE_ID, FACES, type FaceId } from '../bench3d/face'
 import { DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, matchPreset, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../bench3d/scene'
 import { dropModel, importModel, loadSceneDoc, projectModels, saveModel, saveSceneDoc, touchWork } from '../store/bench3d'
 import { getProject, getWork, type ModelRec, type Project, type Work } from '../store/db'
@@ -57,6 +58,7 @@ export function Wk3({ id }: { id: string }) {
   const [checked, setChecked] = useState<string[]>([])
   const [delAsk, setDelAsk] = useState<string | null>(null)
   const [clips, setClips] = useState<ClipInfo[]>([])
+  const [faces, setFaces] = useState<FaceId[]>([])
   const [anim, setAnim] = useState<AnimState>(NO_ANIM)
   const [override, setOverride] = useState<{ assetId: string; rotation: SceneState['rotation'] } | null>(null)
   const [tween, setTween] = useState<SceneState['rotation'] | null>(null)
@@ -159,10 +161,12 @@ export function Wk3({ id }: { id: string }) {
   // 파일이 바뀌면 애니메이션은 처음으로. 클립 목록은 모델을 불러온 뒤 뷰포트가 알려 준다
   useEffect(() => {
     setClips([])
+    setFaces([])
     setAnim(NO_ANIM)
   }, [state.assetId])
   const onAnimTime = useCallback((t: number) => setAnim((a) => (a.playing ? { ...a, time: t } : a)), [])
   const onClips = useCallback((c: ClipInfo[]) => setClips(c), [])
+  const onFaces = useCallback((f: FaceId[]) => setFaces(f), [])
   const [loadFail, setLoadFail] = useState<string | null>(null)
   useEffect(() => {
     setLoadFail(null)
@@ -577,6 +581,7 @@ export function Wk3({ id }: { id: string }) {
             onChange={onChange}
             anim={override ? NO_ANIM : anim}
             onClips={onClips}
+            onFaces={onFaces}
             onAnimTime={onAnimTime}
             onLoadError={() => setLoadFail(state.assetId)}
             overlay={
@@ -712,6 +717,20 @@ export function Wk3({ id }: { id: string }) {
                   ))}
                 </div>
               </Sec>
+              {faces.length > 1 && (
+                <Sec title="표정">
+                  <div className="k3-seg is-wrap" role="group" aria-label="표정">
+                    {FACES.filter((f) => faces.includes(f.id)).map((f) => {
+                      const on = (faces.includes(state.face as FaceId) ? state.face : DEFAULT_FACE_ID) === f.id
+                      return (
+                        <button key={f.id} type="button" aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => onChange({ face: f.id })}>
+                          {f.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </Sec>
+              )}
               {clips.length > 0 && (
                 <Sec title="애니메이션">
                   <div className="k3-seg is-wrap" role="group" aria-label="애니메이션 클립">

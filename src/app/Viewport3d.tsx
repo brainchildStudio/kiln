@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
-import { faceVisibility } from '../bench3d/face'
+import { availableFaces, faceVisibility, type FaceId } from '../bench3d/face'
 import { AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type PerspectiveCamera as Cam } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { dragPan, dragRotation } from '../bench3d/gizmo'
@@ -49,8 +49,6 @@ function useNormalized(url: string) {
     const root = clone(gltf.scene)
     const names: string[] = []
     root.traverse((o) => names.push(o.name))
-    const face = faceVisibility(names)
-    if (face) root.traverse((o) => { if (face.has(o.name)) o.visible = face.get(o.name)! })
     const box = new Box3().setFromObject(root)
     const size = box.getSize(new Vector3())
     const center = box.getCenter(new Vector3())
@@ -59,7 +57,7 @@ function useNormalized(url: string) {
     root.position.sub(center.multiplyScalar(s))
     const wrap = new Object3D()
     wrap.add(root)
-    return { obj: wrap, clips: gltf.animations }
+    return { obj: wrap, clips: gltf.animations, names }
   }, [gltf])
 }
 
@@ -69,11 +67,12 @@ interface ModelProps {
   anim: AnimState
   onLoaded: (url: string) => void
   onClips: (clips: ClipInfo[]) => void
+  onFaces: (faces: FaceId[]) => void
   onAnimTime: (t: number) => void
 }
 
-function Model({ url, state, anim, onLoaded, onClips, onAnimTime }: ModelProps) {
-  const { obj, clips } = useNormalized(url)
+function Model({ url, state, anim, onLoaded, onClips, onFaces, onAnimTime }: ModelProps) {
+  const { obj, clips, names } = useNormalized(url)
   const mixer = useMemo(() => new AnimationMixer(obj), [obj])
   const actionRef = useRef<{ name: string; action: AnimationAction } | null>(null)
   const animRef = useRef(anim)
@@ -86,8 +85,15 @@ function Model({ url, state, anim, onLoaded, onClips, onAnimTime }: ModelProps) 
     onClips(clips.map((c) => ({ name: c.name, duration: c.duration })))
   }, [clips, onClips])
   useEffect(() => {
+    onFaces(availableFaces(names))
+  }, [names, onFaces])
+  useEffect(() => {
     applyFinish(obj, state.finish)
   }, [obj, state.finish])
+  useEffect(() => {
+    const vis = faceVisibility(names, state.face)
+    if (vis) obj.traverse((o) => { if (vis.has(o.name)) o.visible = vis.get(o.name)! })
+  }, [obj, names, state.face])
   useEffect(() => () => void mixer.stopAllAction(), [mixer])
 
   useFrame((_, dt) => {
@@ -235,13 +241,14 @@ interface Props {
   onChange: (patch: Partial<SceneState>) => void
   anim: AnimState
   onClips: (clips: ClipInfo[]) => void
+  onFaces: (faces: FaceId[]) => void
   onAnimTime: (t: number) => void
   onLoadError: () => void
   /** 파일을 놓을 수 있는 빈 화면 안내 등 프레임 위에 얹을 것 */
   overlay?: ReactNode
 }
 
-export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, onClips, onAnimTime, onLoadError, overlay }: Props) {
+export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, onClips, onFaces, onAnimTime, onLoadError, overlay }: Props) {
   const stage = useRef<HTMLDivElement>(null)
   const stateRef = useRef(state)
   stateRef.current = state
@@ -322,7 +329,7 @@ export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, o
           <Lights id={state.light} />
           {url && <GroundShadow state={state} />}
           <LoadGuard key={url} onError={onLoadError}>
-            <Suspense fallback={null}>{url && <Model key={url} url={url} state={state} anim={anim} onLoaded={onLoaded} onClips={onClips} onAnimTime={onAnimTime} />}</Suspense>
+            <Suspense fallback={null}>{url && <Model key={url} url={url} state={state} anim={anim} onLoaded={onLoaded} onClips={onClips} onFaces={onFaces} onAnimTime={onAnimTime} />}</Suspense>
           </LoadGuard>
           <Exporter handle={handleRef} state={state} />
         </Canvas>
