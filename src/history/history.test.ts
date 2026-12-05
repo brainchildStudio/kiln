@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRedo, canUndo, endGroup, groupKeyOf, initHistory, pushHistory, redo, undo } from "./history.ts";
+import { canRedo, canUndo, endGroup, initHistory, pushHistory, redo, undo } from "./history.ts";
 
 describe("history", () => {
   it("push, undo, redo", () => {
@@ -55,10 +55,21 @@ describe("history", () => {
     for (let i = 1; i <= 150; i++) h = pushHistory(h, i);
     expect(h.past).toHaveLength(100);
   });
-  it("groupKeyOf: 연속값만 묶음", () => {
-    expect(groupKeyOf({ rotation: {} })).toBe("rotation");
-    expect(groupKeyOf({ pan: {} })).toBe("pan");
-    expect(groupKeyOf({ assetId: "a" })).toBeNull();
-    expect(groupKeyOf({ rotation: {}, light: "soft" })).toBeNull();
+  it("문서마다 기록이 따로", () => {
+    let a = pushHistory(initHistory("a0"), "a1");
+    const b = initHistory("b0");
+    a = undo(a);
+    expect(a.present).toBe("a0");
+    expect(b.present).toBe("b0");
+    expect(canUndo(b)).toBe(false);
+  });
+  it("글 입력처럼 같은 칸은 한 단계, 다른 칸이나 묶음 없는 변경은 새 단계", () => {
+    let h = initHistory({ t: "", c: "w" });
+    for (const t of ["a", "ab", "abc"]) h = pushHistory(h, { ...h.present, t }, "line:c1:0");
+    h = pushHistory(h, { ...h.present, c: "k" });
+    h = pushHistory(h, { ...h.present, t: "abcd" }, "line:c1:0");
+    expect(h.past).toHaveLength(3);
+    h = undo(undo(undo(h)));
+    expect(h.present).toEqual({ t: "", c: "w" });
   });
 });

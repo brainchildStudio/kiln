@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, navigate } from '../router'
 import { colorEq } from '../bench3d/checks'
+import { useHistory } from '../history/useHistory'
 import { getProject, getWork, type Project, type Work } from '../store/db'
 import { profileOf } from '../profile/model'
 import { styleOf } from '../store/projects'
@@ -46,7 +47,7 @@ export function Ws({ id }: { id: string }) {
   const [siblings, setSiblings] = useState<Work[]>([])
   const [missing, setMissing] = useState(false)
   const [ready, setReady] = useState(false)
-  const [doc, setDoc] = useState<StudioDoc | null>(null)
+  const { doc, reset, commit, undo, redo, canUndo, canRedo } = useHistory<StudioDoc>()
   const [firedSig, setFiredSig] = useState<string | null>(null)
   const [sel, setSel] = useState(0)
   const [tab, setTab] = useState<'props' | 'check'>('props')
@@ -83,7 +84,7 @@ export function Ws({ id }: { id: string }) {
       if (!rec) return setMissing(true)
       setProject(pj ?? null)
       setWork(w)
-      setDoc(rec.doc)
+      reset(rec.doc)
       setFiredSig(rec.firedSig)
       setSiblings(sibs)
       setReady(true)
@@ -91,7 +92,7 @@ export function Ws({ id }: { id: string }) {
     return () => {
       dead = true
     }
-  }, [id])
+  }, [id, reset])
 
   const profile = useMemo(() => profileOf(project ?? undefined), [project])
   const style = useMemo(() => styleOf(project ?? undefined), [project])
@@ -121,7 +122,7 @@ export function Ws({ id }: { id: string }) {
     return () => ro.disconnect()
   }, [ready])
 
-  const patch = useCallback((fn: (d: StudioDoc) => StudioDoc) => setDoc((d) => (d ? fn(d) : d)), [])
+  const patch = commit
 
   // 그릴 종이들
   const accent = shown ? accentOf(profile, shown.body.accent) : accentOf(profile)
@@ -223,7 +224,7 @@ export function Ws({ id }: { id: string }) {
   const fire = async () => {
     if (await exportAll()) setFiredSig(sig)
   }
-  const fix = () => fixPlan.doc && setDoc(fixPlan.doc)
+  const fix = () => fixPlan.doc && commit(() => fixPlan.doc as StudioDoc)
 
   // 인쇄: 재단 여백까지 그린 종이를 body 에 올리고 브라우저 인쇄를 부른다
   const printable = shown?.kind === 'print' && built ? exportable(built.items as SheetItem[]).items : []
@@ -269,14 +270,14 @@ export function Ws({ id }: { id: string }) {
   const prt = shown.kind === 'print' ? (shown.body as PrintBody) : null
   const card = sns?.cards[cur]
   /** 카드 값을 고친다. 프로필을 따르던 묶음이면 지금 글을 그대로 굳히고 따름을 끈다 */
-  const editCard = (i: number, fn: (c: SnsBody['cards'][number]) => SnsBody['cards'][number]) =>
+  const editCard = (i: number, fn: (c: SnsBody['cards'][number]) => SnsBody['cards'][number], group: string | null = null) =>
     patch((d) => {
       if (d.kind !== 'sns') return d
       const base = d.body.follow ? followSns(d.body, profile) : d.body
       return { kind: 'sns', body: { ...base, follow: false, cards: base.cards.map((c, j) => (j === i ? fn(c) : c)) } }
-    })
+    }, group)
   const setLine = (i: number, line: number, text: string) =>
-    editCard(i, (c) => ({ ...c, lines: SNS_FIELDS[c.kind].map((_, k) => (k === line ? [...text.replace(/[\u0000-\u001f]/g, ' ')].slice(0, SNS_LIMITS.lineChars).join('') : (c.lines[k] ?? ''))) }))
+    editCard(i, (c) => ({ ...c, lines: SNS_FIELDS[c.kind].map((_, k) => (k === line ? [...text.replace(/[\u0000-\u001f]/g, ' ')].slice(0, SNS_LIMITS.lineChars).join('') : (c.lines[k] ?? ''))) }), `line:${i}:${line}`)
   const setFollow = (on: boolean) => patch((d) => (d.kind === 'sns' ? { kind: 'sns', body: { ...d.body, follow: on } } : d))
   const addCard = (k: SnsCardKind) =>
     patch((d) => {
@@ -297,7 +298,7 @@ export function Ws({ id }: { id: string }) {
   const dropCard = (i: number) =>
     patch((d) => (d.kind === 'sns' && d.body.cards.length > 1 ? { kind: 'sns', body: { ...d.body, cards: d.body.cards.filter((_, j) => j !== i) } } : d))
   const editPrint = (p: Partial<PrintBody>) => patch((d) => (d.kind === 'print' ? { kind: 'print', body: { ...d.body, ...p } } : d))
-  const editNews = (k: keyof typeof EMPTY_NEWS, v: string) => patch((d) => (d.kind === 'print' ? { kind: 'print', body: { ...d.body, news: { ...EMPTY_NEWS, ...d.body.news, [k]: v } } } : d))
+  const editNews = (k: keyof typeof EMPTY_NEWS, v: string) => patch((d) => (d.kind === 'print' ? { kind: 'print', body: { ...d.body, news: { ...EMPTY_NEWS, ...d.body.news, [k]: v } } } : d), `news:${k}`)
 
   const newWork = async (k: StudioKind) => {
     setNewMenu(false)
@@ -633,6 +634,13 @@ export function Ws({ id }: { id: string }) {
             </div>
           </Guides.Provider>
           <div className="k3-vtool" role="toolbar" aria-label="보기 도구">
+            <button type="button" className="t" aria-label="되돌리기" title="되돌리기 (⌘Z)" disabled={!canUndo} onClick={undo} data-testid="undo">
+              <Icon name="undo" />
+            </button>
+            <button type="button" className="t" aria-label="다시하기" title="다시하기 (⌘⇧Z)" disabled={!canRedo} onClick={redo} data-testid="redo">
+              <Icon name="redo" />
+            </button>
+            <i className="k-psep" />
             {SCALES.map((s) => (
               <button key={s.v} type="button" className={`t ${scale === s.v ? 'is-on' : ''}`} aria-pressed={scale === s.v} onClick={() => setScale(s.v)}>
                 {s.label}

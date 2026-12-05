@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, navigate } from '../router'
 import { colorEq } from '../bench3d/checks'
+import { useHistory } from '../history/useHistory'
 import { getProject, getWork, type Project, type Work } from '../store/db'
 import { profileOf } from '../profile/model'
 import { styleOf } from '../store/projects'
@@ -46,7 +47,7 @@ export function Wi({ id }: { id: string }) {
   const [siblings, setSiblings] = useState<Work[]>([])
   const [missing, setMissing] = useState(false)
   const [ready, setReady] = useState(false)
-  const [body, setBody] = useState<IconBody | null>(null)
+  const { doc: body, reset, commit, undo, redo, canUndo, canRedo } = useHistory<IconBody>()
   const [firedSig, setFiredSig] = useState<string | null>(null)
   const [tab, setTab] = useState<'props' | 'check'>('props')
   const [scale, setScale] = useState<number>(1)
@@ -75,7 +76,7 @@ export function Wi({ id }: { id: string }) {
       if (!rec) return setMissing(true)
       setProject(pj ?? null)
       setWork(w)
-      setBody(rec.body)
+      reset(rec.body)
       setFiredSig(rec.firedSig)
       setSiblings(sibs)
       setReady(true)
@@ -83,7 +84,7 @@ export function Wi({ id }: { id: string }) {
     return () => {
       dead = true
     }
-  }, [id])
+  }, [id, reset])
 
   const profile = useMemo(() => profileOf(project ?? undefined), [project])
   const style = useMemo(() => styleOf(project ?? undefined), [project])
@@ -100,7 +101,7 @@ export function Wi({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, id, body, firedSig])
 
-  const patch = useCallback((p: Partial<IconBody>) => setBody((b) => (b ? { ...b, ...p } : b)), [])
+  const patch = useCallback((p: Partial<IconBody>, group: string | null = null) => commit((b) => ({ ...b, ...p }), group), [commit])
 
   const view = useMemo(() => {
     if (!body) return null
@@ -183,7 +184,7 @@ export function Wi({ id }: { id: string }) {
   const fire = async () => {
     if (await kit()) setFiredSig(sig)
   }
-  const fix = () => fixPlan.body && setBody(fixPlan.body)
+  const fix = () => fixPlan.body && commit(() => fixPlan.body as IconBody)
 
   if (missing) {
     return (
@@ -303,7 +304,7 @@ export function Wi({ id }: { id: string }) {
       <Sec title="로고 글자와 글꼴">
         <label className="ws-field">
           <span>로고 글자</span>
-          <input className="k-input" value={body.word} maxLength={ICON_LIMITS.wordChars} placeholder={profile.nameEn.trim() || profile.name.trim() || '프로필 이름'} aria-label="로고 글자" onChange={(e) => patch({ word: e.target.value.replace(/[\u0000-\u001f]/g, ' ') })} data-testid="word" />
+          <input className="k-input" value={body.word} maxLength={ICON_LIMITS.wordChars} placeholder={profile.nameEn.trim() || profile.name.trim() || '프로필 이름'} aria-label="로고 글자" onChange={(e) => patch({ word: e.target.value.replace(/[\u0000-\u001f]/g, ' ') }, 'word')} data-testid="word" />
         </label>
         <p className="k3-hint">{body.word.trim() ? '이 작업만의 글자. 비우면 프로필 이름을 따름' : '프로필 이름을 따르는 중'}</p>
         <div className="k3-seg" role="group" aria-label="글자 굵기">
@@ -530,6 +531,13 @@ export function Wi({ id }: { id: string }) {
             </div>
           </div>
           <div className="k3-vtool" role="toolbar" aria-label="보기 도구">
+            <button type="button" className="t" aria-label="되돌리기" title="되돌리기 (⌘Z)" disabled={!canUndo} onClick={undo} data-testid="undo">
+              <Icon name="undo" />
+            </button>
+            <button type="button" className="t" aria-label="다시하기" title="다시하기 (⌘⇧Z)" disabled={!canRedo} onClick={redo} data-testid="redo">
+              <Icon name="redo" />
+            </button>
+            <i className="k-psep" />
             {SCALES.map((s) => (
               <button key={s.v} type="button" className={`t ${scale === s.v ? 'is-on' : ''}`} aria-pressed={scale === s.v} onClick={() => setScale(s.v)}>
                 {s.label}
