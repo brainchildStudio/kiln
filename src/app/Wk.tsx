@@ -273,8 +273,8 @@ export function Wk({ id }: { id: string }) {
           </Link>
         </header>
         <div className="k-missing">
-          <b>작업을 찾을 수 없어요</b>
-          <p className="k-note">이 기기에 저장된 작업이 아니거나 삭제된 작업이에요.</p>
+          <b>작업을 찾을 수 없음</b>
+          <p className="k-note">이 기기에 저장된 작업이 아니거나 삭제된 작업</p>
         </div>
       </div>
     )
@@ -372,7 +372,7 @@ export function Wk({ id }: { id: string }) {
             <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)}>
               {fired ? '굽기 완료' : '굽기'}
             </Button>
-            {tip && !fireOk && !fired && <span className="k-tip">{open.length > 0 ? `어긋남 ${open.length}개 남음` : parse?.err ? '코드를 읽지 못해요' : '점검 중'}</span>}
+            {tip && !fireOk && !fired && <span className="k-tip">{open.length > 0 ? `어긋남 ${open.length}개 남음` : parse?.err ? '코드를 읽지 못함' : '점검 중'}</span>}
           </span>
         </div>
       </header>

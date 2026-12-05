@@ -62,7 +62,7 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
             {!code && (
               <div className="k-hm-paste-hint">
                 <b>AI 가 만든 코드를 붙여 넣기</b>
-                v0, Lovable, Stitch, Claude 어느 쪽이든 괜찮아요.
+                v0, Lovable, Stitch, Claude 어느 쪽이든 가능
               </div>
             )}
             <textarea className="k-input" aria-label="코드" spellCheck={false} value={code} onChange={(e) => set(e.target.value)} />
@@ -86,7 +86,7 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
               </button>
             ))}
           </div>
-          {!lang ? <span>붙여 넣으면 자동으로 감지해요.</span> : <span>{manual ? '직접 고름' : '자동 감지'} · 틀리면 눌러서 바꿀 수 있어요.</span>}
+          {!lang ? <span>붙여 넣으면 자동 감지</span> : <span>{manual ? '직접 고름' : '자동 감지'} · 틀리면 눌러서 변경</span>}
         </div>
         <div className="k-hm-two">
           <div className="k-label">
@@ -101,7 +101,7 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
           </div>
           <label className="k-label">
             <span>이름</span>
-            <input className="k-input" aria-label="이름" value={name} placeholder={guess ? `비우면 「${guess}」으로 정해져요` : '비우면 첫 제목에서 정해져요'} onChange={(e) => setName(e.target.value)} />
+            <input className="k-input" aria-label="이름" value={name} placeholder={guess ? `비우면 「${guess}」으로 정함` : '비우면 첫 제목으로 정함'} onChange={(e) => setName(e.target.value)} />
           </label>
         </div>
         <div className="k-modal-actions">

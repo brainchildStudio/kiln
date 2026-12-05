@@ -18,16 +18,16 @@ async function call(f: Fetch, url: string, init: RequestInit, onReceiving?: () =
   try {
     res = await f(url, init)
   } catch (e) {
-    if (init.signal?.aborted || (e as Error)?.name === 'AbortError') throw new AgentError('aborted', '멈췄어요')
-    throw new AgentError('network', '연결하지 못했어요')
+    if (init.signal?.aborted || (e as Error)?.name === 'AbortError') throw new AgentError('aborted', '멈춤')
+    throw new AgentError('network', '연결하지 못함')
   }
   onReceiving?.()
   if (!res.ok) throw new AgentError(toKind(res.status), `응답 ${res.status}`)
   try {
     return await res.json()
   } catch (e) {
-    if (init.signal?.aborted || (e as Error)?.name === 'AbortError') throw new AgentError('aborted', '멈췄어요')
-    throw new AgentError('network', '응답을 읽지 못했어요')
+    if (init.signal?.aborted || (e as Error)?.name === 'AbortError') throw new AgentError('aborted', '멈춤')
+    throw new AgentError('network', '응답을 읽지 못함')
   }
 }
 
@@ -54,7 +54,7 @@ export function createApiAgent(provider: Provider, key: string, f: Fetch = (...a
         usage?: { input_tokens?: number; output_tokens?: number }
       }
       // 상한에 걸려 끊긴 응답은 코드가 반쪽이라 판으로 만들지 않는다
-      if (r.stop_reason === 'max_tokens') throw new AgentError('truncated', '응답이 끊겼어요')
+      if (r.stop_reason === 'max_tokens') throw new AgentError('truncated', '응답이 끊김')
       text = (r.content ?? []).map((c) => (c.type === 'text' ? (c.text ?? '') : '')).join('')
       tokens = (r.usage?.input_tokens ?? 0) + (r.usage?.output_tokens ?? 0)
     } else {
@@ -64,7 +64,7 @@ export function createApiAgent(provider: Provider, key: string, f: Fetch = (...a
         choices?: { message?: { content?: string | null }; finish_reason?: string }[]
         usage?: { total_tokens?: number }
       }
-      if (r.choices?.[0]?.finish_reason === 'length') throw new AgentError('truncated', '응답이 끊겼어요')
+      if (r.choices?.[0]?.finish_reason === 'length') throw new AgentError('truncated', '응답이 끊김')
       text = r.choices?.[0]?.message?.content ?? ''
       tokens = r.usage?.total_tokens ?? 0
     }
@@ -81,16 +81,16 @@ export function createApiAgent(provider: Provider, key: string, f: Fetch = (...a
 export function errorLine(kind: AgentError['kind']): string {
   switch (kind) {
     case 'bad-key':
-      return '키가 맞지 않아요. 다시 확인해 주세요.'
+      return '키가 맞지 않음. 키 다시 확인'
     case 'limit':
-      return '한도를 넘었어요. 잠시 뒤에 다시 해 주세요.'
+      return '한도 초과. 잠시 뒤 다시 시도'
     case 'truncated':
-      return '응답이 길어 중간에 끊겼어요. 판을 만들지 않았어요.'
+      return '응답이 길어 중간에 끊김. 판은 만들지 않음'
     case 'not-code':
-      return '응답이 코드가 아니에요. 판을 만들지 않았어요.'
+      return '응답이 코드가 아님. 판은 만들지 않음'
     case 'aborted':
-      return '멈췄어요'
+      return '멈춤'
     default:
-      return '연결하지 못했어요. 네트워크를 확인해 주세요.'
+      return '연결하지 못함. 네트워크 확인'
   }
 }

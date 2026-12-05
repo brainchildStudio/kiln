@@ -106,8 +106,8 @@ export function FireSheet({ workName, cur, busy, onClose, onFire }: { workName: 
             </li>
           ))}
         </ul>
-        {excepted.length > 0 && <p className="k-note">예외가 있으면 사유 목록이 보고서에 들어가요</p>}
-        <p className="k-note">내려받으면 구운 판이 생기고, 구운 판은 고칠 수 없어요</p>
+        {excepted.length > 0 && <p className="k-note">예외가 있으면 사유 목록이 보고서에 들어감</p>}
+        <p className="k-note">내려받으면 구운 판이 생김. 구운 판은 고칠 수 없음</p>
         <div className="k-modal-actions">
           <Button onClick={onClose}>
             취소
@@ -128,9 +128,9 @@ export function DeleteVersionSheet({ version, onClose, onDelete }: { version: Ve
       <div className="k-modal" role="alertdialog" aria-modal="true" aria-label="판 삭제">
         <h2>판 삭제</h2>
         <p>
-          <b>{SOURCE_NAME[version.source]}</b> 판({version.score}점)을 삭제해요.
+          <b>{SOURCE_NAME[version.source]}</b> 판({version.score}점) 삭제
           <br />
-          이 기기에서 지워지고 되살릴 수 없어요.
+          이 기기에서 지워지고 되살릴 수 없음
         </p>
         <div className="k-modal-actions">
           <Button onClick={onClose}>

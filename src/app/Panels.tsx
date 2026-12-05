@@ -89,7 +89,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
         {open.length === 0 ? (
           <div className="k-zero">
             <b>어긋남 0</b>
-            <span>{ro ? '구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요.' : '굽기를 켤 수 있어요.'}</span>
+            <span>{ro ? '구운 판은 고칠 수 없음. 고치려면 「여기서 새 판」' : '굽기 가능'}</span>
           </div>
         ) : (
           <ul className="k-groups">
@@ -276,7 +276,7 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
         <Button variant="primary" block icon="key" onClick={onKeys}>
           키 넣기
         </Button>
-        <p className="k-note">키 없이도 자동 고침과 직접 고침으로 굽기까지 갈 수 있어요</p>
+        <p className="k-note">키 없이도 자동 고침과 직접 고침으로 굽기까지 가능</p>
         <label className="k-label">
           <span>요청</span>
           <div className="k-input is-off">{DEFAULT_REQUEST}</div>
@@ -307,7 +307,7 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
           {label}
         </Button>
       )}
-      {ro && <p className="k-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
+      {ro && <p className="k-note">구운 판은 고칠 수 없음. 고치려면 「여기서 새 판」</p>}
       {!ro && none && <p className="k-note">남은 어긋남 없음</p>}
     </>
   )
@@ -379,7 +379,7 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
       {editing && (
         <>
           <textarea className="k-edit" aria-label="코드 편집" spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <p className="k-note">「새 판으로」를 누르면 「직접 고침」 판을 만들고 바로 다시 점검해요</p>
+          <p className="k-note">「새 판으로」를 누르면 「직접 고침」 판을 만들고 바로 다시 점검</p>
           <div className="k-modal-actions">
             <Button disabled={saving} onClick={() => setDraft(null)}>
               취소
@@ -401,7 +401,7 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
           ))}
         </pre>
       )}
-      {locked && <p className="k-note">구운 판은 고칠 수 없어요. 고치려면 「여기서 새 판」을 눌러요</p>}
+      {locked && <p className="k-note">구운 판은 고칠 수 없음. 고치려면 「여기서 새 판」</p>}
     </>
   )
 }

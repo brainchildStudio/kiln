@@ -29,7 +29,7 @@ function boot(js: string) {
   const mod: { exports: Record<string, unknown> } = { exports: {} }
   new Function('require', 'exports', 'module', js)(
     (name: string) => {
-      if (!(name in modules)) throw new Error(`${name} 은 미리보기에서 쓸 수 없어요`)
+      if (!(name in modules)) throw new Error(`${name} 은 미리보기에서 쓸 수 없음`)
       return modules[name]
     },
     mod.exports,
@@ -37,7 +37,7 @@ function boot(js: string) {
   )
   const ex = mod.exports
   const Comp = (ex.default ?? Object.values(ex).find((v) => typeof v === 'function')) as React.ComponentType | undefined
-  if (!Comp) throw new Error('내보낸 컴포넌트가 없어요. export default 나 export function 이 필요해요')
+  if (!Comp) throw new Error('내보낸 컴포넌트 없음. export default 나 export function 필요')
   createRoot(document.getElementById('root')!).render(React.createElement(Boundary, null, React.createElement(Comp)))
 }
 

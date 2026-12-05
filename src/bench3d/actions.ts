@@ -53,7 +53,7 @@ export function extractJson(text: string): unknown {
       }
     }
   }
-  throw new Error("답변에서 JSON 을 찾지 못했어요");
+  throw new Error("답변에서 JSON 을 찾지 못함");
 }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -61,53 +61,53 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 
 /** 동작 하나를 검증한다. 못 쓰면 이유를 문자열로 돌려준다. 범위를 넘는 숫자는 범위 안으로 맞춘다. */
 export function validateAction(raw: unknown, assetIds: readonly string[]): Action | string {
-  if (!isObj(raw)) return "동작이 객체가 아니에요";
+  if (!isObj(raw)) return "동작 형식이 맞지 않음";
   switch (raw.type) {
     case "rotate": {
       const out: Action = { type: "rotate", mode: raw.mode === "add" ? "add" : "set" };
       let any = false;
       for (const k of ["x", "y", "z"] as const) {
         if (raw[k] === undefined) continue;
-        if (!isNum(raw[k])) return `rotate.${k} 가 숫자가 아니에요`;
+        if (!isNum(raw[k])) return `rotate.${k} 가 숫자가 아님`;
         out[k] = out.mode === "add" ? clamp(raw[k], -360, 360) : clampRotation(raw[k]);
         any = true;
       }
-      return any ? out : "rotate 에 x, y, z 가 하나도 없어요";
+      return any ? out : "rotate 에 x, y, z 없음";
     }
     case "preset": {
       const p = PRESETS.find((q) => q.id === raw.name);
-      return p ? { type: "preset", name: p.id } : `모르는 프리셋이에요: ${String(raw.name)}`;
+      return p ? { type: "preset", name: p.id } : `모르는 각도: ${String(raw.name)}`;
     }
     case "camera": {
       const out: Action = { type: "camera" };
       if (raw.distance !== undefined) {
-        if (!isNum(raw.distance)) return "camera.distance 가 숫자가 아니에요";
+        if (!isNum(raw.distance)) return "camera.distance 가 숫자가 아님";
         out.distance = clamp(raw.distance, LIMITS.distance.min, LIMITS.distance.max);
       }
       if (raw.fov !== undefined) {
-        if (!isNum(raw.fov)) return "camera.fov 가 숫자가 아니에요";
+        if (!isNum(raw.fov)) return "camera.fov 가 숫자가 아님";
         out.fov = clamp(raw.fov, LIMITS.fov.min, LIMITS.fov.max);
       }
-      return out.distance === undefined && out.fov === undefined ? "camera 에 distance, fov 가 없어요" : out;
+      return out.distance === undefined && out.fov === undefined ? "camera 에 distance, fov 없음" : out;
     }
     case "background": {
       if (raw.mode === "transparent") return { type: "background", mode: "transparent" };
       if (raw.mode === "solid") {
-        if (typeof raw.color !== "string" || !HEX6.test(raw.color)) return "background.color 는 #rrggbb 여야 해요";
+        if (typeof raw.color !== "string" || !HEX6.test(raw.color)) return "background.color 는 #rrggbb 꼴만 가능";
         return { type: "background", mode: "solid", color: raw.color.toLowerCase() };
       }
-      return `background.mode 를 몰라요: ${String(raw.mode)}`;
+      return `모르는 background.mode: ${String(raw.mode)}`;
     }
     case "light": {
       const l = LIGHTS.find((q) => q.id === raw.name);
-      return l ? { type: "light", name: l.id } : `모르는 조명이에요: ${String(raw.name)}`;
+      return l ? { type: "light", name: l.id } : `모르는 조명: ${String(raw.name)}`;
     }
     case "select":
-      return typeof raw.asset === "string" && assetIds.includes(raw.asset) ? { type: "select", asset: raw.asset } : `없는 자산이에요: ${String(raw.asset)}`;
+      return typeof raw.asset === "string" && assetIds.includes(raw.asset) ? { type: "select", asset: raw.asset } : `없는 3D 파일: ${String(raw.asset)}`;
     case "export":
-      return EXPORT_SIZES.includes(raw.size as ExportSize) ? { type: "export", size: raw.size as ExportSize } : `export.size 는 ${EXPORT_SIZES.join(", ")} 중 하나여야 해요`;
+      return EXPORT_SIZES.includes(raw.size as ExportSize) ? { type: "export", size: raw.size as ExportSize } : `export.size 는 ${EXPORT_SIZES.join(", ")} 중 하나만 가능`;
     default:
-      return `모르는 동작이에요: ${String(raw.type)}`;
+      return `모르는 동작: ${String(raw.type)}`;
   }
 }
 
@@ -115,7 +115,7 @@ export function validateAction(raw: unknown, assetIds: readonly string[]): Actio
 export function parseActions(text: string, assetIds: readonly string[]): ParseResult {
   const json = extractJson(text);
   const list = Array.isArray(json) ? json : isObj(json) && Array.isArray(json.actions) ? json.actions : null;
-  if (!list) throw new Error("actions 배열이 없어요");
+  if (!list) throw new Error("actions 배열 없음");
   const actions: Action[] = [];
   const errors: string[] = [];
   list.forEach((raw, i) => {

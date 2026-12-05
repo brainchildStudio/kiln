@@ -213,7 +213,7 @@ export function St() {
             <div className="k-hint" role="note">
               <Icon name="spark" />
               <p>
-                <b>AI 탭에서 왔어요.</b> 키를 넣고 연결을 확인하면 작업으로 돌아가 AI 레인을 쓸 수 있어요.
+                <b>AI 탭에서 이동.</b> 키를 넣고 연결을 확인하면 작업으로 돌아가 AI 레인 사용 가능
               </p>
             </div>
           )}
@@ -224,14 +224,14 @@ export function St() {
             </div>
             <div className="k-pb">
               {keys && KEY_ROWS.map((r) => <KeyRow key={r.p} {...r} saved={keys[r.p]} onChange={loadKeys} />)}
-              <p className="k-note k-stnote">키는 이 브라우저에만 저장돼요. 킬른 서버로 보내지 않아요.</p>
+              <p className="k-note k-stnote">키는 이 브라우저에만 저장. 킬른 서버로 보내지 않음</p>
             </div>
           </section>
 
           <section className="k-panel k-stsec" id="storage" aria-labelledby="h-store">
             <div className="k-ph">
               <h2 id="h-store">저장</h2>
-              <span className="k-r">이 기기에만 있어요</span>
+              <span className="k-r">이 기기에만 있음</span>
             </div>
             <div className="k-pb">
               <dl className="k-facts k-stfacts">
@@ -262,7 +262,7 @@ export function St() {
               <div className="k-storeacts">
                 {done && count === 0 && (
                   <span className="k-note" role="status">
-                    이 기기 데이터를 지웠어요
+                    이 기기 데이터 지움
                   </span>
                 )}
                 <span className="k-grow" />
@@ -275,18 +275,18 @@ export function St() {
         </div>
       </div>
       <StatusBar>
-        <StatusItem icon="lock">작업은 이 기기에만 저장돼요</StatusItem>
+        <StatusItem icon="lock">작업은 이 기기에만 저장</StatusItem>
       </StatusBar>
       {sheet && (
         <div className="k-scrim">
           <section className="k-modal" role="alertdialog" aria-modal="true" aria-label="이 기기 데이터 지우기">
             <h2>이 기기 데이터 지우기</h2>
             <p>
-              <b>작업 {count}개</b>를 모두 지워요.
+              <b>작업 {count}개</b> 모두 삭제
               <br />
-              저장한 키도 함께 지워져요.
+              저장한 키도 함께 삭제
               <br />
-              이 기기에서 지워지고 되살릴 수 없어요.
+              이 기기에서 지워지고 되살릴 수 없음
             </p>
             <ul className="k-peek">
               {peek.map(({ w, score }) => (

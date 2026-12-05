@@ -74,7 +74,7 @@ export function readmeOf(body: IconBody, profile: ProjectProfile, c: IconColors)
     '  logo/  마크, 원형 마크, 가로형, 세로형, 단색 로고(PNG 와 SVG, 바탕 투명)',
     `  apps/  앱 아이콘 PNG(${body.sizes.join(', ')}px)와 파비콘 SVG`,
     '',
-    'SVG 의 글자는 Pretendard 글꼴이 있어야 같게 보입니다. 글꼴이 없는 곳에서는 PNG 를 쓰세요.',
+    'SVG 의 글자는 Pretendard 글꼴이 있어야 같게 보임. 글꼴이 없는 곳에서는 PNG 사용',
     '',
   ]
   return lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n')

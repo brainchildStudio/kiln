@@ -21,6 +21,6 @@ const looksLikeCode = (s: string, lang: Lang) => (lang === 'react' ? /<[A-Za-z]/
 export function extractCode(text: string, lang: Lang): string {
   const blocks = [...text.matchAll(/```[\w-]*[ \t]*\n([\s\S]*?)(?:\n```|$)/g)].map((m) => m[1].trim()).filter(Boolean)
   const best = blocks.sort((a, b) => b.length - a.length)[0] ?? (text.includes('```') ? '' : text.trim())
-  if (!best || !looksLikeCode(best, lang)) throw new AgentError('not-code', '응답이 코드가 아니에요')
+  if (!best || !looksLikeCode(best, lang)) throw new AgentError('not-code', '응답이 코드가 아님')
   return best
 }

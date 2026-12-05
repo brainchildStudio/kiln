@@ -18,10 +18,10 @@ export async function buildPreview(lang: Lang, a: Analysis, origin = window.loca
     const tag = runtimeTag(origin)
     return { ok: true, srcdoc: /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${tag}</body>`) : html + tag }
   }
-  if (a.parseError) return { ok: false, message: `코드를 읽지 못했어요: ${a.parseError.message}`, line: a.parseError.line }
+  if (a.parseError) return { ok: false, message: `코드를 읽지 못함: ${a.parseError.message}`, line: a.parseError.line }
   if (a.badImports.length) {
     const b = a.badImports[0]
-    return { ok: false, message: `react 밖의 import 는 미리보기에서 쓸 수 없어요: "${b.source}"`, line: b.line }
+    return { ok: false, message: `react 밖의 import 는 미리보기에서 쓸 수 없음: "${b.source}"`, line: b.line }
   }
   let js: string
   try {
@@ -30,7 +30,7 @@ export async function buildPreview(lang: Lang, a: Analysis, origin = window.loca
   } catch (err) {
     const m = String((err as Error).message)
     const line = Number(/\((\d+):\d+\)/.exec(m)?.[1]) || undefined
-    return { ok: false, message: `코드를 읽지 못했어요: ${m.replace(/\s*\(\d+:\d+\)$/, '')}`, line }
+    return { ok: false, message: `코드를 읽지 못함: ${m.replace(/\s*\(\d+:\d+\)$/, '')}`, line }
   }
   const srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${tokensCss}</style><style>${BASE_CSS}</style><script src="${origin}/preview/tailwind.js"></script></head><body><div id="root"></div><script>window.__KILN_JS=${safeJson(js)}</script>${runtimeTag(origin)}</body></html>`
   return { ok: true, srcdoc }

@@ -78,7 +78,7 @@ export function detectLang(code: string): Lang | null {
 
 /** 판의 예외 목록을 바꾼다(점수는 예외를 빼고 다시 센다). 구운 판은 고칠 수 없다 */
 export async function setExceptions(work: Work, version: Version, exceptions: ExceptionRec[]): Promise<{ work: Work; version: Version }> {
-  if (version.source === 'fired') throw new Error('구운 판은 고칠 수 없어요')
+  if (version.source === 'fired') throw new Error('구운 판은 고칠 수 없음')
   const next = { ...version, exceptions, score: scoreWith({ violations: version.violations, exceptions }) }
   const w = { ...work, updatedAt: Date.now() }
   await save(w, [next])
@@ -87,7 +87,7 @@ export async function setExceptions(work: Work, version: Version, exceptions: Ex
 
 /** 굽기: 지금 판을 그대로 복사한 「구운 판」을 만들고 지금 판으로 삼는다 */
 export async function fireVersion(work: Work, parent: Version): Promise<{ work: Work; version: Version }> {
-  if (parent.source === 'fired') throw new Error('이미 구운 판이에요')
+  if (parent.source === 'fired') throw new Error('이미 구운 판')
   const version: Version = { ...parent, id: newId(), parentId: parent.id, source: 'fired', createdAt: Date.now() }
   const next = { ...work, currentId: version.id, updatedAt: Date.now() }
   await save(next, [version])
@@ -108,7 +108,7 @@ export const isProtected = (v: Version) => v.source === 'original' || v.source =
 export async function removeVersion(work: Work, versions: Version[], id: string): Promise<{ work: Work; versions: Version[] }> {
   const v = versions.find((x) => x.id === id)
   if (!v) return { work, versions }
-  if (isProtected(v)) throw new Error('원본과 구운 판은 지울 수 없어요')
+  if (isProtected(v)) throw new Error('원본과 구운 판은 지울 수 없음')
   const moved = versions.filter((x) => x.parentId === id).map((x) => ({ ...x, parentId: v.parentId }))
   const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? versions.find((x) => x.source === 'original')!.id) : work.currentId, updatedAt: Date.now() }
   await save(next, moved, [id])

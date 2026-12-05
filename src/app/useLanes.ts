@@ -71,7 +71,7 @@ export function useLanes({ work, cur, onMade }: Opts) {
           })
           set(p, { s: 'run', phase: 'checking' })
           const analysis = await analyzeCode(from.lang, out.code)
-          if (analysis.parseError) throw new AgentError('not-code', '코드를 읽지 못했어요')
+          if (analysis.parseError) throw new AgentError('not-code', '코드를 읽지 못함')
           if (ac.signal.aborted) throw new AgentError('aborted')
           const job = queue.current.then(async () => {
             const r = await addVersion(latest.current.work!, from, SOURCE_OF[p], out.code, analysis, { model: out.model, ms: out.ms, tokens: out.tokens })

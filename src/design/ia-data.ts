@@ -75,7 +75,7 @@ export const IA_COLUMNS: IaColumn[] = [
             ],
           }),
           c('HM-empty', '빈 상태(작업 없음)', { lines: ['예시 카드가 맨 위로, 짧은 설명 세 줄(가져오기 · 다듬기 · 굽기)'] }),
-          c('HM-foot', '바닥 줄', { lines: ['「작업은 이 기기에만 저장돼요」'] }),
+          c('HM-foot', '바닥 줄', { lines: ['「작업은 이 기기에만 저장」'] }),
         ],
       },
     ],
@@ -209,7 +209,7 @@ export const IA_COLUMNS: IaColumn[] = [
         id: 'ST-main',
         cells: [
           c('ST-keys', '키: Anthropic · OpenAI', {
-            lines: ['넣기 · 지우기 · 「연결 확인」', '설명: 「키는 이 브라우저에만 저장돼요. 킬른 서버로 보내지 않아요.」'],
+            lines: ['넣기 · 지우기 · 「연결 확인」', '설명: 「키는 이 브라우저에만 저장. 킬른 서버로 보내지 않음」'],
           }),
           c('ST-tokens', '기준 토큰', {
             lines: ['하네스 기본 · 「다이얼 JSON 가져오기」 · 지금 값 미리보기'],
