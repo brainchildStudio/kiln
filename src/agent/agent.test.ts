@@ -65,6 +65,10 @@ describe('Anthropic 어댑터', () => {
     await expect(run(() => json({ content: [{ type: 'text', text: '못 고쳐요' }] }))).rejects.toBeInstanceOf(AgentError)
     await expect(createApiAgent('anthropic', 'k', (async () => Promise.reject(new TypeError('x'))) as never).fix(input)).rejects.toMatchObject({ kind: 'network' })
   })
+  test('상한에 걸려 끊기면 truncated', async () => {
+    const f = async () => json({ content: [{ type: 'text', text: '```tsx\nexport const A = () => <div' }], stop_reason: 'max_tokens' })
+    await expect(createApiAgent('anthropic', 'k', f as never).fix(input)).rejects.toMatchObject({ kind: 'truncated' })
+  })
   test('멈추면 aborted', async () => {
     const ac = new AbortController()
     const f = (_u: string, init: RequestInit) => new Promise<Response>((_, rej) => init.signal!.addEventListener('abort', () => rej(new DOMException('a', 'AbortError'))))
@@ -88,6 +92,12 @@ describe('OpenAI 어댑터', () => {
     expect(url).toBe('https://api.openai.com/v1/chat/completions')
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer sk-o')
     expect(out).toMatchObject({ code: '<p>hi</p>', tokens: 77 })
+  })
+  test('토큰 상한을 보내고, 길이로 끊기면 truncated', async () => {
+    const f = vi.fn(async () => json({ choices: [{ message: { content: '```html\n<p>' }, finish_reason: 'length' }] }))
+    await expect(createApiAgent('openai', 'k', f as never).fix(input)).rejects.toMatchObject({ kind: 'truncated' })
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).max_completion_tokens).toBeGreaterThan(0)
   })
   test('429 는 limit', async () => {
     await expect(createApiAgent('openai', 'k', (async () => json({}, 429)) as never).fix(input)).rejects.toMatchObject({ kind: 'limit' })

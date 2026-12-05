@@ -50,16 +50,21 @@ export function createApiAgent(provider: Provider, key: string, f: Fetch = (...a
       const body = { model, max_tokens: MAX_TOKENS, system: SYSTEM, messages: [{ role: 'user', content: prompt }] }
       const r = (await call(f, 'https://api.anthropic.com/v1/messages', { method: 'POST', headers: anthropicHeaders(key), body: JSON.stringify(body), signal: input.signal }, input.onReceiving)) as {
         content?: { type: string; text?: string }[]
+        stop_reason?: string
         usage?: { input_tokens?: number; output_tokens?: number }
       }
+      // 상한에 걸려 끊긴 응답은 코드가 반쪽이라 판으로 만들지 않는다
+      if (r.stop_reason === 'max_tokens') throw new AgentError('truncated', '응답이 끊겼어요')
       text = (r.content ?? []).map((c) => (c.type === 'text' ? (c.text ?? '') : '')).join('')
       tokens = (r.usage?.input_tokens ?? 0) + (r.usage?.output_tokens ?? 0)
     } else {
-      const body = { model, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }] }
+      // 추론 모델은 max_tokens 대신 max_completion_tokens 를 받는다(추론 토큰 포함)
+      const body = { model, max_completion_tokens: MAX_TOKENS, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }] }
       const r = (await call(f, 'https://api.openai.com/v1/chat/completions', { method: 'POST', headers: openaiHeaders(key), body: JSON.stringify(body), signal: input.signal }, input.onReceiving)) as {
-        choices?: { message?: { content?: string | null } }[]
+        choices?: { message?: { content?: string | null }; finish_reason?: string }[]
         usage?: { total_tokens?: number }
       }
+      if (r.choices?.[0]?.finish_reason === 'length') throw new AgentError('truncated', '응답이 끊겼어요')
       text = r.choices?.[0]?.message?.content ?? ''
       tokens = r.usage?.total_tokens ?? 0
     }
@@ -79,6 +84,8 @@ export function errorLine(kind: AgentError['kind']): string {
       return '키가 맞지 않아요. 다시 확인해 주세요.'
     case 'limit':
       return '한도를 넘었어요. 잠시 뒤에 다시 해 주세요.'
+    case 'truncated':
+      return '응답이 길어 중간에 끊겼어요. 판을 만들지 않았어요.'
     case 'not-code':
       return '응답이 코드가 아니에요. 판을 만들지 않았어요.'
     case 'aborted':

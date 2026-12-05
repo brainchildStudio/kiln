@@ -25,7 +25,7 @@ export interface FixOutput {
   tokens: number
 }
 
-export type AgentErrorKind = 'bad-key' | 'limit' | 'not-code' | 'network' | 'aborted'
+export type AgentErrorKind = 'bad-key' | 'limit' | 'not-code' | 'truncated' | 'network' | 'aborted'
 
 export class AgentError extends Error {
   kind: AgentErrorKind
