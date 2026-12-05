@@ -1,4 +1,5 @@
 // 3D 작업대의 작업, 장면, 3D 파일을 만들고 읽는 규칙
+import { FIRST_SAMPLE_ID } from '../bench3d/devModels'
 import { DEFAULT_SIZE, DEFAULT_STATE, readState, type ExportSize, type SceneState } from '../bench3d/scene'
 import { getProject, getScene, listModels, listWorks, newId, putModel, putScene, removeModel, save, saveProject, type Bench, type ModelRec, type SceneRec, type Work } from './db'
 
@@ -27,7 +28,7 @@ export async function saveSceneDoc(workId: string, doc: SceneDoc): Promise<void>
 }
 
 /** 3D 작업 하나를 프로젝트 안에 만든다. 첫 장면은 기본값 */
-export async function createWork3d(projectId: string, name = NEW_3D_NAME, state: SceneState = DEFAULT_STATE): Promise<Work> {
+export async function createWork3d(projectId: string, name = NEW_3D_NAME, state: SceneState = { ...DEFAULT_STATE, assetId: FIRST_SAMPLE_ID }): Promise<Work> {
   const now = Date.now()
   const work: Work = { id: newId(), projectId, bench: '3d', name, lang: 'html', currentId: '', example: false, createdAt: now, updatedAt: now }
   await save(work)

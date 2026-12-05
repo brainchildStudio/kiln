@@ -3,7 +3,7 @@ import { zipSync } from 'fflate'
 import { Link } from '../router'
 import { applyActions, type Action } from '../bench3d/actions'
 import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../bench3d/checks'
-import { loadDevModels, type DevModel } from '../bench3d/devModels'
+import { loadDevModels, SAMPLES, type DevModel } from '../bench3d/devModels'
 import { canRedo, canUndo, endGroup, groupKeyOf, initHistory, pushHistory, redo, undo } from '../bench3d/history'
 import { DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, matchPreset, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../bench3d/scene'
 import { dropModel, importModel, loadSceneDoc, projectModels, saveModel, saveSceneDoc, touchWork } from '../store/bench3d'
@@ -31,6 +31,7 @@ interface Item {
   url: string
   thumb: string | null
   dev: boolean
+  sample?: boolean
 }
 
 const luma = (hex: string) => {
@@ -131,6 +132,7 @@ export function Wk3({ id }: { id: string }) {
 
   const items: Item[] = useMemo(
     () => [
+      ...SAMPLES.map((d) => ({ id: d.id, name: d.name, kind: d.kind, url: d.url, thumb: d.thumb, dev: true, sample: true })),
       ...recs.filter((r) => urls[r.id]).map((r) => ({ id: r.id, name: r.name, kind: r.kind, url: urls[r.id].url, thumb: urls[r.id].thumb, dev: false })),
       ...dev.map((d) => ({ id: d.id, name: d.name, kind: d.kind, url: d.url, thumb: d.thumb, dev: true })),
     ],
@@ -527,7 +529,7 @@ export function Wk3({ id }: { id: string }) {
                     <button type="button" className="k3-pick" aria-pressed={state.assetId === it.id} onClick={(e) => pick(it, e.metaKey || e.ctrlKey || e.shiftKey)}>
                       <span className="k3-tl">{it.thumb ? <img src={it.thumb} alt="" /> : <Icon name="cube" />}</span>
                       <span className="k3-an">{it.name}</span>
-                      {it.dev && <i className="k3-dev">예시</i>}
+                      {it.dev && !it.sample && <i className="k3-dev">예시</i>}
                       {state.assetId === it.id && <small className="k-m">{angleLabel}</small>}
                     </button>
                     <button type="button" role="checkbox" aria-checked={checked.includes(it.id)} aria-label={`${it.name} 일괄 선택`} className={`k3-chk ${checked.includes(it.id) ? 'is-on' : ''}`} onClick={() => pick(it, true)}>
