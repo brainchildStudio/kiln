@@ -5,8 +5,8 @@ const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !['range', 'checkbox'].includes((t as HTMLInputElement).type)))
 
 /**
- * 문서 한 벌의 되돌리기 기록(스튜디오, 아이콘 작업대). 3D 작업대와 같은 규칙.
- * 같은 묶음 이름은 한 단계로 합치고, 입력 멈춤 0.5초 또는 칸을 떠나면 묶음을 끝낸다.
+ * 문서 한 벌의 되돌리기 기록(3D, 스튜디오, 아이콘 작업대 공통).
+ * 같은 묶음 이름은 한 단계로 합치고, 입력 멈춤 0.5초, 칸을 떠남, 포인터를 뗌, (입력 칸 밖에서) 키를 놓으면 묶음을 끝낸다.
  * 글 입력 칸에서는 단축키를 건드리지 않아 칸의 기본 되돌리기가 동작한다.
  */
 export function useHistory<T>() {
@@ -30,6 +30,8 @@ export function useHistory<T>() {
       pointerDown.current = false
       setHist(endGroup)
     }
+    // 슬라이더를 키로 움직이다 키를 놓으면 끝. 글 입력 중에는 칸을 떠나거나 0.5초 멈출 때까지 한 묶음
+    const keyEnd = (e: KeyboardEvent) => !typing(e.target) && end()
     const key = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || typing(e.target)) return
       const k = e.key.toLowerCase()
@@ -42,6 +44,7 @@ export function useHistory<T>() {
     window.addEventListener('pointerup', end)
     window.addEventListener('pointercancel', end)
     window.addEventListener('focusout', end)
+    window.addEventListener('keyup', keyEnd)
     window.addEventListener('keydown', key)
     return () => {
       clearTimeout(idle.current)
@@ -49,6 +52,7 @@ export function useHistory<T>() {
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', end)
       window.removeEventListener('focusout', end)
+      window.removeEventListener('keyup', keyEnd)
       window.removeEventListener('keydown', key)
     }
   }, [])

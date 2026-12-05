@@ -4,7 +4,7 @@ import { Link } from '../router'
 import { applyActions, type Action } from '../bench3d/actions'
 import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../bench3d/checks'
 import { loadDevModels, SAMPLES, type DevModel } from '../bench3d/devModels'
-import { canRedo, canUndo, endGroup, initHistory, pushHistory, redo, undo } from '../history/history'
+import { useHistory } from '../history/useHistory'
 import { groupKeyOf } from '../bench3d/groups'
 import { DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, matchPreset, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../bench3d/scene'
 import { dropModel, importModel, loadSceneDoc, projectModels, saveModel, saveSceneDoc, touchWork } from '../store/bench3d'
@@ -44,7 +44,7 @@ export function Wk3({ id }: { id: string }) {
   const [work, setWork] = useState<Work | null>(null)
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
-  const [hist, setHist] = useState(() => initHistory<SceneState>(DEFAULT_STATE))
+  const { doc: histDoc, reset, commit, undo, redo, canUndo, canRedo } = useHistory<SceneState>()
   const [size, setSize] = useState<ExportSize>(1024)
   const [angles, setAngles] = useState<string[]>(['front'])
   const [firedSig, setFiredSig] = useState<string | null>(null)
@@ -72,7 +72,7 @@ export function Wk3({ id }: { id: string }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const made = useRef(new Map<string, { url: string; thumb: string | null }>())
 
-  const state = hist.present
+  const state = histDoc ?? DEFAULT_STATE
   const style = useMemo(() => styleOf(project ?? undefined), [project])
   // 배경에 쓸 수 있는 색: 스타일 기준의 색, 밝은 것부터
   const palette = useMemo(() => [...new Set(style.colors.map((c) => c.toLowerCase()))].sort((a, b) => luma(b) - luma(a)).slice(0, 7), [style])
@@ -88,7 +88,7 @@ export function Wk3({ id }: { id: string }) {
       if (dead) return
       setProject(pj ?? null)
       setWork(w)
-      setHist(initHistory(doc.state))
+      reset(doc.state)
       setSize(doc.size)
       setAngles(doc.angles)
       setFiredSig(doc.firedSig)
@@ -143,44 +143,8 @@ export function Wk3({ id }: { id: string }) {
   const count = (k: 'character' | 'icon') => items.filter((i) => i.kind === k).length
   const asset = items.find((i) => i.id === state.assetId)
 
-  // 되돌리기 묶음: 포인터를 떼거나 키를 놓거나 입력칸을 벗어나면 끝. 휠처럼 뗄 일이 없는 것은 잠시 멈추면 끝
-  const pointerDown = useRef(false)
-  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const onChange = useCallback((patch: Partial<SceneState>) => {
-    setHist((h) => pushHistory(h, { ...h.present, ...patch }, groupKeyOf(patch)))
-    clearTimeout(idle.current)
-    idle.current = setTimeout(() => !pointerDown.current && setHist(endGroup), 500)
-  }, [])
-  useEffect(() => {
-    const down = () => (pointerDown.current = true)
-    const end = () => {
-      pointerDown.current = false
-      setHist(endGroup)
-    }
-    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !['range', 'checkbox'].includes((t as HTMLInputElement).type)))
-    const key = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || typing(e.target)) return
-      const k = e.key.toLowerCase()
-      if (k === 'z' || k === 'y') {
-        e.preventDefault()
-        setHist((h) => (k === 'y' || e.shiftKey ? redo(h) : undo(h)))
-      }
-    }
-    window.addEventListener('pointerdown', down)
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
-    window.addEventListener('keyup', end)
-    window.addEventListener('focusout', end)
-    window.addEventListener('keydown', key)
-    return () => {
-      window.removeEventListener('pointerdown', down)
-      window.removeEventListener('pointerup', end)
-      window.removeEventListener('pointercancel', end)
-      window.removeEventListener('keyup', end)
-      window.removeEventListener('focusout', end)
-      window.removeEventListener('keydown', key)
-    }
-  }, [])
+  // 되돌리기 묶음 규칙은 스튜디오·아이콘과 같은 useHistory. 3D 는 연속 값(groupKeyOf)만 묶는다
+  const onChange = useCallback((patch: Partial<SceneState>) => commit((s) => ({ ...s, ...patch }), groupKeyOf(patch)), [commit])
 
   // 장면을 이 기기에 저장(잠깐 모아서)
   const [saving, setSaving] = useState(false)
@@ -270,7 +234,7 @@ export function Wk3({ id }: { id: string }) {
   const [pending, setPending] = useState<{ sizes: ExportSize[]; name: string } | null>(null)
   const onApply = (actions: Action[]) => {
     const r = applyActions(state, actions)
-    setHist((h) => pushHistory(endGroup(h), r.state))
+    commit(() => r.state)
     const target = items.find((i) => i.id === r.state.assetId)
     if (r.exports.length) setPending({ sizes: r.exports, name: exportFileName(target?.name ?? 'model', r.state.rotation) })
   }
@@ -384,7 +348,7 @@ export function Wk3({ id }: { id: string }) {
   const clip = clips.find((c) => c.name === anim.clip)
   const fileName = exportFileName(asset?.name ?? 'model', r)
   const fix = () => {
-    setHist((h) => pushHistory(endGroup(h), fixPlan.state))
+    commit(() => fixPlan.state)
     setSize(fixPlan.size as ExportSize)
   }
   const fire = async () => {
@@ -658,10 +622,10 @@ export function Wk3({ id }: { id: string }) {
               -
             </button>
             <i className="k-psep" />
-            <button type="button" className="t" aria-label="되돌리기" title="되돌리기 (⌘Z)" disabled={!canUndo(hist)} onClick={() => setHist((h) => undo(h))} data-testid="undo">
+            <button type="button" className="t" aria-label="되돌리기" title="되돌리기 (⌘Z)" disabled={!canUndo} onClick={undo} data-testid="undo">
               <Icon name="undo" />
             </button>
-            <button type="button" className="t" aria-label="다시하기" title="다시하기 (⌘⇧Z)" disabled={!canRedo(hist)} onClick={() => setHist((h) => redo(h))} data-testid="redo">
+            <button type="button" className="t" aria-label="다시하기" title="다시하기 (⌘⇧Z)" disabled={!canRedo} onClick={redo} data-testid="redo">
               <Icon name="redo" />
             </button>
             <i className="k-psep" />
