@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, test } from 'vitest'
+import { defaultProfile } from '../profile/model'
 import { getKeys, getProject, getScene, getWork, listModels, listProjects, listVersions, listWorks, open, putModel, putScene, removeModel, resetConnection } from './db'
 
 // v2 저장소(프로젝트 없음)를 손으로 만들고, v3 로 열었을 때 기존 데이터가 그대로 기본 프로젝트에 들어가는지 본다
@@ -39,6 +40,7 @@ describe('v2 에서 v3 로 올리기', () => {
     const projects = await listProjects()
     expect(projects).toHaveLength(1)
     expect(projects[0].style).toEqual({ kind: 'default' })
+    expect(projects[0].profile).toEqual(defaultProfile())
     expect(projects[0].createdAt).toBe(10)
     expect(projects[0].updatedAt).toBe(40)
 
@@ -110,6 +112,8 @@ describe('v3 에서 v4 로 올리기', () => {
     const db = await open()
     expect([...db.objectStoreNames].sort()).toEqual(['keys', 'models', 'projects', 'scenes', 'versions', 'works'])
     expect((await getProject('p1'))!.name).toBe('내 프로젝트')
+    // v5 로 함께 올라오며 프로필이 기본값으로 붙는다
+    expect((await getProject('p1'))!.profile).toEqual(defaultProfile())
     expect((await getWork('w1'))!.bench).toBe('screen')
 
     // 새 칸에 쓰고 읽는다. 3D 파일은 프로젝트별로 나뉜다
@@ -121,5 +125,45 @@ describe('v3 에서 v4 로 올리기', () => {
     expect((await listModels('p1')).map((m) => m.id)).toEqual(['m1'])
     await removeModel('m1')
     expect(await listModels('p1')).toEqual([])
+  })
+})
+
+// v4 저장소(프로젝트에 프로필 없음)를 v5 로 올리면 기본 프로필이 붙고 나머지는 그대로
+describe('v4 에서 v5 로 올리기', () => {
+  test('프로필이 없던 프로젝트에 기본 프로필이 붙고, 이미 있는 프로필은 그대로', async () => {
+    ;(await open()).close()
+    resetConnection()
+    await new Promise<void>((r) => {
+      const d = indexedDB.deleteDatabase('kiln')
+      d.onsuccess = () => r()
+    })
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('kiln', 4)
+      req.onupgradeneeded = () => {
+        const db = req.result
+        db.createObjectStore('works', { keyPath: 'id' })
+        db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
+        db.createObjectStore('keys', { keyPath: 'provider' })
+        db.createObjectStore('projects', { keyPath: 'id' })
+        db.createObjectStore('scenes', { keyPath: 'workId' })
+        db.createObjectStore('models', { keyPath: 'id' }).createIndex('projectId', 'projectId')
+      }
+      req.onsuccess = () => {
+        const db = req.result
+        const tx = db.transaction(['projects'], 'readwrite')
+        tx.objectStore('projects').put({ id: 'a', name: 'A', style: { kind: 'default' }, createdAt: 1, updatedAt: 2 })
+        tx.objectStore('projects').put({ id: 'b', name: 'B', style: { kind: 'default' }, profile: { ...defaultProfile(), accent: '#2563eb' }, createdAt: 1, updatedAt: 2 })
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => reject(tx.error)
+      }
+    })
+    resetConnection()
+    await open()
+    expect((await getProject('a'))!.profile).toEqual(defaultProfile())
+    expect((await getProject('b'))!.profile!.accent).toBe('#2563eb')
+    expect((await getProject('a'))!.name).toBe('A')
   })
 })

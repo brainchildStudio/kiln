@@ -1,5 +1,6 @@
 // 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models) 여섯 칸.
 import type { Finding, Lang } from '../lint/analyze'
+import { defaultProfile, type ProjectProfile } from '../profile/model'
 
 export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired'
 
@@ -50,6 +51,8 @@ export interface Project {
   id: string
   name: string
   style: StyleRef
+  /** 프로젝트 프로필 한 벌(강조색이 스타일 기준에 반영된다). db 5 이전 프로젝트에는 없을 수 있어 읽을 때 profileOf 를 쓴다 */
+  profile?: ProjectProfile
   createdAt: number
   updatedAt: number
 }
@@ -94,16 +97,24 @@ export interface Work {
 }
 
 const DB = 'kiln'
-const VER = 4
+const VER = 5
 export const DEFAULT_PROJECT_NAME = '내 첫 프로젝트'
+
+/** 저장소를 못 열 때의 오류. message 가 그대로 화면 안내가 된다 */
+export class StoreError extends Error {}
+
+/** 다른 탭이 저장소 판을 올려 이 연결을 닫았다는 알림. 화면이 새로고침 안내 띠를 띄운다 */
+export const DB_STALE_EVENT = 'kiln:db-stale'
 
 let opened: Promise<IDBDatabase> | null = null
 export function open(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
+    let rejected = false
+    if (typeof indexedDB === 'undefined') return reject(new StoreError('이 브라우저는 기기 저장을 쓸 수 없음. 다른 브라우저에서 열기.'))
     const req = indexedDB.open(DB, VER)
     req.onupgradeneeded = (e) => {
       const db = req.result
-      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가)
+      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가, v5 에서 프로젝트에 profile 칸)
       if (e.oldVersion < 1) {
         db.createObjectStore('works', { keyPath: 'id' })
         db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
@@ -124,17 +135,40 @@ export function open(): Promise<IDBDatabase> {
             id: newId(),
             name: DEFAULT_PROJECT_NAME,
             style: { kind: 'default' },
+            profile: defaultProfile(),
             createdAt: Math.min(...all.map((w) => w.createdAt)),
             updatedAt: Math.max(...all.map((w) => w.updatedAt)),
           }
           projects.put(project)
           for (const w of all) works.put({ ...w, projectId: project.id, bench: 'screen' })
         }
+      } else if (e.oldVersion < 5) {
+        // v3, v4 에서 올라오는 프로젝트에는 기본 프로필을 붙인다(v3 이전에서 올라오는 쪽은 위에서 이미 붙여 만든다)
+        const projects = req.transaction!.objectStore('projects')
+        projects.getAll().onsuccess = (ev) => {
+          for (const p of (ev.target as IDBRequest<Project[]>).result) if (!p.profile) projects.put({ ...p, profile: defaultProfile() })
+        }
       }
     }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+    req.onsuccess = () => {
+      const db = req.result
+      // 막혔다고 이미 실패로 알렸다면 늦게 열린 연결은 쓰지 않고 닫는다(다른 탭의 판 올림을 또 막지 않게)
+      if (rejected) return db.close()
+      // 다른 탭이 더 높은 판으로 올리려 하면 이 연결을 닫아 길을 터 주고, 다음 사용 때 새로 열게 한다
+      db.onversionchange = () => {
+        db.close()
+        opened = null
+        window.dispatchEvent(new Event(DB_STALE_EVENT))
+      }
+      resolve(db)
+    }
+    req.onerror = () => reject(new StoreError('저장소를 열지 못함. 브라우저 저장 설정을 확인.'))
+    req.onblocked = () => {
+      rejected = true
+      reject(new StoreError('다른 탭이 저장소를 붙잡고 있어 판을 올리지 못함. 다른 킬른 탭을 닫고 새로고침.'))
+    }
   })
+  opened.catch(() => (opened = null)) // 실패는 묶어 두지 않는다
   return opened
 }
 
@@ -301,4 +335,28 @@ export async function removeModel(id: string): Promise<void> {
   const tx = db.transaction('models', 'readwrite')
   tx.objectStore('models').delete(id)
   await done(tx)
+}
+
+/** 백업용: 다섯 칸을 한 번에 읽는다(키는 읽지 않는다). 한 읽기 트랜잭션이라 중간에 바뀌지 않은 모습이다 */
+export async function readAll(): Promise<{ projects: Project[]; works: Work[]; versions: Version[]; scenes: SceneRec[]; models: ModelRec[] }> {
+  const db = await open()
+  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models'])
+  const all = <T>(name: string) => wrap<T[]>(tx.objectStore(name).getAll())
+  const [projects, works, versions, scenes, models] = await Promise.all([all<Project>('projects'), all<Work>('works'), all<Version>('versions'), all<SceneRec>('scenes'), all<ModelRec>('models')])
+  return { projects, works: works.map(benchOf), versions, scenes, models }
+}
+
+/** 백업 가져오기: 다섯 칸에 한 트랜잭션으로 쓴다. 같은 번호는 덮어쓰고 나머지는 그대로 둔다. 하나라도 실패하면 아무것도 쓰이지 않는다. 키는 건드리지 않는다 */
+export async function writeAll(data: { projects: Project[]; works: Work[]; versions: Version[]; scenes: SceneRec[]; models: ModelRec[] }): Promise<void> {
+  const db = await open()
+  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models'], 'readwrite')
+  const finished = done(tx)
+  try {
+    for (const [name, rows] of Object.entries(data)) for (const r of rows) tx.objectStore(name).put(r)
+  } catch (e) {
+    tx.abort()
+    await finished.catch(() => {})
+    throw e
+  }
+  await finished
 }

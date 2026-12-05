@@ -1,0 +1,137 @@
+/* 스타일 기준 화면(Sb)과 저장소 알림 띠(Stale). 틀은 hm.css, pj.css 를 같이 씀. 클래스는 k-sb-*, k-stale */
+.k-sb-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.k-sb-lead {
+  margin: 0 0 4px;
+}
+.k-sb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.k-sb-f {
+  display: grid;
+  gap: 5px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-sb-f small {
+  margin-left: 6px;
+  color: var(--tx-56);
+}
+.kiln-app textarea.k-input {
+  line-height: 18px;
+}
+.k-sb-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.k-sb-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.k-sb-pair:hover {
+  color: var(--tx-f0);
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-sb-pair.is-on {
+  color: var(--tx-f0);
+  background: var(--ink-2a);
+  box-shadow: inset 0 0 0 1px var(--tx-98);
+}
+.k-sb-pair:focus-visible {
+  outline: 2px solid var(--tx-98);
+  outline-offset: 2px;
+}
+.k-sb-pair i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff29;
+}
+.k-sb-pair i.is-default {
+  background: conic-gradient(#00a061 0 50%, #0e0e0e 0);
+}
+.k-sb-save {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--tx-98);
+}
+.k-sb-save.is-error {
+  color: var(--err);
+}
+.k-sb-err {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-m);
+  background: #e2677f1f;
+  color: var(--err);
+  font-size: var(--fs-xs);
+}
+.k-sb-frame {
+  display: block;
+  width: 100%;
+  height: 190px;
+  border: 0;
+  border-radius: 0 0 12px 12px;
+  background: #fff;
+}
+.k-pj-open {
+  margin-left: 8px;
+}
+
+/* 저장소 알림 띠: 화면 맨 위에 겹쳐 뜬다 */
+.k-stale {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #3a2a14;
+  color: #f0d9a8;
+  font: 500 12.5px/1.4 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  box-shadow: 0 1px 0 #f0f0f01f;
+}
+.k-stale[data-kind='blocked'] {
+  background: #3a1a22;
+  color: #f2c0cb;
+}
+.k-stale button {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0f0f0;
+  color: #1f1f1f;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}

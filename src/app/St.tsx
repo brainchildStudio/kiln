@@ -7,6 +7,7 @@ import './kit.css'
 import './st.css'
 import { Button, Dot, StatusBar, StatusItem } from './kit'
 import { Icon } from './icons'
+import { BackupError, backupFileName, backupText, exportAll, importText } from '../store/backup'
 import { clearAll, getKeys, listVersions, listWorks, removeKey, setKey, type Work } from '../store/db'
 
 type KeyState = 'none' | 'saved' | 'checking' | 'ok' | 'wrong'
@@ -138,6 +139,40 @@ export function St() {
       setBusy(false)
     }
   }
+  const [backup, setBackup] = useState<{ kind: 'ok' | 'bad'; text: string } | null>(null)
+  const fileIn = useRef<HTMLInputElement>(null)
+  const doExport = async () => {
+    setBusy(true)
+    try {
+      const url = URL.createObjectURL(new Blob([backupText(await exportAll())], { type: 'application/json' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = backupFileName()
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setBackup({ kind: 'ok', text: '백업 파일 저장 완료. 키는 들어 있지 않음' })
+    } catch {
+      setBackup({ kind: 'bad', text: '백업 파일을 만들지 못함' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const doImport = async (file: File) => {
+    setBusy(true)
+    setBackup(null)
+    try {
+      const c = await importText(await file.text())
+      setBackup({ kind: 'ok', text: `가져오기 완료: 프로젝트 ${c.projects}, 작업 ${c.works}, 판 ${c.versions}, 3D 파일 ${c.models}` })
+      setDone(false)
+      await load()
+    } catch (e) {
+      // 검사에서 틀렸으면 아무것도 쓰이지 않았다
+      setBackup({ kind: 'bad', text: `가져오지 못함, 아무것도 바뀌지 않음. ${e instanceof BackupError ? e.message : '저장소에 쓰지 못함.'}` })
+    } finally {
+      setBusy(false)
+      if (fileIn.current) fileIn.current.value = ''
+    }
+  }
   const count = works?.length ?? 0
   const [peek, setPeek] = useState<{ w: Work; score?: number }[]>([])
   useEffect(() => {
@@ -209,6 +244,21 @@ export function St() {
                   <dd className="k-m">{used === null ? '-' : bytes(used)}</dd>
                 </div>
               </dl>
+              <div className="k-storeacts">
+                <Button disabled={busy || count === 0} onClick={doExport}>
+                  전체 내보내기
+                </Button>
+                <Button disabled={busy} onClick={() => fileIn.current?.click()}>
+                  백업 가져오기
+                </Button>
+                <input ref={fileIn} type="file" accept="application/json,.json" hidden aria-label="백업 파일 고르기" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+              </div>
+              {backup && (
+                <p className={`k-note k-stnote${backup.kind === 'bad' ? ' is-bad' : ''}`} role="status" data-testid="backup-note">
+                  {backup.text}
+                </p>
+              )}
+              <p className="k-note k-stnote">백업 파일에는 프로젝트, 작업, 판, 3D 파일이 들어가고 키는 들어가지 않음. 가져오면 같은 번호는 덮어쓰고 나머지는 그대로 남음.</p>
               <div className="k-storeacts">
                 {done && count === 0 && (
                   <span className="k-note" role="status">

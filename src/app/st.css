@@ -233,3 +233,6 @@
 .k-st .k-peek li + li {
   box-shadow: inset 0 1px 0 var(--line-08);
 }
+.k-st .k-stnote.is-bad {
+  color: var(--err);
+}

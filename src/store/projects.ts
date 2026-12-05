@@ -1,9 +1,10 @@
 // 프로젝트를 만들고 고치는 규칙. 프로젝트 하나가 스타일 기준 한 벌을 가진다.
-import defaultTokens from '../lint/vendor/default-tokens.css?raw'
+import { defaultProfile, profileOf, validateProfile, type ProjectProfile } from '../profile/model'
+import { tokensCssFor } from '../profile/tokens'
 import { RULES, type Rule } from '../lint/vendor/rules/rules.ts'
 import { DEFAULT_PROJECT_NAME, listProjects, newId, saveProject, type Project } from './db'
 
-/** 프로젝트의 스타일 기준을 풀어 낸 것. 지금은 앱에 들어 있는 기본 묶음 하나뿐 */
+/** 프로젝트의 스타일 기준을 풀어 낸 것. 앱에 들어 있는 기본 묶음에 프로젝트 프로필의 강조색을 얹는다 */
 export interface ResolvedStyle {
   name: string
   tokensCss: string
@@ -11,9 +12,10 @@ export interface ResolvedStyle {
   colors: string[]
 }
 
-export function styleOf(project: Pick<Project, 'style'> | undefined): ResolvedStyle {
-  void project
-  return { name: '기본 스타일', tokensCss: defaultTokens, rules: RULES, colors: colorsOf(defaultTokens) }
+export function styleOf(project: Pick<Project, 'style' | 'profile'> | undefined): ResolvedStyle {
+  const { accent, name } = profileOf(project)
+  const tokensCss = tokensCssFor(accent)
+  return { name: accent ? `${name.trim() || '프로젝트'} 스타일` : '기본 스타일', tokensCss, rules: RULES, colors: colorsOf(tokensCss) }
 }
 
 const SWATCHES = ['accent-500', 'accent-default', 'text-default', 'text-muted', 'surface-sunken', 'line-default', 'status-positive', 'status-negative', 'status-warning', 'series-2', 'series-3', 'series-4']
@@ -30,7 +32,7 @@ export function stepsOf(css: string) {
 
 export async function createProject(name: string): Promise<Project> {
   const now = Date.now()
-  const project: Project = { id: newId(), name: name.trim() || '이름 없는 프로젝트', style: { kind: 'default' }, createdAt: now, updatedAt: now }
+  const project: Project = { id: newId(), name: name.trim() || '이름 없는 프로젝트', style: { kind: 'default' }, profile: defaultProfile(), createdAt: now, updatedAt: now }
   await saveProject(project)
   return project
 }
@@ -46,4 +48,17 @@ export async function ensureDefaultProject(): Promise<Project> {
   const all = await listProjects()
   if (all.length) return all.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b))
   return createProject(DEFAULT_PROJECT_NAME)
+}
+
+/** 프로필을 저장한다. 꼴이 틀리면 던지고 아무것도 쓰지 않는다 */
+export async function saveProfile(project: Project, raw: ProjectProfile): Promise<Project> {
+  // 줄 칸의 빈 줄과 앞뒤 공백은 저장 때 정리한다
+  const lines = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean)
+  const { problem, solution, traction, roadmap } = raw.story
+  const profile: ProjectProfile = { ...raw, story: { ...raw.story, problem: lines(problem), solution: lines(solution), traction: lines(traction), roadmap: lines(roadmap) } }
+  const bad = validateProfile(profile)
+  if (bad) throw new Error(bad)
+  const next = { ...project, profile, updatedAt: Date.now() }
+  await saveProject(next)
+  return next
 }
