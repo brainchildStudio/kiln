@@ -1,4 +1,4 @@
-# 3D 작업대 기본 3D 아이콘 10개. 곰 샘플(sample-chars.py)과 같은 무광 클레이 결.
+# 3D 작업대 기본 3D 아이콘 10개. 무광 클레이 결.
 # blender -b -P scripts/sample-icons.py  ->  public/samples/3d/icon-*.glb, icon-*.png
 import bpy, bmesh, math, os
 from mathutils import Vector

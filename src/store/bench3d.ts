@@ -1,5 +1,5 @@
 // 3D 작업대의 작업, 장면, 3D 파일을 만들고 읽는 규칙
-import { FIRST_SAMPLE_ID } from '../bench3d/devModels'
+import { FIRST_SAMPLE_ID, resolveSampleId } from '../bench3d/devModels'
 import { DEFAULT_SIZE, DEFAULT_STATE, readState, type ExportSize, type SceneState } from '../bench3d/scene'
 import { createWorkStudio } from './studio'
 import { createWorkIcon } from './icon'
@@ -14,12 +14,15 @@ export interface SceneDoc {
   firedSig: string | null
 }
 
-const fromRec = (r: SceneRec | undefined): SceneDoc => ({
-  state: readState(r?.state),
-  size: ([512, 1024, 2048].includes(r?.size ?? 0) ? r!.size : DEFAULT_SIZE) as ExportSize,
-  angles: r?.angles?.length ? r.angles : ['front'],
-  firedSig: r?.firedSig ?? null,
-})
+const fromRec = (r: SceneRec | undefined): SceneDoc => {
+  const state = readState(r?.state)
+  return {
+    state: { ...state, assetId: resolveSampleId(state.assetId) },
+    size: ([512, 1024, 2048].includes(r?.size ?? 0) ? r!.size : DEFAULT_SIZE) as ExportSize,
+    angles: r?.angles?.length ? r.angles : ['front'],
+    firedSig: r?.firedSig ?? null,
+  }
+}
 
 export async function loadSceneDoc(workId: string): Promise<SceneDoc> {
   return fromRec(await getScene(workId))
