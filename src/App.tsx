@@ -12,9 +12,10 @@ import { IaBoard } from './design/IaBoard'
 import { FlowBoard } from './design/FlowBoard'
 import { WIRES } from './wire/registry'
 
-// 3D 작업대는 three, 스튜디오는 그림 변환이 무거워 필요할 때만 불러온다
+// 3D 작업대는 three, 스튜디오와 아이콘은 그림 변환이 무거워 필요할 때만 불러온다
 const Wk3 = lazy(() => import('./app/Wk3').then((m) => ({ default: m.Wk3 })))
 const Ws = lazy(() => import('./app/Ws').then((m) => ({ default: m.Ws })))
+const Wi = lazy(() => import('./app/Wi').then((m) => ({ default: m.Wi })))
 
 /** 작업의 작업대 종류에 따라 화면을 고른다 */
 function WorkRoute({ id }: { id: string }) {
@@ -39,6 +40,13 @@ function WorkRoute({ id }: { id: string }) {
     return (
       <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
         <Ws id={id} />
+      </Suspense>
+    )
+  }
+  if (bench === 'icon') {
+    return (
+      <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
+        <Wi id={id} />
       </Suspense>
     )
   }
