@@ -2,21 +2,22 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, navigate } from '../router'
 import { analyzeCode, autofixCode } from '../lint/client'
 import type { Finding } from '../lint/analyze'
-import defaultTokens from '../lint/vendor/default-tokens.css?raw'
 import { SOURCE_NAME as NAME, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
-import { getWork, listVersions, type ExceptionRec, type Version, type Work } from '../store/db'
+import { getProject, getWork, listVersions, type ExceptionRec, type Project, type Version, type Work } from '../store/db'
+import { ensureDefaultProject, styleOf } from '../store/projects'
 import { addExceptions, canFire, exceptedFindings, openFindings, removeException } from '../store/exceptions'
 import { addVersion, fireVersion, forkVersion, isProtected, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
 import './theme.css'
 import './kit.css'
 import './wk.css'
 import { Frame, analysisOf } from './Frame'
-import { createExampleWork } from './Hm'
+import { createExampleWork, importInto } from './example'
+import { BENCHES, IMPORT_SOURCES } from './benches'
+import { ImportSheet, type ImportInput } from './ImportSheet'
 import { Right, type Tab } from './Panels'
 import { Icon, type IconName } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScore } from './kit'
 import { ago } from './time'
-import { RULES } from '../lint/vendor/rules/rules.ts'
 import { useLanes } from './useLanes'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
@@ -52,6 +53,10 @@ function readView(versions: Version[], work: Work): string[] {
 
 export function Wk({ id }: { id: string }) {
   const [work, setWork] = useState<Work | null>(null)
+  const [project, setProject] = useState<Project | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const [soon, setSoon] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
   const [versions, setVersions] = useState<Version[]>([])
   const [missing, setMissing] = useState(false)
   const [view, setView] = useState<string[]>([])
@@ -75,7 +80,7 @@ export function Wk({ id }: { id: string }) {
     let dead = false
     ;(async () => {
       if (id === 'example') {
-        const w = await createExampleWork()
+        const w = await createExampleWork((await ensureDefaultProject()).id)
         if (!dead) navigate(`/w/${w.id}`, true)
         return
       }
@@ -83,7 +88,9 @@ export function Wk({ id }: { id: string }) {
       if (dead) return
       if (!w) return setMissing(true)
       const vs = await listVersions(id)
+      const pj = await getProject(w.projectId)
       if (dead) return
+      setProject(pj ?? null)
       setWork(w)
       setVersions(vs)
       setView(readView(vs, w))
@@ -93,6 +100,7 @@ export function Wk({ id }: { id: string }) {
     }
   }, [id])
 
+  const style = useMemo(() => styleOf(project ?? undefined), [project])
   const byId = useMemo(() => new Map(versions.map((v) => [v.id, v])), [versions])
   const cur = byId.get(view[0] ?? '') ?? byId.get(work?.currentId ?? '')
   const original = versions.find((v) => v.source === 'original')
@@ -108,6 +116,16 @@ export function Wk({ id }: { id: string }) {
       setFocus(null)
     },
   })
+  const doImport = async (i: ImportInput) => {
+    if (!work) return
+    setImporting(true)
+    try {
+      const w = await importInto(work.projectId, i)
+      navigate(`/w/${w.id}`)
+    } finally {
+      setImporting(false)
+    }
+  }
   const goKeys = () => navigate('/settings#keys', false, { from: `/w/${id}` })
 
   // 지금 판에서 자동 고침이 얼마나 먹는지 미리 계산해 버튼에 개수를 보여 준다
@@ -212,7 +230,7 @@ export function Wk({ id }: { id: string }) {
     if (!work || !cur) return
     setSaving(true)
     try {
-      const zip = buildZip({ workName: work.name, version: cur, versions, tokensCss: defaultTokens, checkerCommit: checkerCommitOf(defaultTokens), parts })
+      const zip = buildZip({ workName: work.name, version: cur, versions, tokensCss: style.tokensCss, checkerCommit: checkerCommitOf(style.tokensCss), parts })
       const r = await fireVersion(work, cur)
       const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }))
       const a = document.createElement('a')
@@ -275,7 +293,7 @@ export function Wk({ id }: { id: string }) {
   const zoom = Math.min(1, (canvasW - 64) / total)
   const side = shown.length > 1
   const checkSev = !parsed ? undefined : parse.err || errors ? 'err' : open.length ? 'warn' : 'ok'
-  const checkText = !parsed ? '검사 중' : parse.err ? '코드를 읽지 못함' : `검사 끝 · 위반 ${open.length}`
+  const checkText = !parsed ? '점검 중' : parse.err ? '코드를 읽지 못함' : `점검 끝 · 어긋남 ${open.length}`
   const keyText = (p: 'anthropic' | 'openai') => (!lanes.loaded ? '키 확인 중' : lanes.keys[p] ? '키 있음' : '키 없음')
   const widthSeg = (v: Version) => (
     <div className="k-seg" role="group" aria-label="폭">
@@ -294,6 +312,38 @@ export function Wk({ id }: { id: string }) {
           <Icon name="kiln" />
           Kiln<span className="k-sr"> 홈</span>
         </Link>
+        {project && (
+          <Link to={`/p/${project.id}`} className="k-pjchip" aria-label={`${project.name} 프로젝트 개요`}>
+            <span className="k-pj-av">{[...project.name][0]}</span>
+            <b>{project.name}</b>
+          </Link>
+        )}
+        <i className="k-topsep">/</i>
+        <div className="k-benchseg" role="group" aria-label="작업대">
+          {BENCHES.map((b) => (
+            <button
+              key={b.key}
+              type="button"
+              className={b.ready ? 'is-on' : 'is-soon'}
+              aria-pressed={b.ready}
+              aria-disabled={!b.ready}
+              onMouseEnter={() => !b.ready && setSoon(b.key)}
+              onMouseLeave={() => setSoon(null)}
+              onFocus={() => !b.ready && setSoon(b.key)}
+              onBlur={() => setSoon(null)}
+            >
+              <Icon name={b.icon} />
+              {b.label}
+            </button>
+          ))}
+          {soon && (
+            <span className="k-benchtip" role="status">
+              <b>{BENCHES.find((b) => b.key === soon)!.label} 작업대</b>
+              <i>준비 중</i>
+              <small>같은 스타일 기준을 쓰게 될 자리. 아직 열리지 않음.</small>
+            </span>
+          )}
+        </div>
         <ol className="k-steps" aria-label="단계">
           {STEPS.map((s, i) => (
             <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
@@ -333,7 +383,7 @@ export function Wk({ id }: { id: string }) {
               점수 <b className={`k-m is-${sevOfScore(cur.score)}`}>{cur.score}</b>
             </span>
             <span>
-              위반 <b className="k-m">{open.length}</b>
+              어긋남 <b className="k-m">{open.length}</b>
             </span>
             <span>
               <Dot sev="err" />
@@ -346,7 +396,7 @@ export function Wk({ id }: { id: string }) {
             <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)}>
               {fired ? '굽기 완료' : '굽기'}
             </Button>
-            {tip && !fireOk && !fired && <span className="k-tip">{open.length > 0 ? `위반 ${open.length}개 남음` : parse?.err ? '코드를 읽지 못해요' : '검사 중'}</span>}
+            {tip && !fireOk && !fired && <span className="k-tip">{open.length > 0 ? `어긋남 ${open.length}개 남음` : parse?.err ? '코드를 읽지 못해요' : '점검 중'}</span>}
           </span>
         </div>
       </header>
@@ -384,7 +434,7 @@ export function Wk({ id }: { id: string }) {
                           <Icon name={ICON[v.source]} size="s" />
                         </span>
                         <span className="k-sub">
-                          위반 <b className="k-m">{vo.length}</b>
+                          어긋남 <b className="k-m">{vo.length}</b>
                           {vo.length > 0 && (
                             <>
                               <Dot sev="err" />
@@ -422,15 +472,28 @@ export function Wk({ id }: { id: string }) {
               </p>
             </div>
           </Panel>
-          <Panel title="기준" icon="sliders" className="k-base">
+          <Panel title="다른 시안 가져오기" icon="plus" className="k-impanel">
+            <ul className="k-wk-imp" aria-label="시안 가져오는 길">
+              {IMPORT_SOURCES.map((o) => (
+                <li key={o.key}>
+                  <button type="button" className={o.ready ? '' : 'is-soon'} aria-disabled={!o.ready} onClick={() => (o.ready ? setImportOpen(true) : undefined)}>
+                    <Icon name={o.icon} />
+                    {o.label}
+                    {!o.ready && <i>준비 중</i>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <Panel title="스타일 기준" icon="sliders" className="k-base" right={<span className="k-chip">{style.name}</span>}>
             <div className="k-pb">
               <div className="k-field">
-                토큰 묶음
-                <span className="k-val">하네스 기본</span>
+                색
+                <span className="k-val k-m">{style.colors.length}</span>
               </div>
               <div className="k-field">
-                규칙
-                <span className="k-val k-m">{RULES.length}</span>
+                지킬 것
+                <span className="k-val k-m">{style.rules.length}</span>
               </div>
               <div className="k-field">
                 예외
@@ -457,7 +520,7 @@ export function Wk({ id }: { id: string }) {
                     <span className="k-m">{v.score}점</span>
                     <span className="k-m">{wOf(v.id)}</span>
                     {v.meta && (
-                      <span className="k-m" title={`${v.meta.model} · 토큰 ${v.meta.tokens}`}>
+                      <span className="k-m" title={`${v.meta.model} · 사용량 ${v.meta.tokens}`}>
                         {(v.meta.ms / 1000).toFixed(1)}초
                       </span>
                     )}
@@ -501,11 +564,11 @@ export function Wk({ id }: { id: string }) {
             <span className="k-legend">
               <span>
                 <Dot sev="err" />
-                오류
+                꼭 고칠 것
               </span>
               <span>
                 <Dot sev="warn" />
-                경고
+                살펴볼 것
               </span>
             </span>
           </div>
@@ -518,7 +581,7 @@ export function Wk({ id }: { id: string }) {
             <StatusItem dot={lanes.keys.anthropic ? 'ok' : undefined}>Claude {keyText('anthropic')}</StatusItem>
             <StatusItem dot={lanes.keys.openai ? 'ok' : undefined}>GPT {keyText('openai')}</StatusItem>
             <StatusSep />
-            <StatusItem icon="sliders">하네스 기본</StatusItem>
+            <StatusItem icon="sliders">{style.name}</StatusItem>
           </>
         }
       >
@@ -530,6 +593,7 @@ export function Wk({ id }: { id: string }) {
           미리보기 <span className="k-m">{wOf(cur.id)}</span>
         </StatusItem>
       </StatusBar>
+      {importOpen && <ImportSheet busy={importing} onClose={() => setImportOpen(false)} onImport={doImport} />}
       {exTarget && <ExceptionSheet target={exTarget} sameRule={cur.violations.filter((f) => f.ruleId === exTarget.ruleId).length} onClose={() => setExTarget(null)} onSubmit={except} />}
       {fireOpen && <FireSheet workName={work.name} cur={cur} busy={saving} onClose={() => setFireOpen(false)} onFire={fire} />}
       {delTarget && <DeleteVersionSheet version={delTarget} onClose={() => setDelTarget(null)} onDelete={dropVersion} />}

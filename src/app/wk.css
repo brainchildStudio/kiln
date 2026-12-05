@@ -75,22 +75,185 @@
 .k-wk .k-steps .is-done i {
   color: var(--ok);
 }
-/* 가운데 주소 줄: 작업 이름 / 판 */
+/* 주소 줄: 작업 이름 / 판. 위 바 가운데 남은 자리를 채우고, 좁으면 줄어듦 */
 .k-wk .k-addr {
-  position: absolute;
-  left: 50%;
-  top: 7px;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 300px;
+  flex: 1 1 auto;
+  min-width: 120px;
+  max-width: 300px;
   height: 26px;
+  margin: 0 auto;
   padding: 0 12px;
   border-radius: 999px;
   background: #1f1f1fb0;
   box-shadow: inset 0 0 0 1px var(--line-08);
   font-size: var(--fs-sm);
+}
+@media (max-width: 1360px) {
+  .k-wk .k-steps {
+    display: none;
+  }
+}
+/* 프로젝트 칩과 작업대 세그먼트 */
+.k-wk .k-topsep {
+  font-style: normal;
+  color: var(--tx-56);
+  margin: 0 2px;
+}
+.k-wk .k-pjchip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  max-width: 170px;
+  padding: 0 9px 0 4px;
+  border-radius: var(--r-l);
+  background: var(--ink-1f);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  transition: box-shadow var(--ease);
+}
+.k-wk .k-pjchip:hover {
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-wk .k-pjchip .k-pj-av {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 11px;
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  box-shadow: inset 0 1px 0 #ffffff14;
+}
+.k-wk .k-pjchip b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+.k-wk .k-benchseg {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.k-wk .k-benchseg > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--tx-98);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.k-wk .k-benchseg > button .k-ic {
+  width: 13px;
+  height: 13px;
+}
+.k-wk .k-benchseg > button.is-on {
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  box-shadow: inset 0 1px 0 #ffffff14;
+  color: var(--tx-f0);
+  font-weight: 550;
+  cursor: default;
+}
+.k-wk .k-benchseg > button.is-soon {
+  color: var(--tx-56);
+  cursor: not-allowed;
+}
+.k-wk .k-benchseg > button.is-soon:hover,
+.k-wk .k-benchseg > button.is-soon:focus-visible {
+  color: var(--tx-80);
+}
+.k-wk .k-benchtip {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: 232px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-l);
+  background: var(--ink-1f);
+  box-shadow: var(--shadow-menu), inset 0 0 0 1px var(--line-12);
+}
+.k-wk .k-benchtip b {
+  font-weight: 600;
+}
+.k-wk .k-benchtip i {
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--fs-2xs);
+  color: var(--tx-80);
+  padding: 0 6px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-12);
+}
+.k-wk .k-benchtip small {
+  flex-basis: 100%;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+/* 왼쪽: 다른 시안 가져오기 */
+.k-wk .k-left .k-impanel {
+  flex: none;
+}
+.k-wk .k-wk-imp {
+  padding: 0 6px 6px;
+  display: grid;
+}
+.k-wk .k-wk-imp button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: none;
+  text-align: left;
+}
+.k-wk .k-wk-imp li + li {
+  box-shadow: inset 0 1px 0 var(--line-05);
+}
+.k-wk .k-wk-imp button:not(.is-soon):hover {
+  background: var(--ink-2a);
+}
+.k-wk .k-wk-imp button .k-ic {
+  color: var(--tx-98);
+}
+.k-wk .k-wk-imp i {
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--fs-2xs);
+  color: var(--tx-56);
+}
+.k-wk .k-wk-imp .is-soon {
+  color: var(--tx-56);
+  cursor: not-allowed;
+}
+.k-wk .k-wk-imp .is-soon .k-ic {
+  color: var(--tx-56);
 }
 .k-wk .k-addr .k-path {
   display: flex;
