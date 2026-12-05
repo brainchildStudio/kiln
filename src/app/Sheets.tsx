@@ -1,6 +1,6 @@
 // WK 위에 뜨는 시트 셋: SH-EX 예외 사유, SH-FIRE 굽기, 판 삭제 확인. 모양은 시안 D 의 k-modal(kit.css)
 import { useState, type FormEvent } from 'react'
-import { ruleTitle } from './words'
+import { foundText, ruleTitle } from './words'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Finding } from '../lint/analyze'
 import type { Version } from '../store/db'
@@ -29,7 +29,7 @@ export function ExceptionSheet({ target, sameRule, onClose, onSubmit }: { target
           <span>{titleOf(target.ruleId)}</span>
           <span className="k-muted">{target.line}행</span>
         </div>
-        <p className="k-note">{target.message}</p>
+        <p className="k-note">{foundText(target.message)}</p>
         <label className="k-label">
           <span>사유</span>
           <input className="k-input" aria-label="사유" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="왜 그대로 두는지 한 줄" />

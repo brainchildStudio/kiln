@@ -9,7 +9,7 @@ import { PROVIDERS, useLanes, type Phase } from './useLanes'
 import { Icon } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 
-import { ruleTitle } from './words'
+import { foundText, ruleTitle, ruleWhy } from './words'
 
 const ruleTitleOf = (id: string) => {
   const r = RULES.find((x) => x.id === id)
@@ -105,13 +105,13 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
                   </button>
                   {on && (
                     <div className="k-gbody">
-                      <p className="k-why">{r.why.split(/(?<=[.요])\s/)[0]}</p>
+                      <p className="k-why">{ruleWhy(r)}</p>
                       <ul>
                         {items.map((v) => (
                           <li key={v.n} className={`k-vrow ${focus === v.n ? 'is-focus' : ''}`} data-n={v.n} onClick={() => onFocus(v.n)}>
                             <span className={`k-num ${v.severity === 'error' ? 'is-err' : 'is-warn'}`}>{v.n}</span>
-                            <span className="k-found" title={`${v.message} (${v.line}행)`}>
-                              {v.message}
+                            <span className="k-found" title={`${foundText(v.message)} (${v.line}행)`}>
+                              {foundText(v.message)}
                             </span>
                             {!ro && (
                               <button
