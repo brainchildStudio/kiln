@@ -233,7 +233,7 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
             {error}
           </p>
         )}
-        {missing.length > 0 && <p className="k-hm-zip is-err">{t('tk.keyMissing', { who: whoOf(missing) })}</p>}
+        {image && missing.length > 0 && <p className="k-hm-zip is-err">{t('tk.keyMissing', { who: whoOf(missing) })}</p>}
           </>
         ) : web ? (
           <>
