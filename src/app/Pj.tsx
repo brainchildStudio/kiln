@@ -10,6 +10,7 @@ import { curOf, duplicateWork, firedOf, loadRows, type Row } from './Hm'
 import { importInto } from './example'
 import { ImportSheet, type ImportInput } from './ImportSheet'
 import { Icon } from './icons'
+import { BrandLogo } from './BrandLogo'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { Thumb } from './Thumb'
 import { ruleTitle } from './words'
@@ -26,8 +27,7 @@ export function PjRail({ p, active }: { p: Pick<Project, 'id' | 'name'>; active:
   return (
     <aside className="k-panel k-hm-left">
       <Link to="/" className="k-hm-brand">
-        <Icon name="kiln" />
-        Kiln
+        <BrandLogo />
       </Link>
       <Link to="/" className="k-pj-back">
         <Icon name="chevR" size="s" />

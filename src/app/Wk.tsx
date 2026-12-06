@@ -20,6 +20,7 @@ import { IMPORT_SOURCES } from './benches'
 import { ImportSheet, type ImportInput } from './ImportSheet'
 import { Right, type Tab } from './Panels'
 import { Icon, type IconName } from './icons'
+import { BrandLogo } from './BrandLogo'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScore } from './kit'
 import { ago } from './time'
 import { useLanes } from './useLanes'
@@ -384,8 +385,8 @@ export function Wk({ id }: { id: string }) {
       <div className="kiln-app k-wk">
         <header className="k-top">
           <Link to="/" className="k-brand">
-            <Icon name="kiln" />
-            Kiln<span className="k-sr"> {t('wk.home')}</span>
+            <BrandLogo />
+            <span className="k-sr"> {t('wk.home')}</span>
           </Link>
         </header>
         <div className="k-missing">
@@ -444,8 +445,8 @@ export function Wk({ id }: { id: string }) {
     <div className="kiln-app k-wk">
       <header className="k-top">
         <Link to="/" className="k-brand">
-          <Icon name="kiln" />
-          Kiln<span className="k-sr"> {t('wk.home')}</span>
+          <BrandLogo />
+          <span className="k-sr"> {t('wk.home')}</span>
         </Link>
         {project && (
           <Link to={`/p/${project.id}`} className="k-pjchip" aria-label={t('wk.overviewOf', { name: project.name })}>

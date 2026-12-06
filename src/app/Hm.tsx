@@ -6,6 +6,7 @@ import { createProject, renameProject, styleOf } from '../store/projects'
 import { BENCHES } from './benches'
 import { createExampleWork } from './example'
 import { Icon } from './icons'
+import { BrandLogo } from './BrandLogo'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { Thumb } from './Thumb'
 import { ago } from './time'
@@ -338,8 +339,7 @@ export function Hm() {
       <div className="k-hm-body">
         <aside className="k-panel k-hm-left">
           <Link to="/" className="k-hm-brand">
-            <Icon name="kiln" />
-            Kiln
+            <BrandLogo />
           </Link>
           <label className="k-hm-search">
             <Icon name="search" size="s" />

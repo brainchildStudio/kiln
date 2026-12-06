@@ -8,6 +8,7 @@ import './kit.css'
 import './st.css'
 import { Button, Dot, StatusBar, StatusItem } from './kit'
 import { Icon } from './icons'
+import { BrandLogo } from './BrandLogo'
 import { BackupError, backupFileName, backupText, exportAll, importText } from '../store/backup'
 import { clearAll, getKeys, listVersions, listWorks, removeKey, setKey, type Work } from '../store/db'
 
@@ -185,8 +186,7 @@ export function St() {
     <div className="kiln-app k-st">
       <header className="k-top">
         <Link to="/" className="k-brand">
-          <Icon name="kiln" />
-          Kiln
+          <BrandLogo />
         </Link>
         <span className="k-crumb" aria-hidden>
           /

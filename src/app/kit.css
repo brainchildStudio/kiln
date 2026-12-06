@@ -584,3 +584,21 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* 브랜드 잠금 (BrandLogo) */
+.kiln-app .k-logo {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6.2px;
+}
+.kiln-app .k-logo-mark {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.kiln-app .k-logo-wm {
+  height: 11.5px;
+  width: auto;
+  margin-bottom: 1.2px;
+  flex: none;
+}

@@ -34,8 +34,8 @@ main{position:relative;z-index:1}
 /* ---------- 히어로: 제목이 주연, 양옆에 물레 위 기물 둘 ---------- */
 .hero{position:relative;padding:14px 0 0;text-align:center}
 .nav{position:relative;z-index:2;width:var(--cw);margin:0 auto;height:56px;display:flex;align-items:center;gap:32px;text-align:left}
-.logo{display:flex;align-items:center;gap:8px;font-weight:650;font-size:18px;letter-spacing:-.035em}
-.logo .mark{width:22px;height:22px;flex:none}
+.logo{display:flex;align-items:flex-end;gap:8px}
+.logo .mark{width:22px;height:22px;flex:none}.logo .wm{height:14.8px;width:auto;margin-bottom:1.5px;flex:none}
 .nav ul{display:flex;gap:30px;margin:0 auto;font-size:14px;font-weight:500}
 .nr{display:flex;align-items:center;gap:14px}
 /* 언어 토글: 내비 오른쪽의 작은 두 칸 */
@@ -178,7 +178,7 @@ html[lang=en] body{letter-spacing:-.006em}html[lang=en] h1{letter-spacing:-.045e
 
 <section class="step s0" data-phase="" data-img="screen" data-cam="0,0,1440">
 <div class="hold"><header class="hero" id="hero">
-<nav class="nav" aria-label="Main menu" data-i18n-aria="nav.aria"><a class="logo" href="#top"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(-4.57 -4.57) scale(1.1428)" fill="none" stroke-width="8"><path stroke="currentColor" d="M8 60V32A24 24 0 0 1 56 32V56H40"/><path stroke="#de5320" d="M40 60V32A8 8 0 0 0 24 32V60"/></g></svg>Kiln</a><ul><li><a href="#s1" data-i18n="nav.flow">How it works</a></li><li><a href="#s11" data-i18n="nav.guide">Style guide</a></li><li><a href="#s12" data-i18n="nav.keys">Keys</a></li></ul><div class="nr"><div class="lang" role="group" aria-label="Language" data-i18n-aria="lang.aria"><button type="button" data-lang="en" lang="en" aria-pressed="true" aria-label="English">EN</button><button type="button" data-lang="ko" lang="ko" aria-pressed="false" aria-label="한국어">KO</button></div><a class="hbtn main sm" href="https://app.kiln.brainchild.studio" data-i18n="cta.open">Open Kiln</a></div></nav>
+<nav class="nav" aria-label="Main menu" data-i18n-aria="nav.aria"><a class="logo" href="#top"><img class="mark" src="brand/kiln-mark-44.png" srcset="brand/kiln-mark-44.png 2x, brand/kiln-mark-66.png 3x" width="22" height="22" alt=""><svg class="wm" viewBox="0 -6 217 106" role="img" aria-label="Kiln"><path fill="#e6d2ba" d="M0 0H17V100H0ZM47.25 0H68L8.5 84.95V55.32ZM8.5 37.77L72 100H47.71L8.5 61.57ZM81 30H98V100H81ZM81 1.1H98V18.1H81ZM118 -6H135V100H118ZM155 100V61A31 31 0 0 1 217 61V100H200V61A14 14 0 0 0 172 61V100Z"/></svg></a><ul><li><a href="#s1" data-i18n="nav.flow">How it works</a></li><li><a href="#s11" data-i18n="nav.guide">Style guide</a></li><li><a href="#s12" data-i18n="nav.keys">Keys</a></li></ul><div class="nr"><div class="lang" role="group" aria-label="Language" data-i18n-aria="lang.aria"><button type="button" data-lang="en" lang="en" aria-pressed="true" aria-label="English">EN</button><button type="button" data-lang="ko" lang="ko" aria-pressed="false" aria-label="한국어">KO</button></div><a class="hbtn main sm" href="https://app.kiln.brainchild.studio" data-i18n="cta.open">Open Kiln</a></div></nav>
 <div class="htx">
 <span class="hpill"><i></i><span data-i18n="tagline">A workbench for designers who use AI</span></span>
 <h1 data-i18n="hero.h">AI drafts it.<br>Kiln finishes it.</h1>
@@ -251,7 +251,7 @@ html[lang=en] body{letter-spacing:-.006em}html[lang=en] h1{letter-spacing:-.045e
 <div class="endpots" id="endpots" aria-hidden="true"><canvas></canvas></div>
 </div></section>
 <footer><div class="fin">
-<div class="fb"><a class="logo" href="#top"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(-4.57 -4.57) scale(1.1428)" fill="none" stroke-width="8"><path stroke="currentColor" d="M8 60V32A24 24 0 0 1 56 32V56H40"/><path stroke="#de5320" d="M40 60V32A8 8 0 0 0 24 32V60"/></g></svg>Kiln</a><p data-i18n="tagline">A workbench for designers who use AI</p><p class="ffine" data-i18n="hero.fine">No login. Your keys stay on your device.</p></div>
+<div class="fb"><a class="logo" href="#top"><img class="mark" src="brand/kiln-mark-44.png" srcset="brand/kiln-mark-44.png 2x, brand/kiln-mark-66.png 3x" width="22" height="22" alt=""><svg class="wm" viewBox="0 -6 217 106" role="img" aria-label="Kiln"><path fill="#e6d2ba" d="M0 0H17V100H0ZM47.25 0H68L8.5 84.95V55.32ZM8.5 37.77L72 100H47.71L8.5 61.57ZM81 30H98V100H81ZM81 1.1H98V18.1H81ZM118 -6H135V100H118ZM155 100V61A31 31 0 0 1 217 61V100H200V61A14 14 0 0 0 172 61V100Z"/></svg></a><p data-i18n="tagline">A workbench for designers who use AI</p><p class="ffine" data-i18n="hero.fine">No login. Your keys stay on your device.</p></div>
 <nav aria-label="Product" data-i18n-aria="f.product"><h3 data-i18n="f.product">Product</h3><ul><li><a href="#s1" data-i18n="f.ask">Hand off a task</a></li><li><a href="#s4" data-i18n="f.import">Import a draft</a></li><li><a href="#s6" data-i18n="f.refine">Check and refine</a></li><li><a href="#s9" data-i18n="f.fire">Fire and download</a></li></ul></nav>
 <nav aria-label="Explore" data-i18n-aria="f.explore"><h3 data-i18n="f.explore">Explore</h3><ul><li><a href="#s1" data-i18n="nav.flow">How it works</a></li><li><a href="#s11" data-i18n="nav.guide">Style guide</a></li><li><a href="#s12" data-i18n="nav.keys">Keys</a></li></ul></nav>
 <div><h3 data-i18n="f.made">Made by</h3><ul><li>BrainChild</li><li><span data-i18n="f.contact">Contact</span><a href="mailto:hello@brainchild.works">hello@brainchild.works</a></li><li><span data-i18n="f.insta">Instagram</span><a href="https://instagram.com/brainchild.works_official" rel="noopener">@brainchild.works_official</a></li></ul></div>
