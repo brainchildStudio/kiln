@@ -1,4 +1,4 @@
-// 백업 JSON 의 형식과 검사. React, DOM, IndexedDB 를 쓰지 않는다. 팀 스튜디오(d13e689)의 backup-parse 를 킬른 저장소에 맞게 옮겼다.
+// 백업 JSON 의 형식과 검사. React, DOM, IndexedDB 를 쓰지 않는다. 이전 사이드 프로젝트의 backup-parse 를 킬른 저장소에 맞게 옮겼다.
 // 가져오기는 먼저 전부 검사한다. 하나라도 틀리면 던지고, 아무것도 쓰이지 않는다.
 import { migrateProfile, validateProfile } from '../profile/model'
 import { validateOverrides } from '../profile/style'

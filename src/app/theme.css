@@ -8,7 +8,7 @@
  *   3. 새 색을 만들지 않는다. 면은 --ink-*, 글자는 --tx-*, 선은 --line-*, 심각도는 --err/--warn/--ok.
  *   4. 주황(--accent)은 「굽기」 단추에만 쓴다. 켜진 스위치와 초점 핀은 중립(--sel)이다.
  *
- * 값의 출처: .omc/samples/ref-forge/forge-dark-tokens.txt 실측과 .omc/samples/d-ember 시안.
+ * 값의 출처: 어두운 도구형 화면 참고 시안의 실측 값.
  */
 .kiln-app {
   /* 면 */

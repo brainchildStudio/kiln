@@ -3,7 +3,7 @@ import { analyzeCode } from '../lint/client'
 import { buildPreview } from '../preview/srcdoc'
 
 // 동시에 떠 있을 수 있는 미리보기 프레임 수. 프레임마다 작은 페이지 하나를 돌리므로 카드가 많아도 이 수까지만 띄운다
-// (팀 스튜디오의 목록 썸네일 방식을 옮김: 보이는 동안만, 동시에 몇 개까지)
+// (이전 사이드 프로젝트 스튜디오의 목록 썸네일 방식을 옮김: 보이는 동안만, 동시에 몇 개까지)
 const MAX_LIVE = 6
 const live = new Set<symbol>()
 const waiting: symbol[] = []

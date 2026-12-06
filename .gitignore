@@ -30,3 +30,6 @@ dist-ssr
 
 # 미리보기 런타임(scripts/build-preview.mjs 가 만든다)
 public/preview/
+
+# 빌드 정보
+tsconfig.tsbuildinfo

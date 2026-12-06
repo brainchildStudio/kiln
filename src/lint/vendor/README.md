@@ -1,0 +1,1 @@
+Copied from the same author's AI design harness (ai-design-harness, style checker core, token engine and rules) by `scripts/sync-lint.mjs`. Distributed together with Kiln under the MIT license. Do not edit by hand; fix upstream and copy again.
