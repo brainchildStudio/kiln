@@ -11,8 +11,8 @@ import { NUMBER_STEPS, TYPE_STEPS } from '../lint/vendor/src/tokens/engine.ts'
 import type { StyleSamples } from './read'
 import { exportsOf, resolve, type StyleDials } from './style'
 
-export const CLUSTER = 0.02
-export const COLOR_TOL = 0.03
+export const CLUSTER = 0.015
+export const COLOR_TOL = 0.02
 export const MIN_SHARE = 0.02
 export const MAX_ROWS = 8
 
