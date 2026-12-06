@@ -15,11 +15,14 @@ import './theme.css'
 import './kit.css'
 import './wk.css'
 import { Frame, analysisOf } from './Frame'
-import { createExampleWork, importInto } from './example'
+import { createExampleWork, importInto, takeStyleRead } from './example'
 import { IMPORT_SOURCES, type ImportSource } from './benches'
 import { ImportSheet, type ImageInput, type ImportInput, type Prefill } from './ImportSheet'
 import { imageProblem, readDataUrl } from './image'
-import { usePasteImport } from './paste'
+import { useDropImport, usePasteImport } from './paste'
+import { StyleReadCard } from './StyleReadCard'
+import { readStyle, type StyleRead, type StyleSamples } from '../profile/read'
+import type { StyleOverrides } from '../profile/style'
 import { Right, type Tab } from './Panels'
 import { measureViewOf, type Theme } from './measureView'
 import type { AuditReport } from '../preview/measure'
@@ -95,6 +98,7 @@ export function Wk({ id }: { id: string }) {
   const [delTarget, setDelTarget] = useState<Version | null>(null)
   const [draftDials, setDraftDials] = useState<StyleDials | null>(null)
   const [styleSaving, setStyleSaving] = useState(false)
+  const [readCard, setReadCard] = useState<StyleRead | null>(null)
   const [parse, setParse] = useState<{ id: string; err: string | null } | null>(null)
   const [canvasRef, canvasW] = useCanvasWidth()
   const [tasks, setTasks] = useState<Task[]>([])
@@ -251,7 +255,8 @@ export function Wk({ id }: { id: string }) {
     startTask({ prompt: t('im.imgPrompt'), refs: [i.ref], agents: i.agents, target: DEFAULT_TARGET, origin: 'image', name: i.name })
   }
   // 어디서든 붙여넣기: 입력칸에 초점이 없을 때 그림은 이미지 길로, 코드는 가져오기 시트로(확인 뒤에 저장)
-  usePasteImport(!importOpen && !composer && !exTarget && !fireOpen && !delTarget, async (p, files) => {
+  // 어디서든 붙여넣기, 끌어 놓기: 입력칸에 초점이 없을 때 그림은 이미지 길로, 코드는 가져오기 시트로(확인 뒤에 저장)
+  const onPasted = async (p: Parameters<Parameters<typeof usePasteImport>[1]>[0], files: File[]) => {
     if (p.kind === 'code') {
       setPrefill({ code: p.code, lang: p.lang })
       setImportSrc('code')
@@ -262,7 +267,10 @@ export function Wk({ id }: { id: string }) {
     setPrefill({ image: await readDataUrl(f) })
     setImportSrc('image')
     setImportOpen(true)
-  })
+  }
+  const importIdle = !importOpen && !composer && !exTarget && !fireOpen && !delTarget
+  usePasteImport(importIdle, onPasted)
+  useDropImport(importIdle, onPasted, () => setFailMsg(t('dnd.big')))
   const askAgain = (k: Task) => {
     if (k.agents.some((p) => !hasKey[p])) return goKeys()
     launch(k)
@@ -416,6 +424,27 @@ export function Wk({ id }: { id: string }) {
       setStyleSaving(false)
     }
   })
+  // 읽은 스타일 적용: 다이얼 저장 뒤 이 프로젝트의 작업을 새 기준으로 다시 점검한다(카드, 그림 시트 공용)
+  const applyRead = async (o: StyleOverrides) => {
+    if (!project) return
+    setStyleSaving(true)
+    try {
+      const next = await saveDials(project, { ...style.dials, ...o })
+      await restyleProject(next)
+      setProject(next)
+      setVersions(await listVersions(id))
+      setReadCard(null)
+      setImportOpen(false)
+      setPrefill(undefined)
+    } finally {
+      setStyleSaving(false)
+    }
+  }
+  // 방금 가져온 작업이 처음 그려지면 그 값에서 스타일을 읽는다
+  useEffect(() => setReadCard(null), [id])
+  const onStyleRead = (s: StyleSamples) => {
+    if (takeStyleRead(id)) setReadCard(readStyle(s))
+  }
   const dropVersion = guard(async () => {
     if (!work || !delTarget) return
     const r = await removeVersion(work, versions, delTarget.id)
@@ -694,6 +723,11 @@ export function Wk({ id }: { id: string }) {
         ) : (
         <main className="k-canvas" aria-label={t('wk.canvas')} ref={canvasRef}>
           {taskOfWork?.status === 'run' && <TaskRunning task={taskOfWork} again onStop={() => stopTask(taskOfWork.id)} />}
+          {readCard && (
+            <div className="k-sr-wrap">
+              <StyleReadCard read={readCard} source="code" busy={styleSaving} onApply={() => guard(() => applyRead(readCard.overrides))()} onDismiss={() => setReadCard(null)} />
+            </div>
+          )}
           <div className="k-scroll">
             <div className="k-frames" style={{ zoom, gap: GAP }}>
               {shown.map((v) => (
@@ -725,7 +759,7 @@ export function Wk({ id }: { id: string }) {
                     )}
                   </div>
                   <div className="k-frame">
-                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} measured={v.id === cur.id ? measure?.pins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab('check'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
+                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} onStyleRead={v.id === cur.id ? onStyleRead : undefined} measured={v.id === cur.id ? measure?.pins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab('check'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
                   </div>
                 </section>
               ))}
@@ -790,7 +824,7 @@ export function Wk({ id }: { id: string }) {
           {t('sb.preview')} <span className="k-m">{wOf(cur.id)}</span>
         </StatusItem>
       </StatusBar>
-      {importOpen && <ImportSheet initial={importSrc} prefill={prefill} has={hasKey} busy={importing} onClose={() => (setImportOpen(false), setPrefill(undefined))} onImport={doImport} onImage={startImage} />}
+      {importOpen && <ImportSheet initial={importSrc} prefill={prefill} has={hasKey} onApplyStyle={applyRead} busy={importing} onClose={() => (setImportOpen(false), setPrefill(undefined))} onImport={doImport} onImage={startImage} />}
       {exTarget && <ExceptionSheet target={exTarget} sameRule={cur.violations.filter((f) => f.ruleId === exTarget.ruleId).length} onClose={() => setExTarget(null)} onSubmit={except} />}
       {fireOpen && <FireSheet workName={work.name} cur={cur} busy={saving} onClose={() => setFireOpen(false)} onFire={fire} />}
       {delTarget && <DeleteVersionSheet version={delTarget} onClose={() => setDelTarget(null)} onDelete={dropVersion} />}

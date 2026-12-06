@@ -3,7 +3,8 @@ import { t } from '../i18n'
 import { Link, navigate } from '../router'
 import { getKeys, getWork, listTasks, removeWork, type Project, type Provider, type Work } from '../store/db'
 import { openFindings } from '../store/exceptions'
-import { renameProject, stepsOf, styleOf } from '../store/projects'
+import { renameProject, saveDials, stepsOf, styleOf } from '../store/projects'
+import { restyleProject } from './restyle'
 import { renameWork } from '../store/works'
 import { benchOf } from './benches'
 import { curOf, duplicateWork, firedOf, loadRows, type Row } from './Hm'
@@ -14,7 +15,8 @@ import { DEFAULT_TARGET, newTask, onTasksChanged, runTask } from '../store/tasks
 import { fakeLanes, fixWith, makeWith } from './taskLanes'
 import { clearTaskDraft, loadTaskDraft, saveTaskDraft, type TaskDraft } from './Tk'
 import { imageProblem, readDataUrl } from './image'
-import { usePasteImport } from './paste'
+import { useDropImport, usePasteImport } from './paste'
+import type { StyleOverrides } from '../profile/style'
 import { Icon } from './icons'
 import { BrandLogo } from './BrandLogo'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
@@ -108,8 +110,8 @@ export function Pj({ id }: { id: string }) {
 
   const style = useMemo(() => styleOf(row?.project), [row?.project])
   const hasKey = { anthropic: fakeLanes() || !!keys.anthropic, openai: fakeLanes() || !!keys.openai }
-  // 어디서든 붙여넣기: 그림은 이미지 길로, 코드는 가져오기 시트로(확인 뒤에 저장)
-  usePasteImport(!sheet && !renP && !renW && !delW, async (pasted, files) => {
+  // 어디서든 붙여넣기, 끌어 놓기: 그림은 이미지 길로, 코드는 가져오기 시트로(확인 뒤에 저장)
+  const onPasted = async (pasted: Parameters<Parameters<typeof usePasteImport>[1]>[0], files: File[]) => {
     setImgFail('')
     if (pasted.kind === 'code') {
       setPrefill({ code: pasted.code, lang: pasted.lang })
@@ -121,7 +123,10 @@ export function Pj({ id }: { id: string }) {
     setPrefill({ image: await readDataUrl(f) })
     setSheetSrc('image')
     setSheet(true)
-  })
+  }
+  const importIdle = !sheet && !renP && !renW && !delW
+  usePasteImport(importIdle, onPasted)
+  useDropImport(importIdle, onPasted)
   // 그림으로 시작한 일의 첫 시안이 나오면 그 작업으로 옮겨 간다. 못 만들었으면 시트에 알린다
   useEffect(() => {
     if (!imgTask) return
@@ -186,6 +191,13 @@ export function Pj({ id }: { id: string }) {
       setBusy(false)
       setImgFail(t('im.imgFail'))
     })
+  }
+  // 그림에서 읽은 스타일을 키 없이 적용한다. 저장 뒤 이 프로젝트의 작업을 새 기준으로 다시 점검
+  const applyRead = async (o: StyleOverrides) => {
+    await restyleProject(await saveDials(p, { ...style.dials, ...o }))
+    await load()
+    setSheet(false)
+    setPrefill(undefined)
   }
   const recent = [...works].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8)
   const rules = moreRules ? style.rules : style.rules.slice(0, SHOW_RULES)
@@ -392,7 +404,7 @@ export function Pj({ id }: { id: string }) {
         <StatusItem icon="folder">{p.name}</StatusItem>
       </StatusBar>
 
-      {sheet && <ImportSheet initial={sheetSrc} prefill={prefill} has={hasKey} busy={busy} error={imgFail} onClose={() => (clearTaskDraft(), setSheet(false), setPrefill(undefined), setImgFail(''))} onImport={doImport} onImage={startImage} />}
+      {sheet && <ImportSheet initial={sheetSrc} prefill={prefill} has={hasKey} onApplyStyle={applyRead} busy={busy} error={imgFail} onClose={() => (clearTaskDraft(), setSheet(false), setPrefill(undefined), setImgFail(''))} onImport={doImport} onImage={startImage} />}
       {renP && (
         <div className="k-scrim">
           <form

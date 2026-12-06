@@ -580,3 +580,53 @@
   margin-bottom: 1.2px;
   flex: none;
 }
+
+/* 읽은 스타일 카드 */
+.kiln-app .k-sr {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.kiln-app .k-sr-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kiln-app .k-sr-head b {
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.kiln-app .k-sr-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kiln-app .k-sr-list li {
+  display: grid;
+  grid-template-columns: 48px 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.kiln-app .k-sr-list li.is-off {
+  opacity: 0.6;
+}
+.kiln-app .k-sr-k {
+  color: var(--tx-80);
+}
+.kiln-app .k-sr-v {
+  color: var(--tx-f0);
+}
+.kiln-app .k-sr-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

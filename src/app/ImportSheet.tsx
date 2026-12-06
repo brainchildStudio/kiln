@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { REF_IMAGE_TYPES, type Provider } from '../agent'
 import { t } from '../i18n'
 import type { Lang } from '../lint/analyze'
@@ -9,6 +9,10 @@ import { GeneratorError, cleanSource, codeFromZip } from './generator'
 import { detectLang, guessName } from '../store/works'
 import { imageProblem, readDataUrl } from './image'
 import { whoOf } from './Tk'
+import { readImageStyle } from './readImage'
+import { StyleReadCard } from './StyleReadCard'
+import type { StyleRead } from '../profile/read'
+import type { StyleOverrides } from '../profile/style'
 
 const LANGS: [Lang, string][] = [
   ['react', 'React + Tailwind'],
@@ -45,12 +49,33 @@ const pickOf = (a?: Provider[]): Pick => (a && a.length > 1 ? 'both' : (a?.[0] ?
 
 // SH-IM 시안 가져오기. 가져오는 길은 이미지, Figma 프레임, 생성기 결과, 코드 붙여넣기 순이고 이미지, 생성기 결과, 코드 붙여넣기가 동작한다.
 //  붙여 넣기 또는 파일 하나(.tsx .jsx .html), 종류는 자동 감지하고 손으로 바꿀 수 있다
-export function ImportSheet({ onClose, onImport, onImage, busy, error, initial = 'code', prefill, has }: { onClose: () => void; onImport: (i: ImportInput) => void; onImage: (i: ImageInput) => void; busy: boolean; error?: string; initial?: ImportSource['key']; prefill?: Prefill; has: Record<Provider, boolean> }) {
+export function ImportSheet({ onClose, onImport, onImage, busy, error, initial = 'code', prefill, has, onApplyStyle }: { onClose: () => void; onImport: (i: ImportInput) => void; onImage: (i: ImageInput) => void; busy: boolean; error?: string; initial?: ImportSource['key']; prefill?: Prefill; has: Record<Provider, boolean>; /** 그림에서 읽은 스타일을 키 없이 프로젝트에 적용한다 */ onApplyStyle?: (o: StyleOverrides) => Promise<void> }) {
   const [source, setSource] = useState<ImportSource['key']>(prefill?.image ? 'image' : prefill?.code ? 'code' : initial)
   const [image, setImage] = useState(prefill?.image ?? '')
-  const [imgErr, setImgErr] = useState<'type' | 'size' | ''>('')
+  const [imgErr, setImgErr] = useState<'type' | 'size' | 'apply' | ''>('')
   const [pick, setPick] = useState<Pick>(pickOf(prefill?.agents))
   const imgRef = useRef<HTMLInputElement>(null)
+  const [imgRead, setImgRead] = useState<StyleRead | null>(null)
+  const [applying, setApplying] = useState(false)
+  useEffect(() => {
+    let dead = false
+    setImgRead(null)
+    if (image) readImageStyle(image).then((r) => !dead && setImgRead(r))
+    return () => {
+      dead = true
+    }
+  }, [image])
+  const applyStyle = async () => {
+    if (!imgRead || !onApplyStyle) return
+    setApplying(true)
+    try {
+      await onApplyStyle(imgRead.overrides)
+    } catch {
+      setImgErr('apply')
+    } finally {
+      setApplying(false)
+    }
+  }
   const img = source === 'image'
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
@@ -151,9 +176,10 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
           <input className="k-input" aria-label={t('c.name')} value={name} placeholder={t('im.imgName')} onChange={(e) => setName(e.target.value)} />
         </label>
         <p className="k-hm-zip">{t('im.imgNote')}</p>
+        {imgRead && onApplyStyle && <StyleReadCard read={imgRead} source="image" busy={applying} onApply={applyStyle} onDismiss={() => setImgRead(null)} />}
         {imgErr && (
           <p className="k-hm-zip is-err" role="alert">
-            {imgErr === 'type' ? t('im.imgType') : t('im.imgBig')}
+            {imgErr === 'type' ? t('im.imgType') : imgErr === 'size' ? t('im.imgBig') : t('wk.actionFail')}
           </p>
         )}
         {error && (

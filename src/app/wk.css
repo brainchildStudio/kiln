@@ -1241,3 +1241,8 @@
   align-items: center;
   gap: 6px;
 }
+
+/* 가져온 직후 읽은 스타일 카드 */
+.k-wk .k-sr-wrap {
+  margin: 10px 12px 0;
+}

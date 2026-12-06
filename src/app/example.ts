@@ -26,5 +26,26 @@ export async function importInto(projectId: string, i: { name: string; lang: 're
   const { work } = await createWork({ projectId, ...i, analysis })
   const p = await getProject(projectId)
   if (p) await saveProject({ ...p, updatedAt: Date.now() })
+  markStyleRead(work.id)
   return work
+}
+
+const READ_FLAG = 'kiln:style-read:'
+/** 방금 가져온 작업이라 처음 그려질 때 스타일을 읽는다는 표시(탭 안에서만 유지) */
+function markStyleRead(workId: string) {
+  try {
+    sessionStorage.setItem(READ_FLAG + workId, '1')
+  } catch {
+    /* 저장소 막힘: 카드만 안 뜸 */
+  }
+}
+/** 표시가 있으면 지우고 true */
+export function takeStyleRead(workId: string): boolean {
+  try {
+    if (!sessionStorage.getItem(READ_FLAG + workId)) return false
+    sessionStorage.removeItem(READ_FLAG + workId)
+    return true
+  } catch {
+    return false
+  }
 }
