@@ -705,7 +705,7 @@ export function Wk({ id }: { id: string }) {
         {pendingTask ? (
           <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} />
         ) : (
-        <Right note={taskOfWork && <TaskNote task={taskOfWork} onAsk={() => askAgain(taskOfWork)} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
       </div>
       <StatusBar

@@ -221,7 +221,8 @@ const noteText = (k: Task) =>
   k.note === 'interrupted' ? t('tk.noteInterrupted') : k.note === 'failed' ? t('tk.noteFailed', { why: errorLine((k.errorKind ?? 'network') as AgentErrorKind) }) : t('tk.noteBelow', { n: Math.max(0, k.target - k.score) })
 
 /** 점검 칸 위에 붙는 일의 상태. 점수와 목표, Needs you 안내, Ask again */
-export function TaskNote({ task, onAsk }: { task: Task; onAsk: () => void }) {
+/** inFoot 이면 Ask again 은 점검 칸 하단에 따로 있다 */
+export function TaskNote({ task, onAsk, inFoot }: { task: Task; onAsk: () => void; inFoot?: boolean }) {
   const need = task.status === 'needs'
   const both = task.agents.length > 1 && task.laneScores.anthropic !== undefined && task.laneScores.openai !== undefined
   return (
@@ -248,7 +249,7 @@ export function TaskNote({ task, onAsk }: { task: Task; onAsk: () => void }) {
       ) : (
         task.status === 'ready' && <p className="k-tk-sub">{t('tk.readyNote', { n: task.score })}</p>
       )}
-      {task.status !== 'run' && task.status !== 'fired' && (
+      {!inFoot && task.status !== 'run' && task.status !== 'fired' && (
         <Button block onClick={onAsk}>
           {t('tk.askAgain')}
         </Button>

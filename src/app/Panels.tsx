@@ -30,6 +30,8 @@ interface CheckProps {
   focus: number | null
   fix: FixInfo
   onFix: () => void
+  /** 일 맡기기의 Needs you 작업이면 하단에 Ask again 을 함께 둔다 */
+  onAsk?: () => void
   onFocus: (n: number) => void
   /** 위반 하나를 예외로 두는 시트를 연다 */
   onExcept: (f: Finding) => void
@@ -38,7 +40,7 @@ interface CheckProps {
   onOpenRule?: (id: string | undefined) => void
 }
 
-function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRule }: CheckProps) {
+function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule }: CheckProps) {
   const ro = cur.source === 'fired'
   const open = openFindings(cur)
   const excepted = exceptedFindings(cur)
@@ -161,6 +163,7 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
       </div>
       {!ro && (
         <div className="k-rfoot">
+          {onAsk && <Button onClick={onAsk}>{t('tk.askAgain')}</Button>}
           {fix.fixed > 0 ? (
             <>
               <span>

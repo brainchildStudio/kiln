@@ -5,9 +5,6 @@
   position: relative;
 }
 .k-wk .k-left .k-tk {
-  flex: 0 1 auto;
-  min-height: 170px;
-  max-height: 260px;
   display: flex;
   flex-direction: column;
 }
@@ -376,4 +373,30 @@
 }
 .k-tk-side {
   padding: 0 10px 8px;
+}
+
+/* 왼쪽 열은 넘치면 스크롤. 칸은 줄지 않고 레일만 제 높이 안에서 자체 스크롤 */
+.k-wk .k-left {
+  overflow-y: auto;
+}
+.k-wk .k-left > .k-panel {
+  flex: none;
+}
+.k-wk .k-left > .k-boards {
+  max-height: 240px;
+}
+.k-wk .k-left > .k-tk {
+  min-height: 120px;
+  max-height: 260px;
+}
+.k-wk .k-rfoot .k-btn + .k-btn {
+  margin-left: 0;
+}
+.k-tk-nm small .k-m {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-tk-nm small em {
+  flex: none;
 }
