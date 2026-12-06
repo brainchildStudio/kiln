@@ -1,5 +1,5 @@
 {
-  "rewrites": [{ "source": "/((?!assets/|preview/|.*\\.[A-Za-z0-9]+$).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|assets/|preview/|.*\\.[A-Za-z0-9]+$).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

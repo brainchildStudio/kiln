@@ -15,6 +15,7 @@
     "sync:lint": "node scripts/sync-lint.mjs"
   },
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
