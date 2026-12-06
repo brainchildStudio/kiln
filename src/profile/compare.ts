@@ -1,6 +1,8 @@
 // 사이트 값과 내 스타일 기준의 비교. 순수 계산만 둔다(측정은 미리보기 런타임, 화면은 app/Cmp.tsx).
 // 맞춤 판정:
-//   색       사이트 색을 OKLab 거리 CLUSTER 안에서 묶고(면적 가중), 내 팔레트(밝은 모드와 어두운 모드의 헥스 토큰) 중 가장 가까운 것과의 거리가 COLOR_TOL 이하면 맞음
+//   색       밝기(L)·채도(C)·색상각(ΔH) 차이를 칸마다 따로 본다(한 거리로 합치면 크림색이 회색에 묶임).
+//            사이트 색은 세 차이가 모두 CLUSTER 안이면 묶고(면적 가중), 내 팔레트(밝은 모드와 어두운 모드의 헥스 토큰) 중
+//            세 차이가 모두 COLOR_TOL 안인 것이 있으면 맞음. 가까운 토큰은 그 안에서, 없으면 OKLab 거리로 고른다
 //   모서리   값이 내 모서리 단계(0, 반경 절반, 반경, 1.5배, 2배, 알약)에 반올림해서 들어가면 맞음
 //   글자 크기 값이 내 글자 단계(TYPE_STEPS, 큰 숫자 단계는 내 크기 다이얼 배율)에 들어가면 맞음
 //   간격     값이 내 간격 단위(unit)의 배수이면 맞음
@@ -11,8 +13,10 @@ import { NUMBER_STEPS, TYPE_STEPS } from '../lint/vendor/src/tokens/engine.ts'
 import type { StyleSamples } from './read'
 import { exportsOf, resolve, type StyleDials } from './style'
 
-export const CLUSTER = 0.015
-export const COLOR_TOL = 0.02
+/** 칸별 허용 폭: l 밝기, c 채도, h 색상각 차이(ΔH, 채도를 곱한 길이라 무채색 근처에선 저절로 작다) */
+export interface ColorTol { l: number; c: number; h: number }
+export const CLUSTER: ColorTol = { l: 0.015, c: 0.006, h: 0.006 }
+export const COLOR_TOL: ColorTol = { l: 0.02, c: 0.008, h: 0.008 }
 export const MIN_SHARE = 0.02
 export const MAX_ROWS = 8
 
@@ -64,6 +68,14 @@ const lab = (hex: string): [number, number, number] => {
   return [o.l, o.c * Math.cos(h), o.c * Math.sin(h)]
 }
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+/** 두 OKLab 색의 밝기·채도·색상각 차이가 모두 허용 폭 안인지 */
+export function within(a: number[], b: number[], tol: ColorTol): boolean {
+  const dl = Math.abs(a[0] - b[0])
+  const dc = Math.abs(Math.hypot(a[1], a[2]) - Math.hypot(b[1], b[2]))
+  const dh = Math.sqrt(Math.max(0, (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 - dc * dc))
+  return dl <= tol.l && dc <= tol.c && dh <= tol.h
+}
+export const sameColor = (x: string, y: string, tol: ColorTol = COLOR_TOL) => within(lab(x), lab(y), tol)
 
 /** 내 팔레트: 밝은 모드와 어두운 모드의 헥스 토큰 */
 export function paletteOf(d: StyleDials, accent: string): { token: string; hex: string; theme: 'light' | 'dark'; lab: number[] }[] {
@@ -88,7 +100,7 @@ export function clusterColors(colors: StyleSamples['colors']): { rgb: [number, n
   const cs: { lab: number[]; sum: [number, number, number]; weight: number }[] = []
   for (const c of [...colors].filter((x) => x.weight > 0).sort((a, b) => b.weight - a.weight)) {
     const l = lab(hexOf(c.rgb))
-    const hit = cs.find((k) => dist(k.lab, l) <= CLUSTER)
+    const hit = cs.find((k) => within(k.lab, l, CLUSTER))
     if (hit) {
       hit.weight += c.weight
       for (let i = 0; i < 3; i++) hit.sum[i] += c.rgb[i] * c.weight
@@ -131,9 +143,11 @@ export function compareStyle(samples: StyleSamples, d: StyleDials, accent: strin
     clusterColors(samples.colors).map((c) => {
       const hex = hexOf(c.rgb)
       const l = lab(hex)
-      const best = pal.reduce((a, p) => (dist(p.lab, l) < dist(a.lab, l) ? p : a), pal[0])
+      const near = (ps: typeof pal) => ps.reduce((a, p) => (dist(p.lab, l) < dist(a.lab, l) ? p : a), ps[0])
+      const fits = pal.filter((p) => within(p.lab, l, COLOR_TOL))
+      const best = near(fits.length ? fits : pal)
       const dd = dist(best.lab, l)
-      return { w: c.weight, make: (share: number): ColorRow => ({ hex, share, match: dd <= COLOR_TOL, token: best.token, tokenHex: best.hex, dist: dd, theme: best.theme }) }
+      return { w: c.weight, make: (share: number): ColorRow => ({ hex, share, match: fits.length > 0, token: best.token, tokenHex: best.hex, dist: dd, theme: best.theme }) }
     }),
   )
   const rs = radiusSteps(d)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { clusterColors, compareStyle, fixesOf, fontSteps, hexOf, paletteOf, radiusSteps } from './compare'
+import { CLUSTER, clusterColors, compareStyle, fixesOf, fontSteps, hexOf, paletteOf, radiusSteps, sameColor } from './compare'
 import { defaultDials } from './style'
 import type { StyleSamples } from './read'
 
@@ -23,6 +23,23 @@ describe('팔레트와 색 묶기', () => {
     ])
     expect(out).toHaveLength(2)
     expect(out[0].weight).toBe(15)
+  })
+  test('크림색과 밝기가 같은 회색은 다른 색으로 둔다', () => {
+    expect(sameColor('#F5F0E6', '#F0F0F0')).toBe(false)
+    expect(sameColor('#FAF7F0', '#FAFAFA')).toBe(false)
+    expect(sameColor('#F5F0E6', '#F0F0F0', CLUSTER)).toBe(false)
+    const out = clusterColors([
+      { rgb: rgbOf('#F0F0F0'), weight: 10 },
+      { rgb: rgbOf('#F5F0E6'), weight: 5 },
+    ])
+    expect(out).toHaveLength(2)
+  })
+  test('밝기만 조금 다른 회색, 같은 계열 크림색은 같은 색으로 본다', () => {
+    expect(sameColor('#F0F0F0', '#F2F2F2')).toBe(true)
+    expect(sameColor('#F5F0E6', '#F6F1E7')).toBe(true)
+  })
+  test('채도가 같아도 색상이 다르면 다른 색', () => {
+    expect(sameColor('#E6F0F5', '#F5F0E6')).toBe(false)
   })
 })
 
