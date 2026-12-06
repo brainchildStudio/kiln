@@ -199,3 +199,12 @@
 - 되먹임 프롬프트에 처음 요청 문장을 「덧붙일 말」로 넣어 의도를 잃지 않게 한다.
 - 실행 중에는 `Task.rounds`(레인별 차례)를 저장해 레일과 진행 표시가 「고치는 중 1/2」를 보여 준다. 끝나면 비우고 `Task.fixes`(레인별 고친 횟수)를 남겨 점검 칸 안내에 쓴다. DB 스키마 변경 없음(선택 칸).
 - 확인 `.omc/m3-loop/shoot.mjs`(가짜 레인, 커밋 안 함): GPT 83점 → 1번 고쳐 100점, Ready.
+
+## 12-06 3D·아이콘 작업대 뺌
+
+- 사용자 결정: 3D와 아이콘은 킬른 목표(AI 쓰는 디자이너를 위한 시안 점검, 다듬기, 굽기)와 거리가 있어 별도 프로젝트(clay-studio)로 보존하고 여기서는 뺐다. 남는 작업대는 화면 하나.
+- 코드는 git 기록에서 되살린다. 기준 커밋 `1a8d4be`(이 항목을 쓰기 직전 HEAD) 의 `src/bench3d/`, `src/icon/`, `src/studio/`, `src/app/Wk3.tsx`, `Wk3Parts.tsx`, `Wi.tsx`, `Viewport3d.tsx`, `ViewGizmo.tsx`, `BenchSeg.tsx`, `wk3.css`, `wi.css`, `ws.css`, `src/store/bench3d.ts`, `src/store/icon.ts`, `public/samples/3d/`, `scripts/shrink-glb.py`, `sample-icons.py`, `fix-sheen-color.py`.
+- 지운 것: 위 전부. 스튜디오 때 남겼던 아이콘 전용 공용(`src/studio/apply.ts`, `export.ts`, `render/color.ts`, `render/shapes.tsx`)도 쓰는 곳이 없어져 같이 지웠다. 의존성 `three`, `@react-three/fiber`, `@react-three/drei`, `@types/three` 제거. 쓰이지 않게 된 i18n 키 316개(ko, en 같은 집합).
+- 작업대 선택 UI: 상단 「화면 / 3D / 아이콘」 탭(`BenchSeg`)은 통째로 없앴다. 프로젝트 화면(`Pj.tsx`)은 「작업대 고르기」 제목과 3D, 아이콘 카드를 빼고 화면 카드 하나만 둔다. `benches.ts` 는 화면 항목만 남는다.
+- 이미 저장된 3d, icon 작업: 지우지 않는다. `Bench` 타입, `SceneRec`, `DocRec`, DB 스키마와 마이그레이션은 그대로. 홈과 프로젝트 첫 화면 목록에서만 조용히 빼고(`Hm.tsx` loadRows 가 화면 작업만 남김), 옛 주소 `/w/<id>` 는 그 프로젝트 첫 화면으로 보낸다(`App.tsx`). 화면이 아닌 작업은 모두 같은 처리.
+- 백업: 내보내기에는 장면, 3D 파일, 문서가 그대로 들어간다. 불러올 때 아이콘 문서(brand)도 스튜디오처럼 본문을 읽지 않고 받아 두기만 한다(`backup-parse.ts`, 오류 없음). 장면 본문, 3D 파일(glb 머리 확인)은 모양 검사를 그대로 둔다. 백업 형식 버전은 그대로 3.

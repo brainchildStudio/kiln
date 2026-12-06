@@ -5,9 +5,7 @@ import { getKeys, getWork, removeWork, type Project, type Provider, type Work } 
 import { openFindings } from '../store/exceptions'
 import { renameProject, stepsOf, styleOf } from '../store/projects'
 import { renameWork } from '../store/works'
-import { createWork3d, duplicateWork3d } from '../store/bench3d'
-import { createWorkIcon, duplicateWorkIcon } from '../store/icon'
-import { BENCHES, benchOf } from './benches'
+import { benchOf } from './benches'
 import { curOf, duplicateWork, firedOf, loadRows, type Row } from './Hm'
 import { importInto } from './example'
 import { ImportSheet, type ImportInput } from './ImportSheet'
@@ -117,9 +115,8 @@ export function Pj({ id }: { id: string }) {
   const { project: p, works } = row
   const screens = works.filter((w) => w.bench === 'screen')
   const bakedWorks = works.filter((w) => firedOf(row.vs.get(w.id)).length > 0)
-  const works3d = works.filter((w) => w.bench === '3d')
-  const worksIcon = works.filter((w) => w.bench === 'icon')
   const latest = screens[0]
+  const b = benchOf('screen')
   const doImport = async (i: ImportInput) => {
     setBusy(true)
     try {
@@ -147,158 +144,50 @@ export function Pj({ id }: { id: string }) {
               {t('c.rename')}
             </Button>
           </div>
-          <div className="k-sec k-hm-sec">
-            <Icon name="grid" size="s" />
-            {t('pj.pick')}
-            <span className="k-pj-secr">{t('pj.pickNote')}</span>
-          </div>
           <div className="k-pj-benches">
-            {BENCHES.map((b) =>
-              b.key === '3d' ? (
-                <section key={b.key} className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
-                  <div className="k-pj-bt">
-                    <span className="k-pj-gl">
-                      <Icon name={b.icon} />
-                    </span>
-                    <h3>{b.label}</h3>
-                    <span className="k-pj-chip is-ok">
-                      <Dot sev="ok" />
-                      {t('pj.available')}
-                    </span>
-                  </div>
-                  <p>{b.blurb}</p>
-                  <div className="k-pj-imp" aria-label={t('pj.canImport')}>
-                    <span className="k-pj-chip is-soon">{t('pj.img3d')}</span>
-                    <span className="k-pj-chip">{t('pj.file3d')}</span>
-                    <span className="k-pj-chip is-soon">{t('src.generator')}</span>
-                  </div>
-                  <div className="k-pj-bf">
-                    <span className="k-pj-stat">
-                      <b className="k-m">{works3d.length}</b>{t('hm.unitWork')}
-                    </span>
-                    <Button
-                      small
-                      icon="plus"
-                      onClick={async () => {
-                        navigate(`/w/${(await createWork3d(p.id)).id}`)
-                      }}
-                    >
-                      {t('pj.new3d')}
-                    </Button>
-                    <Button small variant="primary" disabled={!works3d[0]} onClick={() => works3d[0] && navigate(`/w/${works3d[0].id}`)}>
-                      {t('pj.openBtn')}
-                    </Button>
-                  </div>
-                </section>
-              ) : b.key === 'icon' ? (
-                <section key={b.key} className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
-                  <div className="k-pj-bt">
-                    <span className="k-pj-gl">
-                      <Icon name={b.icon} />
-                    </span>
-                    <h3>{b.label}</h3>
-                    <span className="k-pj-chip is-ok">
-                      <Dot sev="ok" />
-                      {t('pj.available')}
-                    </span>
-                  </div>
-                  <p>{b.blurb}</p>
-                  <div className="k-pj-imp" aria-label={t('pj.canMake')}>
-                    <span className="k-pj-chip">{t('pj.mark')}</span>
-                    <span className="k-pj-chip">{t('pj.logoVar')}</span>
-                    <span className="k-pj-chip">{t('pj.appIcon')}</span>
-                    <span className="k-pj-chip">{t('pj.favicon')}</span>
-                  </div>
-                  <div className="k-pj-bf">
-                    <span className="k-pj-stat">
-                      <b className="k-m">{worksIcon.length}</b>{t('hm.unitWork')}
-                    </span>
-                    <Button
-                      small
-                      icon="plus"
-                      data-testid="new-icon"
-                      onClick={async () => {
-                        navigate(`/w/${(await createWorkIcon(p.id)).id}`)
-                      }}
-                    >
-                      {t('pj.newIcon')}
-                    </Button>
-                    <Button small variant="primary" disabled={!worksIcon[0]} onClick={() => worksIcon[0] && navigate(`/w/${worksIcon[0].id}`)}>
-                      {t('pj.openBtn')}
-                    </Button>
-                  </div>
-                </section>
-              ) : b.ready ? (
-                <section key={b.key} className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
-                  <div className="k-pj-bt">
-                    <span className="k-pj-gl">
-                      <Icon name={b.icon} />
-                    </span>
-                    <h3>{b.label}</h3>
-                    <span className="k-pj-chip is-ok">
-                      <Dot sev="ok" />
-                      {t('pj.available')}
-                    </span>
-                  </div>
-                  <p>{b.blurb}</p>
-                  <div className="k-pj-imp" aria-label={t('pj.canImport')}>
-                    <span className="k-pj-chip is-soon">{t('src.image')}</span>
-                    <span className="k-pj-chip is-soon">{t('src.figma')}</span>
-                    <span className="k-pj-chip is-soon">{t('src.generator')}</span>
-                    <span className="k-pj-chip">{t('src.code')}</span>
-                  </div>
-                  <div className="k-pj-mini" aria-hidden>
-                    {screens.slice(0, 2).map((w) => {
-                      const cur = curOf(w, row.vs)
-                      return cur ? (
-                        <div key={w.id} className="k-pj-mcell">
-                          <Thumb lang={cur.lang} code={cur.code} scale={0.26} label={false} />
-                        </div>
-                      ) : null
-                    })}
-                  </div>
-                  <div className="k-pj-bf">
-                    <span className="k-pj-stat">
-                      <b className="k-m">{screens.length}</b>{t('hm.unitDraft')}
-                    </span>
-                    <span className="k-pj-stat">
-                      <b className="k-m">{bakedWorks.length}</b>{t('hm.baked')}
-                    </span>
-                    <Button small onClick={() => setSheet(true)}>
-                      {t('pj.importDraft')}
-                    </Button>
-                    <Button small variant="primary" disabled={!latest} onClick={() => latest && navigate(`/w/${latest.id}`)}>
-                      {t('pj.openBtn')}
-                    </Button>
-                  </div>
-                </section>
-              ) : (
-                <section key={b.key} className="k-pj-bench-card is-soon" aria-label={t('pj.benchSoon', { name: b.label })}>
-                  <div className="k-pj-bt">
-                    <span className="k-pj-gl">
-                      <Icon name={b.icon} />
-                    </span>
-                    <h3>{b.label}</h3>
-                    <span className="k-pj-chip is-soon">{t('c.soon')}</span>
-                  </div>
-                  <p>{b.blurb}</p>
-                  <div className="k-pj-imp">
-                    <small>{t('pj.uses')}</small>
-                    {b.uses.map((u) => (
-                      <span key={u} className="k-pj-chip">
-                        {u}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="k-pj-bf">
-                    <span className="k-pj-nobake">{t('pj.placeholder')}</span>
-                    <Button small disabled>
-                      {t('pj.openBtn')}
-                    </Button>
-                  </div>
-                </section>
-              ),
-            )}
+            <section className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
+              <div className="k-pj-bt">
+                <span className="k-pj-gl">
+                  <Icon name={b.icon} />
+                </span>
+                <h3>{b.label}</h3>
+                <span className="k-pj-chip is-ok">
+                  <Dot sev="ok" />
+                  {t('pj.available')}
+                </span>
+              </div>
+              <p>{b.blurb}</p>
+              <div className="k-pj-imp" aria-label={t('pj.canImport')}>
+                <span className="k-pj-chip is-soon">{t('src.image')}</span>
+                <span className="k-pj-chip is-soon">{t('src.figma')}</span>
+                <span className="k-pj-chip is-soon">{t('src.generator')}</span>
+                <span className="k-pj-chip">{t('src.code')}</span>
+              </div>
+              <div className="k-pj-mini" aria-hidden>
+                {screens.slice(0, 2).map((w) => {
+                  const cur = curOf(w, row.vs)
+                  return cur ? (
+                    <div key={w.id} className="k-pj-mcell">
+                      <Thumb lang={cur.lang} code={cur.code} scale={0.26} label={false} />
+                    </div>
+                  ) : null
+                })}
+              </div>
+              <div className="k-pj-bf">
+                <span className="k-pj-stat">
+                  <b className="k-m">{screens.length}</b>{t('hm.unitDraft')}
+                </span>
+                <span className="k-pj-stat">
+                  <b className="k-m">{bakedWorks.length}</b>{t('hm.baked')}
+                </span>
+                <Button small onClick={() => setSheet(true)}>
+                  {t('pj.importDraft')}
+                </Button>
+                <Button small variant="primary" disabled={!latest} onClick={() => latest && navigate(`/w/${latest.id}`)}>
+                  {t('pj.openBtn')}
+                </Button>
+              </div>
+            </section>
           </div>
           <div className="k-sec k-hm-sec">
             <Icon name="clock" size="s" />
@@ -365,7 +254,7 @@ export function Pj({ id }: { id: string }) {
                           type="button"
                           role="menuitem"
                           onClick={async () => {
-                            await (w.bench === '3d' ? duplicateWork3d(w) : w.bench === 'icon' ? duplicateWorkIcon(w) : duplicateWork(w))
+                            await duplicateWork(w)
                             await load()
                           }}
                         >
@@ -394,8 +283,8 @@ export function Pj({ id }: { id: string }) {
           </div>
           <Panel title={t('pj.csp')} icon="sliders" className="k-hm-card2">
             <div className="k-pj-sw2" aria-label={t('pj.color')}>
-              {style.colors.map((c) => (
-                <i key={c} style={{ background: c }} title={c} />
+              {style.colors.map((c, i) => (
+                <i key={i} style={{ background: c }} title={c} />
               ))}
             </div>
             <div className="k-pj-sub">

@@ -61,7 +61,7 @@ export interface Project {
   updatedAt: number
 }
 
-/** 3D 작업대의 장면. 작업(bench 3d) 하나에 한 칸. 장면 모양은 src/bench3d/scene.ts */
+/** 3D 작업대의 장면. 작업(bench 3d) 하나에 한 칸. 장면 본문은 뺀 3D 작업대 것이라 모양을 읽지 않고 그대로 둔다 */
 export interface SceneRec {
   workId: string
   /** SceneState 그대로(저장소는 모양을 모른다) */
@@ -73,7 +73,7 @@ export interface SceneRec {
   updatedAt: number
 }
 
-/** 스튜디오 작업대의 문서. 작업(bench studio) 하나에 한 칸. SNS 카드 묶음 또는 인쇄물 한 건. 본문 모양은 src/studio/model.ts */
+/** 스튜디오 작업대의 문서. 작업(bench studio) 하나에 한 칸. SNS 카드 묶음 또는 인쇄물 한 건. 본문은 뺀 작업대 것이라 모양을 읽지 않고 그대로 둔다 */
 export interface DocRec {
   workId: string
   kind: 'sns' | 'print' | 'brand'

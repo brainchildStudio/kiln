@@ -16,8 +16,6 @@ export interface BenchInfo {
 // 문구는 언어가 바뀔 때 따라가도록 getter 로 둔다
 export const BENCHES: BenchInfo[] = [
   { key: 'screen', get label() { return t('bench.screen') }, icon: 'phone', ready: true, get blurb() { return t('bench.screen.blurb') }, uses: [] },
-  { key: '3d', get label() { return t('bench.3d') }, icon: 'cube', ready: true, get blurb() { return t('bench.3d.blurb') }, get uses() { return [t('bench.use.color'), t('bench.use.bg')] } },
-  { key: 'icon', get label() { return t('bench.icon') }, icon: 'shapes', ready: true, get blurb() { return t('bench.icon.blurb') }, get uses() { return [t('bench.use.color'), t('bench.use.type')] } },
 ]
 
 export interface ImportSource {

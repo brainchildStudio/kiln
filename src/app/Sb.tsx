@@ -1,4 +1,4 @@
-// 스타일 기준 화면(/p/:id/style). 프로젝트 프로필 한 벌을 적는다. 강조색은 굽기 파일의 스타일 기준과 3D 작업대 배경 색에 반영된다.
+// 스타일 기준 화면(/p/:id/style). 프로젝트 프로필 한 벌을 적는다. 강조색은 굽기 파일의 스타일 기준에 반영된다.
 // 팀 스튜디오의 프로필 화면은 단계형이었으나 킬른 시안 결(어두운 도구형, 왼쪽 메뉴 + 가운데 편집 + 오른쪽 미리보기)에 맞춰 한 화면에 모았다.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLang, t } from '../i18n'
@@ -274,8 +274,8 @@ export function Sb({ id }: { id: string }) {
           </Panel>
           <Panel title={t('pj.csp')} icon="sliders" className="k-hm-card2">
             <div className="k-pj-sw2" aria-label={t('pj.color')}>
-              {style.colors.map((c) => (
-                <i key={c} style={{ background: c }} title={c} />
+              {style.colors.map((c, i) => (
+                <i key={i} style={{ background: c }} title={c} />
               ))}
             </div>
             <div className="k-pj-sub">

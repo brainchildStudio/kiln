@@ -17,7 +17,6 @@ import './wk.css'
 import { Frame, analysisOf } from './Frame'
 import { createExampleWork, importInto } from './example'
 import { IMPORT_SOURCES } from './benches'
-import { BenchSeg } from './BenchSeg'
 import { ImportSheet, type ImportInput } from './ImportSheet'
 import { Right, type Tab } from './Panels'
 import { Icon, type IconName } from './icons'
@@ -455,7 +454,6 @@ export function Wk({ id }: { id: string }) {
           </Link>
         )}
         <i className="k-topsep">/</i>
-        <BenchSeg projectId={project?.id} current="screen" />
         <ol className="k-steps" aria-label={t('wk.steps')}>
           {STEPS().map((s, i) => (
             <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>

@@ -122,9 +122,7 @@ describe('백업 내보내기와 가져오기', () => {
     await rejects((b) => (b.projects[0].dials = { hue: 400 }), /hue/)
     await rejects((b) => (b.projects[0].dials = { zoom: 1 }), /zoom/)
     await rejects((b) => (b.docs[1].workId = 'nope'), /속한 studio 작업/)
-    await rejects((b) => (b.docs[0].body.mark = 'A B'), /마크 값/)
-    await rejects((b) => (b.docs[0].body.sizes = [7]), /PNG 크기/)
-    await rejects((b) => (b.docs[0].workId = 'w3'), /속한 아이콘 작업/)
+    await rejects((b) => (b.docs[0].workId = 'w3'), /속한 icon 작업/)
     await rejects((b) => (b.version = 2), /아이콘 문서가 들어갈 수 없음/)
   })
 

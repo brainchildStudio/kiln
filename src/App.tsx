@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLang } from './i18n'
 import { navigate, usePath } from './router'
 import { getWork } from './store/db'
@@ -13,41 +13,23 @@ import { IaBoard } from './design/IaBoard'
 import { FlowBoard } from './design/FlowBoard'
 import { WIRES } from './wire/registry'
 
-// 3D 작업대는 three, 아이콘은 그림 변환이 무거워 필요할 때만 불러온다
-const Wk3 = lazy(() => import('./app/Wk3').then((m) => ({ default: m.Wk3 })))
-const Wi = lazy(() => import('./app/Wi').then((m) => ({ default: m.Wi })))
-
-/** 작업의 작업대 종류에 따라 화면을 고른다 */
+/** 화면 작업만 연다. 뺀 작업대의 옛 작업 주소는 프로젝트 첫 화면으로 보낸다 */
 function WorkRoute({ id }: { id: string }) {
-  const [bench, setBench] = useState<string | null>(id === 'example' ? 'screen' : null)
+  const [ready, setReady] = useState(id === 'example')
   useEffect(() => {
     if (id === 'example') return
     let dead = false
     getWork(id).then((w) => {
       if (dead) return
-      // 뺀 스튜디오 작업(옛 데이터)은 열 화면이 없으니 프로젝트 첫 화면으로 보낸다
-      if (w?.bench === 'studio') navigate(`/p/${w.projectId}`, true)
-      else setBench(w?.bench ?? 'screen')
+      // 뺀 작업대(스튜디오, 3D, 아이콘)의 옛 작업은 열 화면이 없으니 프로젝트 첫 화면으로 보낸다
+      if (w && w.bench !== 'screen') navigate(`/p/${w.projectId}`, true)
+      else setReady(true)
     })
     return () => {
       dead = true
     }
   }, [id])
-  if (!bench) return <div className="kiln-app" aria-busy="true" />
-  if (bench === '3d') {
-    return (
-      <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
-        <Wk3 id={id} />
-      </Suspense>
-    )
-  }
-  if (bench === 'icon') {
-    return (
-      <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
-        <Wi id={id} />
-      </Suspense>
-    )
-  }
+  if (!ready) return <div className="kiln-app" aria-busy="true" />
   return <Wk id={id} />
 }
 

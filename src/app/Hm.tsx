@@ -50,8 +50,8 @@ export async function loadRows(): Promise<Row[]> {
   const vs = new Map(works.map((w, i) => [w.id, all[i]]))
   return projects
     .map((project) => {
-      // 뺀 스튜디오 작업대의 옛 작업은 목록에서 조용히 뺀다(저장소와 백업에는 그대로 남는다)
-      const mine = works.filter((w) => w.projectId === project.id && w.bench !== 'studio')
+      // 뺀 작업대(스튜디오, 3D, 아이콘)의 옛 작업은 목록에서 조용히 뺀다(저장소와 백업에는 그대로 남는다)
+      const mine = works.filter((w) => w.projectId === project.id && w.bench === 'screen')
       return { project, works: mine, vs, last: Math.max(project.updatedAt, ...mine.map((w) => w.updatedAt)) }
     })
     .sort((a, b) => b.last - a.last)
@@ -256,8 +256,8 @@ export function Hm() {
                 <small>{t('hm.styleOf', { name: styleOf(p).name })}</small>
               </div>
               <span className="k-pj-sw" aria-hidden>
-                {colors.map((c) => (
-                  <i key={c} style={{ background: c }} />
+                {colors.map((c, i) => (
+                  <i key={i} style={{ background: c }} />
                 ))}
               </span>
             </div>
