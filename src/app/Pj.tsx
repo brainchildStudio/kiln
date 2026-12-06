@@ -15,6 +15,7 @@ import { DEFAULT_TARGET, newTask, onTasksChanged, runTask } from '../store/tasks
 import { fakeLanes, fixWith, makeWith } from './taskLanes'
 import { clearTaskDraft, loadTaskDraft, saveTaskDraft, type TaskDraft } from './Tk'
 import { imageProblem, readDataUrl } from './image'
+import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import type { StyleOverrides } from '../profile/style'
 import { Icon } from './icons'
@@ -84,6 +85,7 @@ export function Pj({ id }: { id: string }) {
   const [sheetSrc, setSheetSrc] = useState<'code' | 'image'>('code')
   const [imgTask, setImgTask] = useState<string | null>(null)
   const [imgFail, setImgFail] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [menu, setMenu] = useState<string | null>(null)
   const [renP, setRenP] = useState(false)
@@ -113,6 +115,7 @@ export function Pj({ id }: { id: string }) {
   // 어디서든 붙여넣기, 끌어 놓기: 그림은 이미지 길로, 코드는 가져오기 시트로(확인 뒤에 저장)
   const onPasted = async (pasted: Parameters<Parameters<typeof usePasteImport>[1]>[0], files: File[]) => {
     setImgFail('')
+    setNotice('')
     if (pasted.kind === 'code') {
       setPrefill({ code: pasted.code, lang: pasted.lang })
       setSheetSrc('code')
@@ -126,7 +129,7 @@ export function Pj({ id }: { id: string }) {
   }
   const importIdle = !sheet && !renP && !renW && !delW
   usePasteImport(importIdle, onPasted)
-  useDropImport(importIdle, onPasted)
+  const dragging = useDropImport(importIdle, onPasted, () => setNotice(t('dnd.big')))
   // 그림으로 시작한 일의 첫 시안이 나오면 그 작업으로 옮겨 간다. 못 만들었으면 시트에 알린다
   useEffect(() => {
     if (!imgTask) return
@@ -208,6 +211,11 @@ export function Pj({ id }: { id: string }) {
         <PjRail p={p} active="overview" />
 
         <main className="k-panel k-hm-center">
+          {notice && (
+            <p className="k-hm-zip is-err" role="alert">
+              {notice}
+            </p>
+          )}
           <div className="k-hm-head">
             <h1>
               {p.name}
@@ -404,6 +412,7 @@ export function Pj({ id }: { id: string }) {
         <StatusItem icon="folder">{p.name}</StatusItem>
       </StatusBar>
 
+      {dragging && <DropOverlay />}
       {sheet && <ImportSheet initial={sheetSrc} prefill={prefill} has={hasKey} onApplyStyle={applyRead} busy={busy} error={imgFail} onClose={() => (clearTaskDraft(), setSheet(false), setPrefill(undefined), setImgFail(''))} onImport={doImport} onImage={startImage} />}
       {renP && (
         <div className="k-scrim">

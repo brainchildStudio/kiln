@@ -630,3 +630,37 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* 파일 끌어 놓기 안내 */
+.kiln-app .k-dropov {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: #0a0a0acc;
+  animation: k-dropov-in 0.12s ease-out;
+}
+.kiln-app .k-dropov > div {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 28px 40px;
+  border: 2px dashed var(--tx-80);
+  border-radius: var(--r-xl);
+  color: var(--tx-f0);
+}
+.kiln-app .k-dropov small {
+  color: var(--tx-80);
+}
+@keyframes k-dropov-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kiln-app .k-dropov {
+    animation: none;
+  }
+}

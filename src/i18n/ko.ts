@@ -620,4 +620,6 @@ export const ko = {
   'sr.ev.unit.found': '간격 {n}개 중 {fit}% 가 {unit}px 의 배수',
   'sr.ev.unit.none': '간격 값이 적어 읽지 않음',
   'dnd.big': '1MB 이하의 코드 파일만 가져올 수 있음',
+  'dnd.drop': '여기에 놓아 가져오기',
+  'dnd.dropSub': '그림 또는 코드 파일(.tsx .jsx .html)',
 } as const

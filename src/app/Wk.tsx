@@ -19,6 +19,7 @@ import { createExampleWork, importInto, takeStyleRead } from './example'
 import { IMPORT_SOURCES, type ImportSource } from './benches'
 import { ImportSheet, type ImageInput, type ImportInput, type Prefill } from './ImportSheet'
 import { imageProblem, readDataUrl } from './image'
+import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import { StyleReadCard } from './StyleReadCard'
 import { readStyle, type StyleRead, type StyleSamples } from '../profile/read'
@@ -270,7 +271,7 @@ export function Wk({ id }: { id: string }) {
   }
   const importIdle = !importOpen && !composer && !exTarget && !fireOpen && !delTarget
   usePasteImport(importIdle, onPasted)
-  useDropImport(importIdle, onPasted, () => setFailMsg(t('dnd.big')))
+  const dragging = useDropImport(importIdle, onPasted, () => setFailMsg(t('dnd.big')))
   const askAgain = (k: Task) => {
     if (k.agents.some((p) => !hasKey[p])) return goKeys()
     launch(k)
@@ -824,6 +825,7 @@ export function Wk({ id }: { id: string }) {
           {t('sb.preview')} <span className="k-m">{wOf(cur.id)}</span>
         </StatusItem>
       </StatusBar>
+      {dragging && <DropOverlay />}
       {importOpen && <ImportSheet initial={importSrc} prefill={prefill} has={hasKey} onApplyStyle={applyRead} busy={importing} onClose={() => (setImportOpen(false), setPrefill(undefined))} onImport={doImport} onImage={startImage} />}
       {exTarget && <ExceptionSheet target={exTarget} sameRule={cur.violations.filter((f) => f.ruleId === exTarget.ruleId).length} onClose={() => setExTarget(null)} onSubmit={except} />}
       {fireOpen && <FireSheet workName={work.name} cur={cur} busy={saving} onClose={() => setFireOpen(false)} onFire={fire} />}

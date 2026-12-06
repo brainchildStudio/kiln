@@ -622,4 +622,6 @@ export const en: Record<keyof typeof ko, string> = {
   'sr.ev.unit.found': '{fit}% of {n} spacing values are multiples of {unit}px',
   'sr.ev.unit.none': 'Too few spacing values, so not read',
   'dnd.big': 'Only code files up to 1MB can be imported',
+  'dnd.drop': 'Drop here to import',
+  'dnd.dropSub': 'Image or code file (.tsx .jsx .html)',
 }
