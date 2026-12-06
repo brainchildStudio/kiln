@@ -234,10 +234,12 @@ export function Hm() {
         )}
         {rows !== null && (
           <section className="k-home-rec" aria-label={recent.length ? t('home.recent') : t('home.example')}>
-            <div className="k-home-sech">
-              <h2>{recent.length ? t('home.recent') : t('home.example')}</h2>
-              {recent.length > 0 && <Link to="/projects">{t('home.all')}</Link>}
-            </div>
+            {recent.length > 0 && (
+              <div className="k-home-sech">
+                <h2>{t('home.recent')}</h2>
+                <Link to="/projects">{t('home.all')}</Link>
+              </div>
+            )}
             <ul className="k-home-grid">
               {recent.map((r) => {
                 const first = r.works[0]
