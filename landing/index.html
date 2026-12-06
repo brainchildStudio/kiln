@@ -1,6 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Hand a screen to Claude and GPT. Kiln checks every draft against your style guide and sends what’s off back to be fixed.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="GeistVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon-64.png" sizes="64x64" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#121110">
 <meta property="og:type" content="website">
@@ -15,6 +17,7 @@
 <script>/* 언어: 기본 영어, 고른 값은 기억. 그리기 전에 lang 부터 맞춤 */try{if(localStorage.getItem("kiln-lang")==="ko")document.documentElement.lang="ko"}catch(e){}</script>
 <style>
 @font-face{font-family:'Pretendard Variable';src:url(PretendardVariable.woff2) format('woff2-variations');font-weight:45 920;font-display:swap}
+@font-face{font-family:Geist;src:url(GeistVariable.woff2) format('woff2-variations');font-weight:100 900;font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0}
 /* --cw: 내비, 앱 창, 마감, 푸터가 같이 쓰는 폭 하나. 넓은 화면은 스크립트가 창 크기에 맞춰 px 로 덮어씀 */
 :root{--sans:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif;
@@ -53,6 +56,7 @@ main{position:relative;z-index:1}
 .hpill{display:inline-flex;gap:8px;align-items:center;background:var(--card);border-radius:99px;padding:6px 14px 6px 10px;font-size:13px;font-weight:600;color:var(--ink2);box-shadow:0 0 0 1px #f4efe826;margin-bottom:24px}
 .hpill i{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #de532033}
 h1{font-size:clamp(40px,6.6vw,84px);line-height:1.06;letter-spacing:-.04em;font-weight:750}
+h1,h2{font-family:Geist,var(--sans)}html[lang=en] h1{font-weight:640;letter-spacing:-.04em}html[lang=en] h2{font-weight:600;letter-spacing:-.03em}
 .hlead{max-width:560px;margin:22px auto 0;color:var(--mut);font-size:18px;line-height:1.65;text-wrap:balance}
 .hcta{display:flex;gap:10px;justify-content:center;margin-top:28px;flex-wrap:wrap}
 .hfine{margin-top:14px;font-size:13px;color:var(--faint)}
