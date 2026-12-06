@@ -2,11 +2,14 @@
 import type { ReactNode } from 'react'
 
 const P: Record<string, ReactNode> = {
+  // 브랜드 심볼(감김). 정본 시안 .omc/samples/brand-v2/favicon.svg, 선 굵기와 끝은 아이콘 기본값을 덮어씀
   kiln: (
-    <>
-      <path d="M2.5 13.5V7.5a5.5 5.5 0 0 1 11 0v6z" />
-      <path d="M6.2 13.5v-3a1.8 1.8 0 0 1 3.6 0v3" />
-    </>
+    <svg viewBox="0 0 64 64" width="16" height="16">
+      <g transform="translate(-4.57 -4.57) scale(1.1428)" strokeWidth="8" strokeLinecap="butt" strokeLinejoin="miter">
+        <path d="M8 60V32A24 24 0 0 1 56 32V56H40" />
+        <path d="M40 60V32A8 8 0 0 0 24 32V60" stroke="var(--accent)" />
+      </g>
+    </svg>
   ),
   check: <path d="M3.5 8.5l3 3 6-7" />,
   flame: <path d="M8 14c2.4 0 4.2-1.7 4.2-4 0-2-1.3-3-2-4.6-.3 1-.9 1.5-1.5 1.7.2-1.8-.4-3.8-2.1-5.1.2 2-2.8 3.7-2.8 7.2C3.8 12 5.6 14 8 14z" />,
