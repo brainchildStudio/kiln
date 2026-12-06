@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { REF_IMAGE_TYPES, type Provider } from '../agent'
-import { t } from '../i18n'
+import { t, type Key } from '../i18n'
 import type { Lang } from '../lint/analyze'
 import { Button } from './kit'
 import { Icon } from './icons'
@@ -42,6 +42,8 @@ export interface Prefill {
   name?: string
   agents?: Provider[]
 }
+
+const URL_ERRORS = ['bad-url', 'blocked', 'timeout', 'too-big', 'not-html', 'too-many-redirects', 'http-error', 'fetch-failed']
 
 type Pick = 'anthropic' | 'openai' | 'both'
 const PICKS: Record<Pick, Provider[]> = { anthropic: ['anthropic'], openai: ['openai'], both: ['anthropic', 'openai'] }
@@ -104,6 +106,28 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
   const gen = source === 'generator'
+  const web = source === 'url'
+  const [url, setUrl] = useState('')
+  const [urlErr, setUrlErr] = useState('')
+  const [fetching, setFetching] = useState(false)
+  // 주소의 페이지를 서버가 대신 받아 오면 HTML 작업으로 가져온다. 이름은 직접 쓴 것, 페이지 제목, 주소의 호스트 순
+  const goUrl = async () => {
+    const raw = url.trim()
+    if (!raw) return
+    setFetching(true)
+    setUrlErr('')
+    try {
+      const res = await fetch(`/api/page?url=${encodeURIComponent(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`)}`)
+      const j = (await res.json().catch(() => null)) as { html?: string; finalUrl?: string; title?: string; error?: string } | null
+      if (!res.ok || !j?.html) return setUrlErr(t(`im.urlErr.${j?.error && URL_ERRORS.includes(j.error) ? j.error : 'fetch-failed'}` as Key))
+      const host = new URL(j.finalUrl ?? raw).hostname
+      onImport({ lang: 'html', code: j.html, name: name.trim() || j.title || host })
+    } catch {
+      setUrlErr(t('im.urlErr.network'))
+    } finally {
+      setFetching(false)
+    }
+  }
   const [code, setCode] = useState(prefill?.code ?? '')
   const [lang, setLang] = useState<Lang | null>(prefill?.lang ?? (prefill?.code ? detectLang(prefill.code) : null))
   const [manual, setManual] = useState(false)
@@ -213,6 +237,26 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
         )}
         {missing.length > 0 && <p className="k-hm-zip is-err">{t('tk.keyMissing', { who: whoOf(missing) })}</p>}
           </>
+        ) : web ? (
+          <>
+        <label className="k-label">
+          <span className="k-hm-lab">
+            {t('src.url')}
+            <small>{t('im.urlSub')}</small>
+          </span>
+          <input className="k-input" type="url" inputMode="url" autoFocus spellCheck={false} aria-label={t('src.url')} value={url} placeholder="https://example.com" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && !fetching && goUrl()} />
+        </label>
+        <label className="k-label">
+          <span>{t('c.name')}</span>
+          <input className="k-input" aria-label={t('c.name')} value={name} placeholder={t('im.urlName')} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <p className="k-hm-zip">{t('im.urlNote')}</p>
+        {urlErr && (
+          <p className="k-hm-zip is-err" role="alert">
+            {urlErr}
+          </p>
+        )}
+          </>
         ) : (
           <>
         <div className="k-label">
@@ -268,8 +312,8 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
         </div>
           </>
         )}
-        {!img && note && <p className="k-hm-zip">{note}</p>}
-        {!img && err && (
+        {!img && !web && note && <p className="k-hm-zip">{note}</p>}
+        {!img && !web && err && (
           <p className="k-hm-zip is-err" role="alert">
             {err}
           </p>
@@ -279,6 +323,10 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
           {img ? (
             <Button variant="primary" disabled={!image || busy} onClick={() => onImage({ ref: image, agents, name: name.trim() || t('im.imgName') })}>
               {t('im.imgGo')}
+            </Button>
+          ) : web ? (
+            <Button variant="primary" disabled={!url.trim() || busy || fetching} onClick={goUrl}>
+              {fetching ? t('im.urlFetching') : busy ? t('wk.checking') : t('im.urlGo')}
             </Button>
           ) : (
             <Button variant="primary" disabled={!code.trim() || !lang || busy} onClick={() => onImport({ code: gen ? cleanSource(code) : code, lang: lang!, name: name.trim() || guess || t('im.untitled') })}>
