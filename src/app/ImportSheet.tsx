@@ -26,6 +26,8 @@ export interface ImportInput {
   name: string
   lang: Lang
   code: string
+  /** 주소로 가져왔을 때 그 주소 */
+  sourceUrl?: string
 }
 
 /** 그림으로 시안을 만들 때 넘기는 것 */

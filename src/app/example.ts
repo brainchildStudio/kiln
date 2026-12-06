@@ -21,7 +21,7 @@ export async function createExampleWork(projectId: string): Promise<Work> {
 }
 
 /** 붙여 넣은 코드를 프로젝트 안의 작업 하나로 만든다. 프로젝트도 방금 손댄 것으로 친다 */
-export async function importInto(projectId: string, i: { name: string; lang: 'react' | 'html'; code: string }): Promise<Work> {
+export async function importInto(projectId: string, i: { name: string; lang: 'react' | 'html'; code: string; sourceUrl?: string }): Promise<Work> {
   const analysis = await analyzeCode(i.lang, i.code, await cfgOf(projectId))
   const { work } = await createWork({ projectId, ...i, analysis })
   const p = await getProject(projectId)

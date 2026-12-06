@@ -17,7 +17,7 @@ export function normalizeUrl(raw: string): string | null {
   }
 }
 
-export type UrlImportResult = { ok: true; input: { name: string; lang: 'html'; code: string } } | { ok: false; error: string }
+export type UrlImportResult = { ok: true; input: { name: string; lang: 'html'; code: string; sourceUrl: string } } | { ok: false; error: string }
 
 /** 주소의 페이지를 서버가 대신 받아 와 HTML 작업 입력으로 만든다. 이름은 직접 쓴 것, 페이지 제목, 주소의 호스트 순. 실패는 안내 문구로 돌려준다 */
 export async function importFromUrl(raw: string, name = ''): Promise<UrlImportResult> {
@@ -28,7 +28,7 @@ export async function importFromUrl(raw: string, name = ''): Promise<UrlImportRe
     const j = (await res.json().catch(() => null)) as { html?: string; finalUrl?: string; title?: string; error?: string } | null
     if (!res.ok || !j?.html) return { ok: false, error: t(`im.urlErr.${j?.error && URL_ERRORS.includes(j.error) ? j.error : 'fetch-failed'}` as Key) }
     const host = new URL(j.finalUrl ?? url).hostname
-    return { ok: true, input: { lang: 'html', code: j.html, name: name.trim() || j.title || host } }
+    return { ok: true, input: { lang: 'html', code: j.html, sourceUrl: url, name: name.trim() || j.title || host } }
   } catch {
     return { ok: false, error: t('im.urlErr.network') }
   }

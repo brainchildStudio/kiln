@@ -95,7 +95,8 @@ function readProject(o: Obj, i: number): Project {
 
 function readWork(o: Obj, i: number, projects: Set<string>): Work {
   const L = nth(t('bk.work'), i)
-  only(o, ['id', 'projectId', 'bench', 'name', 'lang', 'currentId', 'example', 'createdAt', 'updatedAt'], L)
+  only(o, ['id', 'projectId', 'bench', 'name', 'lang', 'currentId', 'example', 'sourceUrl', 'createdAt', 'updatedAt'], L)
+  if (o.sourceUrl !== undefined && (typeof o.sourceUrl !== 'string' || o.sourceUrl.length > 2048)) fail(`${L}: ${t('bk.badValue')}`)
   if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt) || typeof o.example !== 'boolean') fail(`${L}: ${t('bk.badValue')}`)
   if (!BENCHES.includes(o.bench as Bench)) fail(`${L}: ${t('bk.benchKind')}`)
   if (o.lang !== 'react' && o.lang !== 'html') fail(`${L}: ${t('bk.codeKind')}`)

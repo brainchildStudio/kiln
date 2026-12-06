@@ -147,6 +147,8 @@ export interface Work {
   /** 지금 판 id */
   currentId: string
   example: boolean
+  /** 주소로 가져온 작업이면 그 주소(사이트 확인 비교의 다시 확인이 쓴다). 없어도 되는 칸 */
+  sourceUrl?: string
   createdAt: number
   updatedAt: number
 }

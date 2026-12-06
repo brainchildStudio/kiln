@@ -1,0 +1,91 @@
+import { describe, expect, test } from 'vitest'
+import { clusterColors, compareStyle, fixesOf, fontSteps, hexOf, paletteOf, radiusSteps } from './compare'
+import { defaultDials } from './style'
+import type { StyleSamples } from './read'
+
+const d = defaultDials('')
+const pal = paletteOf(d, '')
+const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
+
+const samples = (o: Partial<StyleSamples>): StyleSamples => ({ colors: [], radii: [], fonts: [], spacing: [], ...o })
+
+describe('팔레트와 색 묶기', () => {
+  test('내 팔레트는 밝은 모드와 어두운 모드의 헥스 토큰을 둔다', () => {
+    expect(pal.some((p) => p.theme === 'light')).toBe(true)
+    expect(pal.some((p) => p.theme === 'dark')).toBe(true)
+    expect(pal.every((p) => /^#[0-9A-F]{6}$/.test(p.hex))).toBe(true)
+  })
+  test('거의 같은 색은 한 무더기로 합친다', () => {
+    const out = clusterColors([
+      { rgb: [255, 255, 255], weight: 10 },
+      { rgb: [254, 254, 254], weight: 5 },
+      { rgb: [230, 80, 30], weight: 4 },
+    ])
+    expect(out).toHaveLength(2)
+    expect(out[0].weight).toBe(15)
+  })
+})
+
+describe('비교', () => {
+  test('내 팔레트의 색은 맞음, 먼 색은 다름과 가장 가까운 토큰', () => {
+    const mine = pal.find((p) => p.theme === 'light')!
+    const c = compareStyle(samples({ colors: [{ rgb: rgbOf(mine.hex), weight: 60 }, { rgb: [230, 80, 20], weight: 40 }] }), d, '')
+    expect(c.color.rows[0].match).toBe(true)
+    expect(c.color.rows[0].token).toBe(mine.token)
+    expect(c.color.rows[1].match).toBe(false)
+    expect(c.color.rows[1].token).toBeTruthy()
+    expect(c.color.ratio).toBeCloseTo(0.6, 5)
+  })
+  test('모서리: 내 단계에 든 값은 맞음, 아니면 가까운 단계로', () => {
+    const r = d.radius
+    const c = compareStyle(samples({ radii: [r, r, r, 5, 999] }), d, '')
+    const off = c.radius.rows.find((x) => !x.match)!
+    expect(radiusSteps(d)).toContain(off.snap)
+    expect(c.radius.rows.find((x) => x.value === r)!.match).toBe(true)
+    expect(c.radius.rows.find((x) => x.value === 999)!.match).toBe(true)
+  })
+  test('글자 크기는 글자 수 비중으로 센다', () => {
+    const c = compareStyle(samples({ fonts: [{ px: 16, weight: 70 }, { px: 15, weight: 30 }] }), d, '')
+    expect(c.font.ratio).toBeCloseTo(0.7, 5)
+    const bad = c.font.rows.find((x) => x.value === 15)!
+    expect([14, 16]).toContain(bad.snap)
+    expect(fontSteps(d)).toContain(bad.snap)
+  })
+  test('큰 숫자 단계는 내 크기 다이얼을 따른다', () => {
+    expect(fontSteps({ ...d, scale: 130 })).not.toEqual(fontSteps({ ...d, scale: 100 }))
+  })
+  test('간격은 단위의 배수가 맞음. 단위를 8 로 바꾸면 12 는 다름', () => {
+    const s = samples({ spacing: [8, 8, 12, 12, 12, 16] })
+    expect(compareStyle(s, d, '').space.off).toBe(0)
+    const c8 = compareStyle(s, { ...d, unit: 8 }, '')
+    expect(c8.space.rows.find((x) => x.value === 12)!.match).toBe(false)
+    expect(c8.space.rows.find((x) => x.value === 12)!.snap).toBe(16)
+  })
+  test('비중 2% 미만은 줄에서 빼고 남은 것으로 다시 나눈다', () => {
+    const c = compareStyle(samples({ spacing: [...Array(99).fill(8), 5] }), d, '')
+    expect(c.space.rows).toHaveLength(1)
+    expect(c.space.rows[0].share).toBe(1)
+  })
+  test('전체 점수는 값이 있는 칸 비율의 평균, 값이 하나도 없으면 null', () => {
+    expect(compareStyle(samples({}), d, '').score).toBeNull()
+    const c = compareStyle(samples({ radii: [d.radius], spacing: [8, 5] }), d, '')
+    // 모서리 100%, 간격 50%
+    expect(c.score).toBe(75)
+    expect(c.ok).toBe(2)
+    expect(c.off).toBe(1)
+  })
+})
+
+describe('고친 값 내보내기', () => {
+  test('다른 값만 대응표에 들고 CSS 는 내 토큰을 가리킨다', () => {
+    const c = compareStyle(samples({ radii: [d.radius, 5], spacing: [8, 5, 5], colors: [{ rgb: [230, 80, 20], weight: 1 }] }), d, '')
+    const f = fixesOf(c, d, '', 'https://example.com/')
+    expect(f.map.radius.map((x) => x.from)).toEqual([5])
+    expect(f.map.spacing[0]).toMatchObject({ from: 5 })
+    expect(f.map.colors).toHaveLength(1)
+    expect(f.css).toContain(':root {')
+    expect(f.css).toMatch(/--fix-color-e65014: var\(--[a-z0-9-]+\)/)
+    expect(JSON.parse(f.json).version).toBe(1)
+    expect(hexOf([1, 2, 3])).toBe('#010203')
+  })
+})
