@@ -9,6 +9,7 @@ import { Icon } from './icons'
 import { Button } from './kit'
 import { clusterPins, placePins } from './pins'
 import type { AuditItem, AuditReport } from '../preview/measure'
+import type { StyleSamples } from '../profile/read'
 import { itemKey, type Theme } from './measureView'
 
 interface Report {
@@ -37,6 +38,8 @@ interface Props {
   theme?: Theme
   /** 렌더 실측이 끝나면 알린다 */
   onAudit?: (r: AuditReport) => void
+  /** 처음 그려진 값에서 모은 스타일 측정값(문서마다 한 번) */
+  onStyleRead?: (s: StyleSamples) => void
   /** 캔버스에 속이 빈 핀으로 그릴 실측 항목과 점검 목록에서 고른 항목 */
   measured?: AuditItem[]
   measuredFocus?: string | null
@@ -46,7 +49,7 @@ interface Props {
 }
 
 // 샌드박스 iframe(allow-scripts 만, 부모 origin 접근 없음). 핀은 iframe 위에 겹친 층에 그린다
-export function Frame({ version, width, pins, focus, openRule, tokensCss, theme = 'light', onAudit, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
+export function Frame({ version, width, pins, focus, openRule, tokensCss, theme = 'light', onAudit, onStyleRead, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
   const [built, setBuilt] = useState<Built | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
@@ -84,6 +87,8 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, theme 
   useEffect(sendTheme, [theme])
   const onAuditRef = useRef(onAudit)
   onAuditRef.current = onAudit
+  const onStyleReadRef = useRef(onStyleRead)
+  onStyleReadRef.current = onStyleRead
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -96,6 +101,7 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, theme 
         const { type: _t, kiln: _k, ...r } = e.data
         onAuditRef.current?.(r as AuditReport)
       }
+      if (e.data.type === 'styleread') onStyleReadRef.current?.(e.data.samples as StyleSamples)
       if (e.data.type === 'rects') setReport({ rects: e.data.rects, height: e.data.height })
       else if (e.data.type === 'error') setRunError(e.data.message)
     }

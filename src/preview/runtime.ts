@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as jsxRuntime from 'react/jsx-runtime'
 import { createRoot } from 'react-dom/client'
 import { auditDom, parseRgb, type Rgba } from './measure'
+import { sampleStyle } from './styleSample'
 import { shimModules } from './shim'
 
 type Win = Window & { __KILN_JS?: string }
@@ -82,12 +83,18 @@ function resolveColor(css: string): Rgba | null {
   return out
 }
 let auditTimer = 0
+// 스타일 읽기용 측정은 문서마다 한 번만 보낸다(첫 실측과 같은 때, 값은 그려진 그대로)
+let styleSent = false
 function scheduleAudit() {
   window.clearTimeout(auditTimer)
   auditTimer = window.setTimeout(() => {
     const dark = document.documentElement.dataset.theme === 'dark'
     // 바탕이 투명하게 끝나면 밝은 모드는 흰 캔버스로 본다. 어두운 모드는 바탕을 알 수 없어 건너뛴다
     send({ type: 'audit', ...auditDom(document, { resolve: resolveColor, canvas: dark ? null : [255, 255, 255], theme: dark ? 'dark' : 'light' }) })
+    if (!styleSent) {
+      styleSent = true
+      send({ type: 'styleread', samples: sampleStyle(document, resolveColor) })
+    }
   }, 250)
 }
 
