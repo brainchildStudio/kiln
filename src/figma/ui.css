@@ -159,3 +159,4 @@ html.figma-light .spin .tr{stroke:#e4e4e4}
 @media (prefers-reduced-motion:reduce){.prog.is-wait i{animation:none;width:100%;opacity:.5}}
 .cap-note{color:var(--tx-98);font-size:11px;padding:0 2px}
 html.figma-light .tile.on{box-shadow:inset 0 0 0 1.5px var(--tx-f0);color:var(--tx-f0)}
+.bar .btn{flex:none;white-space:nowrap}.bar .t span{line-height:1.4}.chips .btn.sm{height:18px;padding:0 7px;font-size:11px}

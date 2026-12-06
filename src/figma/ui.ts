@@ -3,10 +3,10 @@
 import './ui.css'
 import { setLang, t } from '../i18n'
 import { compareStyle, paletteOf, pct, type CatKey, type ColorRow, type Compare, type NumRow } from '../profile/compare'
-import { idsForColor, samplesFromNodes, type FNode, type Refs } from '../profile/figmaSamples'
+import { colorsOfRow, samplesFromNodes, type FNode, type Refs } from '../profile/figmaSamples'
 import { defaultDials, type StyleDials } from '../profile/style'
 import { decodeStyle, encodeStyle } from '../profile/styleCode'
-import type { ToMain, ToUi } from './protocol'
+import type { FixItem, ToMain, ToUi } from './protocol'
 
 if (/^ko\b/i.test(navigator.language)) setLang('ko')
 
@@ -24,6 +24,8 @@ const S = {
   cat: null as CatKey | null,
   fold: false,
   picked: null as { key: string; count: number } | null,
+  fixing: false,
+  note: '',
 }
 
 const post = (m: ToMain) => parent.postMessage({ pluginMessage: m }, '*')
@@ -138,9 +140,35 @@ function idsOf(key: string): string[] {
   const res = S.result
   if (!res) return []
   const [cat, val] = key.split(':') as [CatKey, string]
-  if (cat === 'color') return idsForColor(val, res.cmp.color.rows.map((r) => r.hex), res.refs)
+  if (cat === 'color') return colorsOfRow(val, res.cmp.color.rows.map((r) => r.hex), res.refs).ids
   const m = cat === 'radius' ? res.refs.radius : cat === 'font' ? res.refs.font : res.refs.space
   return m[Number(val)] ?? []
+}
+
+/** 다른 값 줄 하나를 고치기 한 건으로. 알약 모서리처럼 단계로 옮길 수 없는 값은 null */
+function fixOf(key: string): FixItem | null {
+  const res = S.result
+  if (!res) return null
+  const [cat, val] = key.split(':') as [CatKey, string]
+  if (cat === 'color') {
+    const r = res.cmp.color.rows.find((x) => x.hex === val)
+    if (!r || r.match) return null
+    const { hexes, ids } = colorsOfRow(val, res.cmp.color.rows.map((x) => x.hex), res.refs)
+    return ids.length ? { kind: 'color', ids, from: hexes, to: r.tokenHex } : null
+  }
+  const r = (res.cmp[cat].rows as NumRow[]).find((x) => x.value === Number(val))
+  if (!r || r.match || r.value >= 999 || r.snap >= 999) return null
+  const ids = idsOf(key)
+  return ids.length ? { kind: cat, ids, from: r.value, to: r.snap } : null
+}
+const keysOf = (k: CatKey): string[] => (S.result ? (S.result.cmp[k].rows as (ColorRow | NumRow)[]).filter((r) => !r.match).map((r) => (k === 'color' ? `color:${(r as ColorRow).hex}` : `${k}:${(r as NumRow).value}`)) : [])
+
+function runFix(items: FixItem[]) {
+  if (!items.length || S.fixing) return
+  S.fixing = true
+  S.note = ''
+  post({ type: 'fix', items, done: t('fg.notify') })
+  render()
 }
 
 function catNote(c: Compare, k: CatKey) {
@@ -173,7 +201,7 @@ function resultView() {
   const okRows = S.fold ? rowsOf(true) : ''
   const fold = cat.ok ? `<button class="fold" data-act="fold" aria-expanded="${S.fold}"><span style="transform:rotate(${S.fold ? 0 : -90}deg);display:flex">${I.chev}</span>${S.fold ? t('fg.foldHide') : t('fg.foldShow', { n: cat.ok })}</button>` : ''
   const section = cat.rows.length
-    ? `<section class="sec"><header><h3>${t(`cmp.cat.${k}`)}</h3><span class="chips"><span class="chip ok">${t('cmp.ok', { n: cat.ok })}</span><span class="chip warn">${t('cmp.off', { n: cat.off })}</span></span><span class="note">${esc(catNote(c, k))}</span></header><ul>${offRows || (cat.off ? '' : `<li class="fold" style="cursor:default">${t('fg.allOk')}</li>`)}${okRows}</ul>${fold}</section>`
+    ? `<section class="sec"><header><h3>${t(`cmp.cat.${k}`)}</h3><span class="chips"><span class="chip ok">${t('cmp.ok', { n: cat.ok })}</span><span class="chip warn">${t('cmp.off', { n: cat.off })}</span>${keysOf(k).some((x) => fixOf(x)) ? `<button class="btn sm" data-act="fixall" ${S.fixing ? 'disabled' : ''}>${S.fixing ? t('fg.fixing') : t('fg.fixAll')}</button>` : ''}</span><span class="note">${esc(catNote(c, k))}</span></header><ul>${offRows || (cat.off ? '' : `<li class="fold" style="cursor:default">${t('fg.allOk')}</li>`)}${okRows}</ul>${fold}</section>`
     : `<section class="sec"><header><h3>${t(`cmp.cat.${k}`)}</h3><span class="note">${t('cmp.empty')}</span></header></section>`
   const tiles = CATS.map((key) => {
     const v = pct(c[key].ratio)
@@ -184,9 +212,10 @@ function resultView() {
     score === null
       ? `<div class="card topc"><div class="head3">${frameName()}<h2>${t('cmp.headNone')}</h2></div></div>`
       : `<div class="card topc">${ring(score)}<div class="head3">${frameName()}<h2>${t('cmp.head', { n: score })}</h2><p>${t('cmp.sum', { n: c.ok + c.off, m: c.ok })}</p></div></div>`
+  const one = S.picked ? fixOf(S.picked.key) : null
   const foot = S.picked
-    ? bar(t('fg.selected', { n: S.picked.count }), t('fg.selectedSub'), `<button class="btn sm" data-act="back">${t('fg.back')}</button>`)
-    : bar(t('fg.frames', { n: S.names.length }), res.capped ? t('fg.capped', { n: res.count }) : t('fg.read', { n: res.count }), `<button class="btn sm" data-act="refresh">${t('cmp.recheck')}</button>`)
+    ? bar(t('fg.selected', { n: S.picked.count }), t('fg.selectedSub'), `${one ? `<button class="btn sm prim" data-act="fixone" ${S.fixing ? 'disabled' : ''}>${S.fixing ? t('fg.fixing') : t('fg.fixOne')}</button>` : ''}<button class="btn sm" data-act="back" style="margin-left:${one ? '0' : 'auto'}">${t('fg.back')}</button>`)
+    : bar(t('fg.frames', { n: S.names.length }), S.note || (res.capped ? t('fg.capped', { n: res.count }) : t('fg.read', { n: res.count })), `<button class="btn sm" data-act="refresh">${t('cmp.recheck')}</button>`)
   return `${topbar()}<div class="body scroll">${head}<ul class="tiles" aria-label="${t('cmp.tiles')}">${tiles}</ul>${section}</div>${foot}`
 }
 
@@ -250,6 +279,11 @@ app.addEventListener('click', (e) => {
     render()
   } else if (act === 'back') back()
   else if (act === 'refresh') post({ type: 'refresh' })
+  else if (act === 'fixall') runFix(keysOf(S.cat ?? 'color').map(fixOf).filter((x): x is FixItem => !!x))
+  else if (act === 'fixone' && S.picked) {
+    const it = fixOf(S.picked.key)
+    if (it) runFix([it])
+  }
 })
 
 function back() {
@@ -258,6 +292,7 @@ function back() {
   render()
 }
 
+let noteTimer = 0
 window.onmessage = (e: MessageEvent) => {
   const m = (e.data as { pluginMessage?: ToUi }).pluginMessage
   if (!m) return
@@ -276,6 +311,15 @@ window.onmessage = (e: MessageEvent) => {
     recompute()
   } else if (m.type === 'selected') {
     if (S.picked) S.picked.count = m.count
+  } else if (m.type === 'fixed') {
+    S.fixing = false
+    S.picked = null
+    S.note = [m.changed ? t('fg.fixedN', { n: m.changed }) : t('fg.fixedNone'), m.skipped ? t('fg.fixedSkip', { n: m.skipped }) : ''].filter(Boolean).join('. ')
+    clearTimeout(noteTimer)
+    noteTimer = window.setTimeout(() => {
+      S.note = ''
+      render()
+    }, 6000)
   }
   render()
 }

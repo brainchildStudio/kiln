@@ -139,14 +139,19 @@ const labOf = (hex: string) => {
   return [o.l, o.c * Math.cos(h), o.c * Math.sin(h)]
 }
 
-/** 비교 줄의 색(묶음 평균)에 속한 레이어들. 각 원래 색을 가장 가까운 줄에 붙여 고른다 */
-export function idsForColor(rowHex: string, rowHexes: string[], refs: Refs): string[] {
+/** 비교 줄의 색(묶음 평균)에 속한 원래 색과 레이어들. 각 원래 색을 가장 가까운 줄에 붙여 고른다 */
+export function colorsOfRow(rowHex: string, rowHexes: string[], refs: Refs): { hexes: string[]; ids: string[] } {
   const rows = rowHexes.map((h) => ({ h, lab: labOf(h) }))
-  const out: string[] = []
+  const hexes: string[] = []
+  const ids: string[] = []
   for (const c of refs.colors) {
     const l = labOf(c.hex)
     const near = rows.reduce((a, r) => (Math.hypot(r.lab[0] - l[0], r.lab[1] - l[1], r.lab[2] - l[2]) < Math.hypot(a.lab[0] - l[0], a.lab[1] - l[1], a.lab[2] - l[2]) ? r : a), rows[0])
-    if (near && near.h === rowHex && within(near.lab, l, { l: CLUSTER.l * 2, c: CLUSTER.c * 2, h: CLUSTER.h * 2 })) out.push(...c.ids)
+    if (near && near.h === rowHex && within(near.lab, l, { l: CLUSTER.l * 2, c: CLUSTER.c * 2, h: CLUSTER.h * 2 })) {
+      hexes.push(c.hex)
+      ids.push(...c.ids)
+    }
   }
-  return [...new Set(out)]
+  return { hexes, ids: [...new Set(ids)] }
 }
+export const idsForColor = (rowHex: string, rowHexes: string[], refs: Refs) => colorsOfRow(rowHex, rowHexes, refs).ids

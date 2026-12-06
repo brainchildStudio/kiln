@@ -142,5 +142,7 @@ export async function fetchFigmaFrame(token: string, fileKey: string, nodeId: st
 /** 프레임 그림 하나를 폭 가득 보여 주는 최소 HTML */
 export function figmaHtml(name: string, src: string): string {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
-  return `<img src="${esc(src)}" alt="${esc(name)}" style="width:100%;display:block">`
+  // 임시 주소는 시간이 지나면 만료된다. 깨지면 이유와 다시 받는 법을 대신 보인다
+  const gone = src.startsWith('data:') ? '' : ` onerror="this.outerHTML='&lt;p style=&quot;margin:0;padding:48px 24px;font:14px/1.6 system-ui,sans-serif;color:#666;text-align:center&quot;&gt;${esc(esc(t('fg.imgExpired')))}&lt;/p&gt;'"`
+  return `<img src="${esc(src)}" alt="${esc(name)}" style="width:100%;display:block"${gone}>`
 }
