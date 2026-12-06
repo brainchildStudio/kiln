@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { Link, navigate } from '../router'
 import { analyzeCode, autofixCode } from '../lint/client'
 import type { Finding } from '../lint/analyze'
 import { sourceName, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
-import { getProject, getWork, listVersions, type ExceptionRec, type Project, type Version, type Work } from '../store/db'
+import { getProject, getWork, listVersions, type ExceptionRec, type Project, type Task, type Version, type Work } from '../store/db'
 import { colorsOf, ensureDefaultProject, saveDials, styleOf } from '../store/projects'
 import { profileOf } from '../profile/model'
 import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
@@ -24,9 +24,13 @@ import { Icon, type IconName } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScore } from './kit'
 import { ago } from './time'
 import { useLanes } from './useLanes'
+import { TaskComposer, TaskNote, TaskPending, TaskRail, TaskRunning, TaskSide } from './Tk'
+import { fakeLanes, makeWith } from './taskLanes'
+import { loadTasks, markFiredByWork, newTask, onTasksChanged, runTask } from '../store/tasks'
 import { useAnalysis } from './useLive'
 import { restyleProject } from './restyle'
 import { AgentsCard } from './Sy'
+import { RULES } from '../lint/vendor/rules/rules.ts'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
 const WIDTHS = [390, 768, 1280]
@@ -84,6 +88,12 @@ export function Wk({ id }: { id: string }) {
   const [styleSaving, setStyleSaving] = useState(false)
   const [parse, setParse] = useState<{ id: string; err: string | null } | null>(null)
   const [canvasRef, canvasW] = useCanvasWidth()
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [composer, setComposer] = useState(false)
+  const [selTask, setSelTask] = useState<string | null>(null)
+  const [now, setNow] = useState(Date.now())
+  const versionsRef = useRef<Version[]>([])
+  versionsRef.current = versions
 
   useEffect(() => {
     let dead = false
@@ -153,6 +163,73 @@ export function Wk({ id }: { id: string }) {
     }
   }
   const goKeys = () => navigate('/settings#keys', false, { from: `/w/${id}` })
+
+  // 작업 목록: 프로젝트의 일을 읽고, 일이 바뀌면 다시 읽는다. 다른 방문에서 돌던 일은 중단으로 돌린다
+  const projectId = work?.projectId
+  const refreshWork = useCallback(async () => {
+    const w = await getWork(id)
+    if (!w) return
+    setWork(w)
+    setVersions(await listVersions(id))
+    setView([w.currentId])
+    window.history.replaceState({}, '', `/w/${id}`)
+  }, [id])
+  useEffect(() => {
+    if (!projectId) return
+    let dead = false
+    const load = async () => {
+      const list = await loadTasks(projectId)
+      if (dead) return
+      setTasks(list)
+      const mine = list.find((k) => k.workId === id)
+      if (mine?.repId && mine.status !== 'run' && !versionsRef.current.some((v) => v.id === mine.repId)) refreshWork()
+    }
+    load()
+    const off = onTasksChanged(load)
+    return () => {
+      dead = true
+      off()
+    }
+  }, [projectId, id, refreshWork])
+  // 처음 시안이 나오면 그 작업으로 옮겨 간다
+  useEffect(() => {
+    const k = tasks.find((x) => x.id === selTask)
+    if (k?.workId) {
+      setSelTask(null)
+      navigate(`/w/${k.workId}`)
+    }
+  }, [tasks, selTask])
+  const running = tasks.some((k) => k.status === 'run')
+  useEffect(() => {
+    if (!running) return
+    const h = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(h)
+  }, [running])
+  const taskOfWork = tasks.find((k) => k.workId === id)
+  const pendingTask = tasks.find((k) => k.id === selTask)
+  const hasKey = { anthropic: fakeLanes() || !!lanes.keys.anthropic, openai: fakeLanes() || !!lanes.keys.openai }
+  const launch = (k: Task) => {
+    setTasks((ts) => [k, ...ts.filter((x) => x.id !== k.id)])
+    runTask(k, { make: makeWith(lanes.keys), analyze: (l, c) => analyzeCode(l, c, style.lintConfig) })
+  }
+  const startTask = (o: { prompt: string; refs: string[]; agents: Task['agents']; target: number }) => {
+    if (!work) return
+    if (o.agents.some((p) => !hasKey[p])) return goKeys()
+    const k = newTask({ projectId: work.projectId, ...o, fallbackName: t('im.untitled') })
+    setComposer(false)
+    setSelTask(k.id)
+    launch(k)
+  }
+  const askAgain = (k: Task) => {
+    if (k.agents.some((p) => !hasKey[p])) return goKeys()
+    launch(k)
+  }
+  const openTask = (k: Task) => {
+    setComposer(false)
+    if (!k.workId) return setSelTask(k.id)
+    setSelTask(null)
+    if (k.workId !== id) navigate(`/w/${k.workId}`)
+  }
 
   // 지금 판에서 자동 고침이 얼마나 먹는지 미리 계산해 버튼에 개수를 보여 준다
   useEffect(() => {
@@ -258,6 +335,7 @@ export function Wk({ id }: { id: string }) {
     try {
       const zip = buildZip({ workName: work.name, version: cur, versions, tokensCss: style.tokensCss, checkerCommit: checkerCommitOf(style.tokensCss), parts })
       const r = await fireVersion(work, cur)
+      await markFiredByWork(work.projectId, work.id)
       const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }))
       const a = document.createElement('a')
       a.href = url
@@ -435,7 +513,9 @@ export function Wk({ id }: { id: string }) {
         </div>
       </header>
       <div className="k-main">
+        {composer && <TaskComposer rules={RULES.length} has={hasKey} onStart={startTask} onClose={() => setComposer(false)} />}
         <aside className="k-left">
+          <TaskRail tasks={tasks} selId={selTask ?? taskOfWork?.id ?? null} now={now} onOpen={openTask} onNew={() => setComposer(!composer)} />
           <Panel title={t('wk.versions')} icon="layers" count={versions.length} className="k-boards">
             <div className="k-pb">
               <ul className="k-vlist">
@@ -551,7 +631,13 @@ export function Wk({ id }: { id: string }) {
             <AgentsCard dials={dials} />
           </Panel>
         </aside>
+        {pendingTask ? (
+          <main className="k-canvas k-panel" aria-label={t('wk.canvas')} ref={canvasRef}>
+            <TaskPending task={pendingTask} now={now} />
+          </main>
+        ) : (
         <main className="k-canvas" aria-label={t('wk.canvas')} ref={canvasRef}>
+          {taskOfWork?.status === 'run' && <TaskRunning task={taskOfWork} again />}
           <div className="k-scroll">
             <div className="k-frames" style={{ zoom, gap: GAP }}>
               {shown.map((v) => (
@@ -615,7 +701,12 @@ export function Wk({ id }: { id: string }) {
             </span>
           </div>
         </main>
-        <Right versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        )}
+        {pendingTask ? (
+          <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} />
+        ) : (
+        <Right note={taskOfWork && <TaskNote task={taskOfWork} onAsk={() => askAgain(taskOfWork)} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        )}
       </div>
       <StatusBar
         right={

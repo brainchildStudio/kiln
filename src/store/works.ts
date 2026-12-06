@@ -111,7 +111,7 @@ export async function removeVersion(work: Work, versions: Version[], id: string)
   if (!v) return { work, versions }
   if (isProtected(v)) throw new Error(t('wks.protected'))
   const moved = versions.filter((x) => x.parentId === id).map((x) => ({ ...x, parentId: v.parentId }))
-  const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? versions.find((x) => x.source === 'original')!.id) : work.currentId, updatedAt: Date.now() }
+  const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? versions.find((x) => x.source === 'original')?.id ?? versions.find((x) => x.id !== id)!.id) : work.currentId, updatedAt: Date.now() }
   await save(next, moved, [id])
   const rest = versions.filter((x) => x.id !== id).map((x) => moved.find((m) => m.id === x.id) ?? x)
   return { work: next, versions: rest }

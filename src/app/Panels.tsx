@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Finding } from '../lint/analyze'
 import type { ExceptionRec, Version } from '../store/db'
@@ -409,6 +409,9 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
 }
 
 interface RightProps extends CheckProps {
+  /** 일 맡기기로 만든 작업이면 점검 탭 위에 붙는 일의 상태 */
+  note?: ReactNode
+
   versions: Version[]
   lanes: ReturnType<typeof useLanes>
   onKeys: () => void
@@ -429,7 +432,7 @@ const TABS: { value: Tab; label: string; icon: 'checks' | 'sliders' | 'spark' | 
   { value: 'code', get label() { return t('hm.code') }, icon: 'code' },
 ]
 
-export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, ...c }: RightProps) {
+export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, note, ...c }: RightProps) {
   const n = openFindings(c.cur).length
   return (
     <Panel
@@ -448,6 +451,7 @@ export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, 
         </div>
       }
     >
+      {tab === 'check' && note && <div className="k-tk-side">{note}</div>}
       {tab === 'check' && <Check {...c} />}
       {tab === 'style' && <StyleTab {...styleTab} />}
       {tab === 'ai' && (

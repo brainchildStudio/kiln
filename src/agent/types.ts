@@ -18,6 +18,17 @@ export interface FixInput {
   onReceiving?: () => void
 }
 
+export interface MakeInput {
+  /** 사용자가 쓴 한 문장 */
+  prompt: string
+  lang: Lang
+  rules: Rule[]
+  /** 참고 이미지(data URL) */
+  refs?: string[]
+  signal?: AbortSignal
+  onReceiving?: () => void
+}
+
 export interface FixOutput {
   code: string
   model: string
@@ -40,6 +51,8 @@ export interface Agent {
   provider: Provider
   model: string
   fix(input: FixInput): Promise<FixOutput>
+  /** 한 문장에서 새 화면 코드를 만든다(일 맡기기) */
+  make(input: MakeInput): Promise<FixOutput>
   /** 가장 싼 호출(모델 목록)로 키가 먹히는지 본다. 실패는 AgentError */
   check(signal?: AbortSignal): Promise<void>
 }

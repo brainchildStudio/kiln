@@ -1,4 +1,4 @@
-// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오와 아이콘 문서(docs) 일곱 칸.
+// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오와 아이콘 문서(docs), 작업 목록(tasks) 여덟 칸.
 import { t } from '../i18n'
 import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
@@ -84,6 +84,37 @@ export interface DocRec {
   updatedAt: number
 }
 
+export type TaskStatus = 'run' | 'needs' | 'ready' | 'fired'
+/** needs 가 된 까닭: 목표에 못 미침, 중단됨, 모든 레인 실패 */
+export type TaskNote = 'below' | 'interrupted' | 'failed'
+
+/** 일 맡기기의 작업 한 건. 시안은 workId 의 작업 안에 판으로 쌓인다(첫 결과가 나오기 전에는 workId 가 없다) */
+export interface Task {
+  id: string
+  projectId: string
+  name: string
+  /** 사용자가 쓴 한 문장 */
+  prompt: string
+  /** 참고 이미지(data URL) */
+  refs: string[]
+  agents: Provider[]
+  target: number
+  status: TaskStatus
+  note?: TaskNote
+  /** note 가 failed 일 때의 오류 종류 */
+  errorKind?: string
+  workId: string | null
+  /** 대표 판 id */
+  repId: string | null
+  score: number
+  /** 레인별 점수(Both 일 때 비교용) */
+  laneScores: Partial<Record<Provider, number>>
+  /** 이번 실행을 시작한 때. 경과 시간의 기준 */
+  startedAt: number
+  createdAt: number
+  updatedAt: number
+}
+
 /** 가져온 3D 파일 한 개. 프로젝트별로 둔다 */
 export interface ModelRec {
   id: string
@@ -112,7 +143,7 @@ export interface Work {
 }
 
 const DB = 'kiln'
-const VER = 7
+const VER = 8
 export const DEFAULT_PROJECT_NAME = '내 첫 프로젝트'
 
 /** 저장소를 못 열 때의 오류. message 가 그대로 화면 안내가 된다 */
@@ -129,7 +160,7 @@ export function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB, VER)
     req.onupgradeneeded = (e) => {
       const db = req.result
-      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가, v5 에서 프로젝트에 profile 칸, v6 에서 스튜디오 문서 docs, v7 에서 프로젝트에 dials 칸)
+      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가, v5 에서 프로젝트에 profile 칸, v6 에서 스튜디오 문서 docs, v7 에서 프로젝트에 dials 칸, v8 에서 작업 목록 tasks)
       if (e.oldVersion < 1) {
         db.createObjectStore('works', { keyPath: 'id' })
         db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
@@ -140,6 +171,7 @@ export function open(): Promise<IDBDatabase> {
         db.createObjectStore('models', { keyPath: 'id' }).createIndex('projectId', 'projectId')
       }
       if (e.oldVersion < 6) db.createObjectStore('docs', { keyPath: 'workId' })
+      if (e.oldVersion < 8) db.createObjectStore('tasks', { keyPath: 'id' }).createIndex('projectId', 'projectId')
       if (e.oldVersion < 3) {
         const projects = db.createObjectStore('projects', { keyPath: 'id' })
         // 이미 있던 작업은 기본 프로젝트 하나에 넣는다. 작업이 없으면 프로젝트도 만들지 않는다
@@ -247,8 +279,10 @@ export async function removeProject(id: string): Promise<void> {
   const versions = (await Promise.all(works.map((w) => listVersions(w.id)))).flat()
   const db = await open()
   const models = await listModels(id)
-  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models', 'docs'], 'readwrite')
+  const tasks = await listTasks(id)
+  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models', 'docs', 'tasks'], 'readwrite')
   tx.objectStore('projects').delete(id)
+  for (const k of tasks) tx.objectStore('tasks').delete(k.id)
   for (const w of works) {
     tx.objectStore('works').delete(w.id)
     tx.objectStore('scenes').delete(w.id)
@@ -289,7 +323,8 @@ export async function removeWork(id: string): Promise<void> {
 /** 이 기기 데이터 전부 지우기. 저장한 키도 함께 지운다 */
 export async function clearAll(): Promise<void> {
   const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions', 'keys', 'scenes', 'models', 'docs'], 'readwrite')
+  const tx = db.transaction(['projects', 'works', 'versions', 'keys', 'scenes', 'models', 'docs', 'tasks'], 'readwrite')
+  tx.objectStore('tasks').clear()
   tx.objectStore('docs').clear()
   tx.objectStore('scenes').clear()
   tx.objectStore('models').clear()
@@ -346,6 +381,19 @@ export async function putDoc(rec: DocRec): Promise<void> {
   const db = await open()
   const tx = db.transaction('docs', 'readwrite')
   tx.objectStore('docs').put(rec)
+  await done(tx)
+}
+
+export async function listTasks(projectId: string): Promise<Task[]> {
+  const db = await open()
+  const all = await wrap<Task[]>(db.transaction('tasks').objectStore('tasks').index('projectId').getAll(projectId))
+  return all.sort((a, b) => b.startedAt - a.startedAt)
+}
+
+export async function putTask(task: Task): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('tasks', 'readwrite')
+  tx.objectStore('tasks').put(task)
   await done(tx)
 }
 

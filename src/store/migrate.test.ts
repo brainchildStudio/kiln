@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, test } from 'vitest'
 import { defaultProfile } from '../profile/model'
-import { getDoc, getKeys, getProject, getScene, getWork, listModels, listProjects, listVersions, listWorks, open, putDoc, putModel, putScene, removeModel, resetConnection } from './db'
+import { getDoc, getKeys, getProject, getScene, getWork, listModels, listProjects, listTasks, listVersions, listWorks, open, putDoc, putModel, putScene, removeModel, resetConnection } from './db'
 
 // v2 저장소(프로젝트 없음)를 손으로 만들고, v3 로 열었을 때 기존 데이터가 그대로 기본 프로젝트에 들어가는지 본다
 function seedV2(works: object[], versions: object[], keys: object[]) {
@@ -110,7 +110,7 @@ describe('v3 에서 v4 로 올리기', () => {
     await seedV3(project, work)
     resetConnection()
     const db = await open()
-    expect([...db.objectStoreNames].sort()).toEqual(['docs', 'keys', 'models', 'projects', 'scenes', 'versions', 'works'])
+    expect([...db.objectStoreNames].sort()).toEqual(['docs', 'keys', 'models', 'projects', 'scenes', 'tasks', 'versions', 'works'])
     expect((await getProject('p1'))!.name).toBe('내 프로젝트')
     // v5 로 함께 올라오며 프로필이 기본값으로 붙는다
     expect((await getProject('p1'))!.profile).toEqual(defaultProfile())
@@ -247,5 +247,46 @@ describe('v6 에서 v7 로 올리기', () => {
     expect(a.profile!.accent).toBe('#2563eb')
     expect(a.dials).toEqual({})
     expect((await getProject('b'))!.dials).toEqual({ radius: 12 })
+  })
+})
+
+// v7 저장소를 v8 로 올리면 tasks 칸이 생기고 기존 데이터는 그대로
+describe('v7 에서 v8 로 올리기', () => {
+  test('작업 목록 칸이 생기고 프로젝트는 그대로', async () => {
+    ;(await open()).close()
+    resetConnection()
+    await new Promise<void>((r) => {
+      const d = indexedDB.deleteDatabase('kiln')
+      d.onsuccess = () => r()
+    })
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('kiln', 7)
+      req.onupgradeneeded = () => {
+        const db = req.result
+        db.createObjectStore('works', { keyPath: 'id' })
+        db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
+        db.createObjectStore('keys', { keyPath: 'provider' })
+        db.createObjectStore('scenes', { keyPath: 'workId' })
+        db.createObjectStore('models', { keyPath: 'id' }).createIndex('projectId', 'projectId')
+        db.createObjectStore('docs', { keyPath: 'workId' })
+        db.createObjectStore('projects', { keyPath: 'id' })
+      }
+      req.onsuccess = () => {
+        const db = req.result
+        const tx = db.transaction('projects', 'readwrite')
+        tx.objectStore('projects').put({ id: 'a', name: 'A', style: { kind: 'default' }, profile: defaultProfile(), dials: {}, createdAt: 1, updatedAt: 2 })
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => reject(tx.error)
+      }
+      req.onerror = () => reject(req.error)
+    })
+    resetConnection()
+    const db = await open()
+    expect([...db.objectStoreNames]).toContain('tasks')
+    expect((await getProject('a'))!.name).toBe('A')
+    expect(await listTasks('a')).toEqual([])
   })
 })
