@@ -12,7 +12,8 @@
     "preview:build": "node scripts/build-preview.mjs",
     "predev": "node scripts/build-preview.mjs",
     "prebuild": "node scripts/build-preview.mjs",
-    "sync:lint": "node scripts/sync-lint.mjs"
+    "sync:lint": "node scripts/sync-lint.mjs",
+    "figma:build": "node scripts/build-figma.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
