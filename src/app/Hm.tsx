@@ -50,7 +50,8 @@ export async function loadRows(): Promise<Row[]> {
   const vs = new Map(works.map((w, i) => [w.id, all[i]]))
   return projects
     .map((project) => {
-      const mine = works.filter((w) => w.projectId === project.id)
+      // 뺀 스튜디오 작업대의 옛 작업은 목록에서 조용히 뺀다(저장소와 백업에는 그대로 남는다)
+      const mine = works.filter((w) => w.projectId === project.id && w.bench !== 'studio')
       return { project, works: mine, vs, last: Math.max(project.updatedAt, ...mine.map((w) => w.updatedAt)) }
     })
     .sort((a, b) => b.last - a.last)

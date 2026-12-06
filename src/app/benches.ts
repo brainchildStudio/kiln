@@ -18,7 +18,6 @@ export const BENCHES: BenchInfo[] = [
   { key: 'screen', get label() { return t('bench.screen') }, icon: 'phone', ready: true, get blurb() { return t('bench.screen.blurb') }, uses: [] },
   { key: '3d', get label() { return t('bench.3d') }, icon: 'cube', ready: true, get blurb() { return t('bench.3d.blurb') }, get uses() { return [t('bench.use.color'), t('bench.use.bg')] } },
   { key: 'icon', get label() { return t('bench.icon') }, icon: 'shapes', ready: true, get blurb() { return t('bench.icon.blurb') }, get uses() { return [t('bench.use.color'), t('bench.use.type')] } },
-  { key: 'studio', get label() { return t('bench.studio') }, icon: 'layout', ready: true, get blurb() { return t('bench.studio.blurb') }, get uses() { return [t('bench.use.color'), t('bench.use.type')] } },
 ]
 
 export interface ImportSource {

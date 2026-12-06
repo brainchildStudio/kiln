@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useLang } from './i18n'
-import { usePath } from './router'
+import { navigate, usePath } from './router'
 import { getWork } from './store/db'
 import { Home } from './Home'
 import { Hm } from './app/Hm'
@@ -13,9 +13,8 @@ import { IaBoard } from './design/IaBoard'
 import { FlowBoard } from './design/FlowBoard'
 import { WIRES } from './wire/registry'
 
-// 3D 작업대는 three, 스튜디오와 아이콘은 그림 변환이 무거워 필요할 때만 불러온다
+// 3D 작업대는 three, 아이콘은 그림 변환이 무거워 필요할 때만 불러온다
 const Wk3 = lazy(() => import('./app/Wk3').then((m) => ({ default: m.Wk3 })))
-const Ws = lazy(() => import('./app/Ws').then((m) => ({ default: m.Ws })))
 const Wi = lazy(() => import('./app/Wi').then((m) => ({ default: m.Wi })))
 
 /** 작업의 작업대 종류에 따라 화면을 고른다 */
@@ -24,7 +23,12 @@ function WorkRoute({ id }: { id: string }) {
   useEffect(() => {
     if (id === 'example') return
     let dead = false
-    getWork(id).then((w) => !dead && setBench(w?.bench ?? 'screen'))
+    getWork(id).then((w) => {
+      if (dead) return
+      // 뺀 스튜디오 작업(옛 데이터)은 열 화면이 없으니 프로젝트 첫 화면으로 보낸다
+      if (w?.bench === 'studio') navigate(`/p/${w.projectId}`, true)
+      else setBench(w?.bench ?? 'screen')
+    })
     return () => {
       dead = true
     }
@@ -34,13 +38,6 @@ function WorkRoute({ id }: { id: string }) {
     return (
       <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
         <Wk3 id={id} />
-      </Suspense>
-    )
-  }
-  if (bench === 'studio') {
-    return (
-      <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
-        <Ws id={id} />
       </Suspense>
     )
   }

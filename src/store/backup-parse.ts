@@ -1,7 +1,6 @@
 // 백업 JSON 의 형식과 검사. React, DOM, IndexedDB 를 쓰지 않는다. 팀 스튜디오(d13e689)의 backup-parse 를 킬른 저장소에 맞게 옮겼다.
 // 가져오기는 먼저 전부 검사한다. 하나라도 틀리면 던지고, 아무것도 쓰이지 않는다.
 import { validateIconBody } from '../icon/model'
-import { validateDocBody } from '../studio/model'
 import { migrateProfile, validateProfile } from '../profile/model'
 import { t } from '../i18n'
 import type { Bench, DocRec, Project, SceneRec, Source, Version, Work } from './db'
@@ -133,9 +132,10 @@ function readDoc(o: Obj, i: number, works: Work[], version: number): DocRec {
   if (o.kind !== 'sns' && o.kind !== 'print' && o.kind !== 'brand') fail(`${L}: ${t('bk.docKind')}`)
   if (o.kind === 'brand' && version < 3) fail(`${L}: ${t('bk.brandOld', { v: version })}`)
   const bench = o.kind === 'brand' ? 'icon' : 'studio'
-  if (!w || w.bench !== bench) fail(`${L}: ${t('bk.noBenchWork', { bench: t(bench === 'icon' ? 'bench.icon' : 'bench.studio') })}`)
+  if (!w || w.bench !== bench) fail(`${L}: ${t('bk.noBenchWork', { bench: bench === 'icon' ? t('bench.icon') : 'studio' })}`)
   if (!isObj(o.body)) fail(`${L}: ${t('bk.body')}`)
-  const bad = o.kind === 'brand' ? validateIconBody(o.body) : validateDocBody(o.kind as 'sns' | 'print', o.body)
+  // 뺀 스튜디오 문서(sns, print)는 본문을 읽지 않고 받아 두기만 한다
+  const bad = o.kind === 'brand' ? validateIconBody(o.body) : null
   if (bad) fail(`${L}: ${bad}`)
   if (!num(o.updatedAt) || (o.firedSig !== null && !str(o.firedSig))) fail(`${L}: ${t('bk.badValue')}`)
   return o as unknown as DocRec

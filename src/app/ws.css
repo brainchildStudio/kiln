@@ -1,41 +1,10 @@
 /*
- * 스튜디오 작업대. 루트는 <div className="kiln-app k-wk k-w3 k-ws">. 틀은 wk.css, 구역과 구분 버튼 모양은 wk3.css 를 그대로 쓰고,
- * 여기에는 스튜디오에만 있는 것(작업 목록 위 새 작업, 쪽 목록, 보드, 내보내기 무대, 인쇄 영역)만 둔다.
+ * 아이콘 작업대가 같이 쓰는 틀 규칙. 루트 클래스 k-ws 는 아이콘 작업대(Wi)에 남아 있다.
+ * 틀은 wk.css, 구역과 구분 버튼 모양은 wk3.css 를 그대로 쓰고, 여기에는 작업 목록 위 새 작업, 보드 스크롤, 내보내기 무대만 둔다.
  */
 .k-ws .ws-new {
   position: relative;
   padding: 0 10px 8px;
-}
-.k-ws .ws-newmenu {
-  position: absolute;
-  z-index: 8;
-  left: 10px;
-  right: 10px;
-  top: 100%;
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  border-radius: var(--r-l);
-  background: var(--ink-25);
-  box-shadow: inset 0 0 0 1px var(--line-12), 0 12px 28px #0008;
-}
-.k-ws .ws-newmenu button {
-  width: 100%;
-  display: grid;
-  gap: 1px;
-  padding: 7px 9px;
-  border: 0;
-  border-radius: var(--r-m);
-  background: none;
-  text-align: left;
-  font-size: var(--fs-sm);
-}
-.k-ws .ws-newmenu button:hover {
-  background: var(--line-05);
-}
-.k-ws .ws-newmenu small {
-  color: var(--tx-56);
-  font-size: var(--fs-2xs);
 }
 .k-ws .ws-dup {
   flex: none;
@@ -54,52 +23,6 @@
 .k-ws .ws-dup:focus-visible {
   opacity: 1;
 }
-.k-ws .ws-pages {
-  margin: 0;
-  padding: 0 6px 8px;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-  overflow: auto;
-}
-.k-ws .ws-pages button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 30px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-m);
-  background: none;
-  text-align: left;
-  font-size: var(--fs-sm);
-}
-.k-ws .ws-pages button:hover {
-  background: var(--line-05);
-}
-.k-ws .ws-pages button.is-on {
-  background: var(--ink-25);
-  box-shadow: inset 0 0 0 1px var(--line-12);
-  font-weight: 600;
-}
-.k-ws .ws-pages i {
-  width: 16px;
-  color: var(--tx-56);
-  font-style: normal;
-  font-size: var(--fs-2xs);
-}
-.k-ws .ws-pages small {
-  margin-left: auto;
-  color: var(--tx-56);
-  font-size: var(--fs-2xs);
-}
-.k-ws .ws-none {
-  padding: 8px;
-  color: var(--tx-56);
-  font-size: var(--fs-sm);
-}
-
 /* 보드 */
 .k-ws .ws-center {
   display: flex;
@@ -115,74 +38,17 @@
 .k-ws .k-note {
   padding: 6px 2px;
 }
-.k-ws .ws-board {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px 24px;
-  align-items: flex-start;
-  justify-content: center;
-}
-.k-ws .ws-board.is-print {
-  flex-direction: column;
-  align-items: center;
-}
-.k-ws .ws-sheet {
-  margin: 0;
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-}
-.k-ws .ws-pick {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: none;
-  border-radius: 4px;
-  text-align: left;
-  overflow: hidden;
-  cursor: pointer;
-}
-.k-ws .ws-sheet.is-on .ws-pick {
-  box-shadow: 0 0 0 2px var(--tx-98);
-}
-.k-ws .ws-sheet.is-ex .ws-pick {
-  opacity: 0.72;
-}
-.k-ws .ws-sheet figcaption {
-  display: flex;
-  gap: 8px;
-  color: var(--tx-80);
-  font-size: var(--fs-2xs);
-}
-.k-ws .ws-sheet figcaption em {
-  font-style: normal;
-  color: var(--tx-56);
-}
 .k-ws .ws-center .k3-vtool .t.is-on {
   color: var(--tx-98);
   background: var(--line-08);
 }
 
-/* 오른쪽 */
-.k-ws .ws-row {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  font-size: var(--fs-sm);
-}
-.k-ws .ws-row input {
-  margin-top: 2px;
-}
 .k-ws .ws-link {
   align-self: flex-start;
   font-size: var(--fs-sm);
   color: var(--tx-80);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.k-ws .ws-fields {
-  display: grid;
-  gap: 8px;
 }
 .k-ws .ws-field {
   display: grid;
@@ -196,11 +62,6 @@
   resize: vertical;
   min-height: 34px;
 }
-.k-ws .ws-btns {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
 .k-ws .ws-follow {
   box-shadow: inset 0 0 0 1px var(--line-18);
 }
@@ -211,19 +72,4 @@
   left: -20000px;
   top: 0;
   pointer-events: none;
-}
-.ws-printarea {
-  display: none;
-}
-@media print {
-  body > #root,
-  body > .kiln-app {
-    display: none !important;
-  }
-  .ws-printarea {
-    display: block;
-  }
-  .ws-printpage {
-    break-after: page;
-  }
 }

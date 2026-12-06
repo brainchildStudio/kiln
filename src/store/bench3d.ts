@@ -2,7 +2,6 @@
 import { t } from '../i18n'
 import { FIRST_SAMPLE_ID, resolveSampleId } from '../bench3d/devModels'
 import { DEFAULT_SIZE, DEFAULT_STATE, readState, type ExportSize, type SceneState } from '../bench3d/scene'
-import { createWorkStudio } from './studio'
 import { createWorkIcon } from './icon'
 import { getProject, getScene, listModels, listWorks, newId, putModel, putScene, removeModel, save, saveProject, type Bench, type ModelRec, type SceneRec, type Work } from './db'
 
@@ -54,7 +53,6 @@ export async function benchTarget(projectId: string, bench: Bench): Promise<stri
   const mine = (await listWorks()).filter((w) => w.projectId === projectId && w.bench === bench)
   if (mine[0]) return `/w/${mine[0].id}`
   if (bench === '3d') return `/w/${(await createWork3d(projectId)).id}`
-  if (bench === 'studio') return `/w/${(await createWorkStudio(projectId, 'sns')).id}`
   if (bench === 'icon') return `/w/${(await createWorkIcon(projectId)).id}`
   return null
 }

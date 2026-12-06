@@ -12,7 +12,7 @@ describe('i18n', () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(ko).sort())
   })
   test('두 언어의 {변수} 가 같다', () => {
-    for (const k of (Object.keys(ko) as (keyof typeof ko)[]).filter((x) => x !== 'time.date' && x !== 'sh2.date' && x !== 'sc.solve')) expect([k, vars(en[k])]).toEqual([k, vars(ko[k])])
+    for (const k of (Object.keys(ko) as (keyof typeof ko)[]).filter((x) => x !== 'time.date')) expect([k, vars(en[k])]).toEqual([k, vars(ko[k])])
   })
   test('em-dash 를 쓰지 않는다', () => {
     for (const d of [ko, en]) for (const v of Object.values(d)) expect(v).not.toContain(String.fromCharCode(0x2014))
