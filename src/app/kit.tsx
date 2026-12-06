@@ -1,5 +1,6 @@
 // 킬른 앱 공통 React 부품. 스타일은 kit.css. 클래스만 써도 되는 것은 부품을 만들지 않는다.
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { getLang, setLang, t, useLang } from '../i18n'
 import { Icon, type IconName } from './icons'
 
 type Sev = 'err' | 'warn' | 'ok'
@@ -64,7 +65,10 @@ export function StatusBar({ children, right }: { children: ReactNode; right?: Re
   return (
     <footer className="k-status" role="status">
       {children}
-      {right && <div className="k-rt">{right}</div>}
+      <div className="k-rt">
+        {right}
+        <LangToggle />
+      </div>
     </footer>
   )
 }
@@ -76,3 +80,18 @@ export const StatusItem = ({ icon, dot, children }: { icon?: IconName; dot?: Sev
   </span>
 )
 export const StatusSep = () => <i className="k-sp" />
+
+/** 바닥 막대 오른쪽 끝의 EN / KO 전환 */
+function LangToggle() {
+  useLang()
+  const cur = getLang()
+  return (
+    <span className="k-lang" role="group" aria-label={t('lang.label')}>
+      {(['en', 'ko'] as const).map((l) => (
+        <button key={l} type="button" lang={l} className={cur === l ? 'is-on' : ''} aria-pressed={cur === l} onClick={() => setLang(l)}>
+          {l.toUpperCase()}
+        </button>
+      ))}
+    </span>
+  )
+}

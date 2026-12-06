@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // 스튜디오 내보내기: 화면에 그려 둔 종이(DOM)를 PNG 로 바꾸고, 여럿이면 zip 으로 묶는다.
 // 변환은 html-to-image(작고 의존이 없음, DOM 그대로 SVG 로 감싸 그림으로 굽는 방식)를 쓰고, 무거우니 처음 쓸 때 불러온다.
 // 3D 작업대의 내보내기는 캔버스를 읽는 방식이라 DOM 을 그릴 수 없어 겹치지 않는다. zip 은 3D 쪽과 같은 fflate 를 쓴다.
@@ -8,7 +9,7 @@ export async function elementToPng(el: HTMLElement, pixelRatio: number): Promise
   const { toBlob } = await import('html-to-image')
   await document.fonts.ready
   const blob = await toBlob(el, { pixelRatio, cacheBust: false })
-  if (!blob) throw new Error('그림으로 바꾸지 못함')
+  if (!blob) throw new Error(t('stx.fail'))
   return blob
 }
 

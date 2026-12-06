@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 // 메뉴판 2안. A4 210 x 297 mm(A3 는 같은 판을 141% 로). 글만으로 짠 메뉴판 하나(사진이 이끄는 안은 사진 자산이 없어 옮기지 않았다).
 // 메뉴 수에 따라 틀이 정해 둔 단계로만 바뀐다(한 단 -> 두 단 -> 두 쪽). 글자를 줄여서 욱여넣지 않는다.
 import type { ReactNode } from "react";
@@ -11,7 +12,7 @@ const BODY = pt(8.5);
 
 /** 주소·시간·전화 세 칸 */
 function Info({ profile, look, color }: { profile: PrintProfile; look: Look; color: string }) {
-  const rows: [string, string][] = [["주소", profile.place.address], ["시간", profile.place.hours], ["전화", profile.place.phone]];
+  const rows: [string, string][] = [[t("sb.address"), profile.place.address], [t("sb.hours"), profile.place.hours], [t("sb.phone"), profile.place.phone]];
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1.3fr 1fr", columnGap: mm(8) }}>
       {rows.filter(([, v]) => v).map(([k, v]) => (

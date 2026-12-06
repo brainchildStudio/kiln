@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { useLang } from './i18n'
 import { usePath } from './router'
 import { getWork } from './store/db'
 import { Home } from './Home'
@@ -78,6 +79,7 @@ function Routes() {
 }
 
 export function App() {
+  useLang() // 언어가 바뀌면 아래 화면 전체를 다시 그린다
   return (
     <>
       <StoreBanner />

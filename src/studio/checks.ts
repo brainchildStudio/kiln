@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // 스튜디오 점검. 3D 작업대와 같은 점수, 굽기 흐름(꼭 고칠 것 -10, 살펴볼 것 -7)을 쓴다.
 // 세 가지: 기준 색만 쓰기, 빈 칸 없음, 글자 넘침 없음. 넘침은 화면에 그린 뒤 재는 값이라 바깥에서 받는다.
 import { type Check, colorEq, openChecks, scoreOf } from '../bench3d/checks'
@@ -16,7 +17,7 @@ export type StudioCheckId = 'color' | 'empty' | 'overflow'
 /** 글자 넘침 측정값. null 이면 아직 못 쟀음(그린 직후) */
 export type Overflow = Pick<Fit, 'out' | 'cut' | 'minPt'> | null
 
-const PASS = '통과'
+const pass = () => t('b3c.pass')
 
 export function runStudioChecks(doc: StudioDoc, profile: ProjectProfile, palette: readonly string[], overflow: Overflow): Check<StudioCheckId>[] {
   const own = doc.body.accent
@@ -26,19 +27,19 @@ export function runStudioChecks(doc: StudioDoc, profile: ProjectProfile, palette
   let emptyText = ''
   if (doc.kind === 'sns') {
     emptyN = (doc.body as SnsBody).cards.filter((c) => snsCardEmpty(c) || snsIssueOf(c) !== null).length
-    emptyText = `${emptyN}장`
+    emptyText = t('ws.nSheets', { n: emptyN })
   } else {
     const why = exportBlock(doc.body as PrintBody, printProfileOf(profile, used))
     emptyN = why ? 1 : 0
-    emptyText = why ? '본문 비어 있음' : ''
+    emptyText = why ? t('stc.bodyEmpty') : ''
   }
   const fitBad = overflow ? overflow.out + overflow.cut : 0
   const tiny = overflow ? overflow.minPt > 0 && overflow.minPt < MIN_PT : false
   const overflowOk = !fitBad && !tiny
   return [
-    { id: 'color', label: '강조색은 기준 색만', sev: colorOk ? 'ok' : 'err', value: colorOk ? PASS : '기준 밖', fixable: !colorOk },
-    { id: 'empty', label: '글 칸은 채우기', sev: emptyN === 0 ? 'ok' : 'err', value: emptyN === 0 ? PASS : emptyText, fixable: false },
-    { id: 'overflow', label: '글자는 안전 영역 안', sev: overflowOk ? 'ok' : 'warn', value: overflow ? (overflowOk ? PASS : tiny && !fitBad ? `${overflow.minPt}pt` : `${fitBad}곳`) : '재는 중', fixable: false },
+    { id: 'color', label: t('stc.color'), sev: colorOk ? 'ok' : 'err', value: colorOk ? pass() : t('b3c.outside'), fixable: !colorOk },
+    { id: 'empty', label: t('stc.fill'), sev: emptyN === 0 ? 'ok' : 'err', value: emptyN === 0 ? pass() : emptyText, fixable: false },
+    { id: 'overflow', label: t('stc.safe'), sev: overflowOk ? 'ok' : 'warn', value: overflow ? (overflowOk ? pass() : tiny && !fitBad ? `${overflow.minPt}pt` : t('stc.places', { n: fitBad })) : t('stc.measuring'), fixable: false },
   ]
 }
 

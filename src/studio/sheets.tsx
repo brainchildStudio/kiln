@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // 인쇄물 한 건을 종이 한 장씩(명함 앞, 뒤, 메뉴판 쪽, 전단, 덱 장)으로 나눠 그린다. 미리보기, PNG, 인쇄가 같은 코드를 쓴다.
 // 팀 스튜디오(d13e689)의 builder/print/sheets.tsx, model.ts 의 내려받기 조건을 옮겼다. 글은 프로젝트 프로필에서, 안과 크기와 소식은 문서에서 온다.
 import type { ReactNode } from 'react'
@@ -22,7 +23,7 @@ const MM = 25.4 / 96
 export const pageMm = (s: SheetItem) => ({ w: Math.round((s.w + s.bleed * 2) * s.k * MM * 100) / 100, h: Math.round((s.h + s.bleed * 2) * s.k * MM * 100) / 100 })
 
 /** 덱 표지에 적는 날짜: 이번 달 */
-export const deckDate = (now = new Date()) => `${now.getFullYear()}년 ${now.getMonth() + 1}월`
+export const deckDate = (now = new Date()) => t('sh2.date', { y: now.getFullYear(), m: now.getMonth() + 1, mon: now.toLocaleString('en', { month: 'short' }) })
 
 /** 명함에 넣을 사람(명함에 보이기를 켜 둔 이) */
 export const cardPeople = (p: PrintProfile) => p.members.filter((m) => m.showOnCard && m.name.trim())
@@ -37,10 +38,10 @@ export function deckEmpty(p: PrintProfile): boolean[] {
 
 /** 내보내기를 막는 이유(없으면 null). 빈 종이가 그대로 나가지 않게 종류마다 본문이 있는지 본다 */
 export function exportBlock(body: PrintBody, p: PrintProfile): string | null {
-  if (body.print === 'card') return p.members.some((m) => m.showOnCard && m.name.trim()) ? null : '명함에 넣을 사람 없음. 프로필의 사람에서 「명함에 보이기」 켜기.'
-  if (body.print === 'menu') return p.offers.some((o) => o.name.trim()) ? null : '메뉴 비어 있음. 프로필의 메뉴·서비스 채우기.'
-  if (body.print === 'flyer') return (body.news?.headline ?? '').trim() ? null : '전단의 큰 글 비어 있음. 오른쪽 「소식」의 큰 글 적기.'
-  return deckEmpty(p).every(Boolean) ? '내보낼 장 없음. 프로필의 이야기 채우기.' : null
+  if (body.print === 'card') return p.members.some((m) => m.showOnCard && m.name.trim()) ? null : t('sh2.noCard')
+  if (body.print === 'menu') return p.offers.some((o) => o.name.trim()) ? null : t('sh2.noMenu')
+  if (body.print === 'flyer') return (body.news?.headline ?? '').trim() ? null : t('sh2.noFlyer')
+  return deckEmpty(p).every(Boolean) ? t('sh2.noDeck') : null
 }
 
 export const printSlug = (nameEn: string, kind: string) => `${fileSlug(nameEn)}-${kind}`
@@ -54,22 +55,22 @@ export function sheetsOf(body: PrintBody, raw: ProjectProfile, now = new Date())
     const p = px(PAPER.card)
     const [Front, Back] = a ? [CardAFront, CardABack] : [CardBFront, CardBBack]
     for (const [i, person] of cardPeople(profile).entries()) {
-      out.push({ key: `${i}-front`, label: `${person.name} 앞`, ...p, k: 1, node: <Front profile={profile} look={look} person={person} /> })
-      out.push({ key: `${i}-back`, label: `${person.name} 뒤`, ...p, k: 1, node: <Back profile={profile} look={look} person={person} /> })
+      out.push({ key: `${i}-front`, label: t('sh2.front', { name: person.name }), ...p, k: 1, node: <Front profile={profile} look={look} person={person} /> })
+      out.push({ key: `${i}-back`, label: t('sh2.back', { name: person.name }), ...p, k: 1, node: <Back profile={profile} look={look} person={person} /> })
     }
   } else if (body.print === 'menu') {
     const big = body.size === 'a3'
     const paper: Paper = big ? { ...PAPER.a4, bleed: PAPER.a4.bleed / A3_OVER_A4 } : PAPER.a4
     const pages = menuBPages(profile.offers.length)
     for (let page = 1; page <= pages; page++) {
-      out.push({ key: `p${page}`, label: pages > 1 ? `${page}쪽` : '메뉴판', ...px(paper), k: big ? A3_OVER_A4 : 1, node: <MenuB profile={profile} look={look} paper={paper} page={page as 1 | 2} /> })
+      out.push({ key: `p${page}`, label: pages > 1 ? t('sh2.pageN', { n: page }) : t('pk.menu'), ...px(paper), k: big ? A3_OVER_A4 : 1, node: <MenuB profile={profile} look={look} paper={paper} page={page as 1 | 2} /> })
     }
   } else if (body.print === 'flyer') {
     const news = body.news ?? EMPTY_NEWS
     const paper = PAPER[body.size]
     const props = { profile, look, news }
     const node = body.size === 'a4' ? <FlyerB {...props} /> : <PosterB {...props} paper={paper} />
-    out.push({ key: 'sheet', label: body.size === 'a4' ? '전단' : '포스터', ...px(paper), k: 1, node })
+    out.push({ key: 'sheet', label: body.size === 'a4' ? t('sh2.flyer') : t('sh2.poster'), ...px(paper), k: 1, node })
   } else {
     const empty = deckEmpty(profile)
     const Deck = a ? DeckA : DeckB
@@ -77,7 +78,7 @@ export function sheetsOf(body: PrintBody, raw: ProjectProfile, now = new Date())
     for (let n = 1; n <= empty.length; n++) {
       const example = empty[n - 1]
       const p = example ? withExample(profile, n) : profile
-      out.push({ key: `s${n}`, label: `${n}장`, w: SLIDE.w, h: SLIDE.h, bleed: 0, k: 1, example, node: <Deck profile={p} look={look} date={date} n={n} /> })
+      out.push({ key: `s${n}`, label: t('ws.nSheets', { n }), w: SLIDE.w, h: SLIDE.h, bleed: 0, k: 1, example, node: <Deck profile={p} look={look} date={date} n={n} /> })
     }
   }
   return { sheets: out, look, profile }

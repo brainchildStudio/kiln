@@ -1,10 +1,12 @@
+import { t } from "../../../i18n";
+import type { Key } from "../../../i18n";
 // 인쇄물(명함·메뉴판·전단·포스터·덱) 공용 값: 단위, 종이 규격, 프로필이 뽑는 색(Look), 글자 수로 크기를 고르는 도우미. 팀 스튜디오(d13e689)에서 옮겼다.
 // React·DOM 을 쓰지 않는다. 프로필 모양은 PrintProfile 로 구조만 받는다. 글꼴은 Pretendard 하나.
 import { FONT, HEX, onColor, suggestColors } from "../color";
 import { COLOR_PAIRS } from "../../../profile/pairs";
 
 /** 프로필에 이름이 없을 때 그림이 대신 쓰는 이름 */
-export const NO_NAME = "내 브랜드";
+export const noName = () => t("pr.noName");
 
 // ---- 단위: 96dpi 기준 실제 크기. 1mm = 3.78px, 1pt = 1.33px. 화면에서 줄여 보일 때는 통째로 transform 으로만 줄인다 -------------
 export const mm = (n: number) => (n * 96) / 25.4;
@@ -15,13 +17,13 @@ export const MIN_PT = 6;
 export type Paper = { id: string; label: string; w: number; h: number; bleed: number; safe: number };
 /** 국내 인쇄 규격(mm). 명함은 재단 90x50 에 작업 92x52, 낱장은 사방 3mm 재단 여백 */
 export const PAPER = {
-  card: { id: "card", label: "명함", w: 90, h: 50, bleed: 1, safe: 3 },
+  card: { id: "card", get label() { return t("pk.card"); }, w: 90, h: 50, bleed: 1, safe: 3 },
   a4: { id: "a4", label: "A4", w: 210, h: 297, bleed: 3, safe: 7 },
   a3: { id: "a3", label: "A3", w: 297, h: 420, bleed: 3, safe: 10 },
   a2: { id: "a2", label: "A2", w: 420, h: 594, bleed: 3, safe: 14 },
 } as const satisfies Record<string, Paper>;
 export type PaperId = keyof typeof PAPER;
-export const paperSpec = (p: Paper) => `${p.label} ${p.w} x ${p.h} mm · 재단 여백 ${p.bleed} mm · 안전 영역 ${p.safe} mm`;
+export const paperSpec = (p: Paper) => t("pr.spec", { label: p.label, w: p.w, h: p.h, bleed: p.bleed, safe: p.safe });
 
 /** 화면용 16:9 한 장(px). 인쇄 PDF 로는 338.7 x 190.5 mm */
 export const SLIDE = { w: 1280, h: 720 };
@@ -86,7 +88,8 @@ export const soft = (color: string, pct: number) => `color-mix(in srgb, ${color}
 export type News = { kicker: string; headline: string; period: string; note: string };
 
 /** IR 덱 10장의 차례 */
-export const DECK_TITLES = ["표지", "문제", "해결", "시장", "비즈니스 모델", "경쟁", "지금까지", "로드맵", "팀", "요청"];
+export const DECK_COUNT_FIXED = 10;
+export const deckTitles = () => ["dt.cover", "dt.problem", "dt.solution", "dt.market", "dt.model", "dt.competition", "dt.traction", "dt.roadmap", "dt.team", "dt.ask"].map((k) => t(k as Key));
 
 /** 메뉴판: 22개까지 한 쪽(9개까지 한 단, 그보다 많으면 두 단), 그보다 많으면 두 쪽(쪽마다 두 단) */
 export const menuBPages = (n: number) => (n > 22 ? 2 : 1);

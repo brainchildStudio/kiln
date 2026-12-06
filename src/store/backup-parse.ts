@@ -3,6 +3,7 @@
 import { validateIconBody } from '../icon/model'
 import { validateDocBody } from '../studio/model'
 import { migrateProfile, validateProfile } from '../profile/model'
+import { t } from '../i18n'
 import type { Bench, DocRec, Project, SceneRec, Source, Version, Work } from './db'
 
 export const BACKUP_FORMAT = 'kiln-backup'
@@ -41,14 +42,16 @@ const fail = (m: string): never => {
   throw new BackupError(m)
 }
 
+const nth = (label: string, i: number) => t('bk.nth', { label, n: i + 1 })
+
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const str = (v: unknown) => typeof v === 'string'
-const list = (v: unknown, label: string): unknown[] => (Array.isArray(v) ? v : fail(`${label} 목록이 올바르지 않음.`))
+const list = (v: unknown, label: string): unknown[] => (Array.isArray(v) ? v : fail(t('bk.badList', { label })))
 const only = (o: Obj, keys: string[], label: string) => {
   const stray = Object.keys(o).find((k) => !keys.includes(k))
-  if (stray) fail(`${label}에 알 수 없는 칸이 있음(${stray}).`)
+  if (stray) fail(t('bk.stray', { label, k: stray }))
 }
 
 const BENCHES: Bench[] = ['screen', '3d', 'icon', 'studio']
@@ -59,20 +62,20 @@ const ids = (label: string, items: Obj[], key: string): Set<string> => {
   const seen = new Set<string>()
   items.forEach((o, i) => {
     const id = o[key]
-    if (typeof id !== 'string' || !ID_RE.test(id)) fail(`${label} ${i + 1}번째: 번호 꼴이 올바르지 않음.`)
-    if (seen.has(id as string)) fail(`${label} ${i + 1}번째: 번호(${String(id)})가 앞에 나온 것과 겹침.`)
+    if (typeof id !== 'string' || !ID_RE.test(id)) fail(`${nth(label, i)}: ${t('bk.badId')}`)
+    if (seen.has(id as string)) fail(`${nth(label, i)}: ${t('bk.dupId', { id: String(id) })}`)
     seen.add(id as string)
   })
   return seen
 }
 
-const items = (v: unknown, label: string): Obj[] => list(v, label).map((o, i) => (isObj(o) ? o : fail(`${label} ${i + 1}번째가 올바르지 않음.`)))
+const items = (v: unknown, label: string): Obj[] => list(v, label).map((o, i) => (isObj(o) ? o : fail(t('bk.badItem', { item: nth(label, i) }))))
 
 function readProject(o: Obj, i: number): Project {
-  const L = `프로젝트 ${i + 1}번째`
+  const L = nth(t('bk.proj'), i)
   only(o, ['id', 'name', 'style', 'profile', 'createdAt', 'updatedAt'], L)
-  if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt)) fail(`${L}: 이름이나 시각이 올바르지 않음.`)
-  if (!isObj(o.style) || o.style.kind !== 'default') fail(`${L}: 스타일 기준을 읽지 못함.`)
+  if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt)) fail(`${L}: ${t('bk.nameTime')}`)
+  if (!isObj(o.style) || o.style.kind !== 'default') fail(`${L}: ${t('bk.style')}`)
   if (o.profile !== undefined) {
     // 형식 1 백업에는 1판 프로필이 들어 있다. 올린 뒤 검사한다
     const up = migrateProfile(o.profile)
@@ -84,62 +87,62 @@ function readProject(o: Obj, i: number): Project {
 }
 
 function readWork(o: Obj, i: number, projects: Set<string>): Work {
-  const L = `작업 ${i + 1}번째`
+  const L = nth(t('bk.work'), i)
   only(o, ['id', 'projectId', 'bench', 'name', 'lang', 'currentId', 'example', 'createdAt', 'updatedAt'], L)
-  if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt) || typeof o.example !== 'boolean') fail(`${L}: 값이 올바르지 않음.`)
-  if (!BENCHES.includes(o.bench as Bench)) fail(`${L}: 작업대 종류를 읽지 못함.`)
-  if (o.lang !== 'react' && o.lang !== 'html') fail(`${L}: 코드 종류를 읽지 못함.`)
-  if (!projects.has(o.projectId as string)) fail(`${L}: 들어 있는 프로젝트가 백업에 없음.`)
+  if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt) || typeof o.example !== 'boolean') fail(`${L}: ${t('bk.badValue')}`)
+  if (!BENCHES.includes(o.bench as Bench)) fail(`${L}: ${t('bk.benchKind')}`)
+  if (o.lang !== 'react' && o.lang !== 'html') fail(`${L}: ${t('bk.codeKind')}`)
+  if (!projects.has(o.projectId as string)) fail(`${L}: ${t('bk.noProject')}`)
   return o as unknown as Work
 }
 
 function readVersion(o: Obj, i: number, works: Set<string>): Version {
-  const L = `판 ${i + 1}번째`
+  const L = nth(t('bk.ver'), i)
   only(o, ['id', 'workId', 'parentId', 'source', 'lang', 'code', 'violations', 'score', 'exceptions', 'createdAt', 'meta'], L)
-  if (!works.has(o.workId as string)) fail(`${L}: 속한 작업이 백업에 없음.`)
-  if (!SOURCES.includes(o.source as Source)) fail(`${L}: 판 종류를 읽지 못함.`)
-  if (o.lang !== 'react' && o.lang !== 'html') fail(`${L}: 코드 종류를 읽지 못함.`)
-  if (!str(o.code) || !num(o.score) || !num(o.createdAt)) fail(`${L}: 값이 올바르지 않음.`)
-  if (o.parentId !== null && !str(o.parentId)) fail(`${L}: 부모 판을 읽지 못함.`)
-  for (const f of list(o.violations, `${L} 어긋남`)) {
-    if (!isObj(f) || !str(f.ruleId) || !num(f.line) || !num(f.col) || (f.severity !== 'error' && f.severity !== 'warn')) fail(`${L}: 어긋남 항목이 올바르지 않음.`)
+  if (!works.has(o.workId as string)) fail(`${L}: ${t('bk.noWork')}`)
+  if (!SOURCES.includes(o.source as Source)) fail(`${L}: ${t('bk.verKind')}`)
+  if (o.lang !== 'react' && o.lang !== 'html') fail(`${L}: ${t('bk.codeKind')}`)
+  if (!str(o.code) || !num(o.score) || !num(o.createdAt)) fail(`${L}: ${t('bk.badValue')}`)
+  if (o.parentId !== null && !str(o.parentId)) fail(`${L}: ${t('bk.parent')}`)
+  for (const f of list(o.violations, `${L} ${t('bk.findings')}`)) {
+    if (!isObj(f) || !str(f.ruleId) || !num(f.line) || !num(f.col) || (f.severity !== 'error' && f.severity !== 'warn')) fail(`${L}: ${t('bk.finding')}`)
   }
-  for (const e of list(o.exceptions, `${L} 예외`)) {
-    if (!isObj(e) || !str(e.ruleId) || !num(e.line) || !num(e.col) || !str(e.reason)) fail(`${L}: 예외 항목이 올바르지 않음.`)
+  for (const e of list(o.exceptions, `${L} ${t('wk.exceptions')}`)) {
+    if (!isObj(e) || !str(e.ruleId) || !num(e.line) || !num(e.col) || !str(e.reason)) fail(`${L}: ${t('bk.exception')}`)
   }
   if (o.meta !== undefined) {
     const m = o.meta
-    if (!isObj(m) || !str(m.model) || !num(m.ms) || !num(m.tokens)) fail(`${L}: AI 정보가 올바르지 않음.`)
+    if (!isObj(m) || !str(m.model) || !num(m.ms) || !num(m.tokens)) fail(`${L}: ${t('bk.ai')}`)
   }
   return o as unknown as Version
 }
 
 function readScene(o: Obj, i: number, works: Set<string>): SceneRec {
-  const L = `3D 장면 ${i + 1}번째`
+  const L = nth(t('bk.scene'), i)
   only(o, ['workId', 'state', 'size', 'angles', 'firedSig', 'updatedAt'], L)
-  if (!works.has(o.workId as string)) fail(`${L}: 속한 작업이 백업에 없음.`)
-  if (!isObj(o.state)) fail(`${L}: 장면 값이 올바르지 않음.`)
-  if (!num(o.size) || !num(o.updatedAt) || !list(o.angles, `${L} 각도`).every(str) || (o.firedSig !== null && !str(o.firedSig))) fail(`${L}: 값이 올바르지 않음.`)
+  if (!works.has(o.workId as string)) fail(`${L}: ${t('bk.noWork')}`)
+  if (!isObj(o.state)) fail(`${L}: ${t('bk.sceneVal')}`)
+  if (!num(o.size) || !num(o.updatedAt) || !list(o.angles, `${L} ${t('bk.angles')}`).every(str) || (o.firedSig !== null && !str(o.firedSig))) fail(`${L}: ${t('bk.badValue')}`)
   return o as unknown as SceneRec
 }
 
 function readDoc(o: Obj, i: number, works: Work[], version: number): DocRec {
-  const L = `문서 ${i + 1}번째`
+  const L = nth(t('bk.doc'), i)
   only(o, ['workId', 'kind', 'body', 'firedSig', 'updatedAt'], L)
   const w = works.find((x) => x.id === o.workId)
-  if (o.kind !== 'sns' && o.kind !== 'print' && o.kind !== 'brand') fail(`${L}: 문서 종류를 읽지 못함.`)
-  if (o.kind === 'brand' && version < 3) fail(`${L}: 형식 ${version} 백업에는 아이콘 문서가 들어갈 수 없음.`)
+  if (o.kind !== 'sns' && o.kind !== 'print' && o.kind !== 'brand') fail(`${L}: ${t('bk.docKind')}`)
+  if (o.kind === 'brand' && version < 3) fail(`${L}: ${t('bk.brandOld', { v: version })}`)
   const bench = o.kind === 'brand' ? 'icon' : 'studio'
-  if (!w || w.bench !== bench) fail(`${L}: 속한 ${bench === 'icon' ? '아이콘' : '스튜디오'} 작업이 백업에 없음.`)
-  if (!isObj(o.body)) fail(`${L}: 본문이 올바르지 않음.`)
+  if (!w || w.bench !== bench) fail(`${L}: ${t('bk.noBenchWork', { bench: t(bench === 'icon' ? 'bench.icon' : 'bench.studio') })}`)
+  if (!isObj(o.body)) fail(`${L}: ${t('bk.body')}`)
   const bad = o.kind === 'brand' ? validateIconBody(o.body) : validateDocBody(o.kind as 'sns' | 'print', o.body)
   if (bad) fail(`${L}: ${bad}`)
-  if (!num(o.updatedAt) || (o.firedSig !== null && !str(o.firedSig))) fail(`${L}: 값이 올바르지 않음.`)
+  if (!num(o.updatedAt) || (o.firedSig !== null && !str(o.firedSig))) fail(`${L}: ${t('bk.badValue')}`)
   return o as unknown as DocRec
 }
 
 const readBlob = (v: unknown, L: string): { type: string; base64: string } => {
-  if (!isObj(v) || !str(v.type) || !str(v.base64) || !B64.test(v.base64 as string) || (v.base64 as string).length % 4 !== 0) fail(`${L}: 파일을 읽지 못함.`)
+  if (!isObj(v) || !str(v.type) || !str(v.base64) || !B64.test(v.base64 as string) || (v.base64 as string).length % 4 !== 0) fail(`${L}: ${t('bk.file')}`)
   return v as unknown as { type: string; base64: string }
 }
 
@@ -152,13 +155,13 @@ export function bytesOf(base64: string): Uint8Array {
 }
 
 function readModel(o: Obj, i: number, projects: Set<string>): ModelBackup {
-  const L = `3D 파일 ${i + 1}번째`
+  const L = nth(t('bk.model'), i)
   only(o, ['id', 'projectId', 'name', 'kind', 'createdAt', 'blob', 'thumb'], L)
-  if (!projects.has(o.projectId as string)) fail(`${L}: 들어 있는 프로젝트가 백업에 없음.`)
-  if (!str(o.name) || !num(o.createdAt) || (o.kind !== 'character' && o.kind !== 'icon')) fail(`${L}: 값이 올바르지 않음.`)
+  if (!projects.has(o.projectId as string)) fail(`${L}: ${t('bk.noProject')}`)
+  if (!str(o.name) || !num(o.createdAt) || (o.kind !== 'character' && o.kind !== 'icon')) fail(`${L}: ${t('bk.badValue')}`)
   const blob = readBlob(o.blob, L)
   // 3D 파일은 glb 만 받는다. 앞 네 글자(glTF)를 확인한다
-  if (String.fromCharCode(...bytesOf(blob.base64.slice(0, 8)).slice(0, 4)) !== 'glTF') fail(`${L}: 3D 파일(glb)이 아님.`)
+  if (String.fromCharCode(...bytesOf(blob.base64.slice(0, 8)).slice(0, 4)) !== 'glTF') fail(`${L}: ${t('bk.glb')}`)
   if (o.thumb !== undefined) readBlob(o.thumb, L)
   return o as unknown as ModelBackup
 }
@@ -169,40 +172,40 @@ export function parseBackup(text: string): Backup {
   try {
     raw = JSON.parse(text)
   } catch {
-    return fail('JSON 파일이 아님.')
+    return fail(t('bk.notJson'))
   }
-  if (!isObj(raw) || raw.format !== BACKUP_FORMAT) return fail('킬른에서 내보낸 백업 파일이 아님.')
-  if (typeof raw.version !== 'number' || !BACKUP_READABLE.includes(raw.version)) return fail(`백업 형식 버전 ${String(raw.version)} 은(는) 이 앱이 읽지 못함.`)
-  if ('keys' in raw) return fail('백업에는 키가 들어갈 수 없음.')
-  only(raw, ['format', 'version', 'exportedAt', 'projects', 'works', 'versions', 'scenes', 'models', 'docs'], '백업')
-  if (raw.version === 1 && 'docs' in raw) return fail('형식 1 백업에는 문서가 들어갈 수 없음.')
+  if (!isObj(raw) || raw.format !== BACKUP_FORMAT) return fail(t('bk.notKiln'))
+  if (typeof raw.version !== 'number' || !BACKUP_READABLE.includes(raw.version)) return fail(t('bk.version', { v: String(raw.version) }))
+  if ('keys' in raw) return fail(t('bk.noKeys'))
+  only(raw, ['format', 'version', 'exportedAt', 'projects', 'works', 'versions', 'scenes', 'models', 'docs'], t('bk.backup'))
+  if (raw.version === 1 && 'docs' in raw) return fail(t('bk.v1docs'))
 
-  const pObjs = items(raw.projects, '프로젝트')
-  const projectIds = ids('프로젝트', pObjs, 'id')
+  const pObjs = items(raw.projects, t('bk.proj'))
+  const projectIds = ids(t('bk.proj'), pObjs, 'id')
   const projects = pObjs.map(readProject)
-  const wObjs = items(raw.works, '작업')
-  const workIds = ids('작업', wObjs, 'id')
+  const wObjs = items(raw.works, t('bk.work'))
+  const workIds = ids(t('bk.work'), wObjs, 'id')
   const works = wObjs.map((o, i) => readWork(o, i, projectIds))
-  const vObjs = items(raw.versions, '판')
-  ids('판', vObjs, 'id')
+  const vObjs = items(raw.versions, t('bk.ver'))
+  ids(t('bk.ver'), vObjs, 'id')
   const versions = vObjs.map((o, i) => readVersion(o, i, workIds))
   const byId = new Map(versions.map((v) => [v.id, v]))
   versions.forEach((v, i) => {
-    if (v.parentId !== null && byId.get(v.parentId)?.workId !== v.workId) fail(`판 ${i + 1}번째: 부모 판이 같은 작업 안에 없음.`)
+    if (v.parentId !== null && byId.get(v.parentId)?.workId !== v.workId) fail(`${nth(t('bk.ver'), i)}: ${t('bk.parentWork')}`)
   })
   works.forEach((w, i) => {
     // 3D, 스튜디오, 아이콘 작업은 판 없이 장면이나 문서만 가져 currentId 가 빈 글이다
     const ok = w.currentId === '' ? w.bench === '3d' || w.bench === 'studio' || w.bench === 'icon' : byId.get(w.currentId)?.workId === w.id
-    if (!ok) fail(`작업 ${i + 1}번째: 지금 판이 백업에 없음.`)
+    if (!ok) fail(`${nth(t('bk.work'), i)}: ${t('bk.noCurrent')}`)
   })
-  const sObjs = items(raw.scenes, '3D 장면')
-  ids('3D 장면', sObjs, 'workId')
+  const sObjs = items(raw.scenes, t('bk.scene'))
+  ids(t('bk.scene'), sObjs, 'workId')
   const scenes = sObjs.map((o, i) => readScene(o, i, workIds))
-  const mObjs = items(raw.models, '3D 파일')
-  ids('3D 파일', mObjs, 'id')
+  const mObjs = items(raw.models, t('bk.model'))
+  ids(t('bk.model'), mObjs, 'id')
   const models = mObjs.map((o, i) => readModel(o, i, projectIds))
-  const dObjs = raw.version === 1 ? [] : items(raw.docs, '문서')
-  ids('문서', dObjs, 'workId')
+  const dObjs = raw.version === 1 ? [] : items(raw.docs, t('bk.doc'))
+  ids(t('bk.doc'), dObjs, 'workId')
   const docs = dObjs.map((o, i) => readDoc(o, i, works, raw.version as number))
   return { format: BACKUP_FORMAT, version: raw.version as number, exportedAt: str(raw.exportedAt) ? (raw.exportedAt as string) : '', projects, works, versions, scenes, models, docs }
 }

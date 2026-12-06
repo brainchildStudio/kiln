@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // AI 탭의 레인 실행. 레인마다 보내는 중 → 받는 중 → 검사 중을 거쳐 판 하나를 만든다.
 // 한 레인이 실패해도 다른 레인의 판은 만든다. 응답이 코드가 아니면 그 레인은 판을 만들지 않는다.
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -71,7 +72,7 @@ export function useLanes({ work, cur, onMade }: Opts) {
           })
           set(p, { s: 'run', phase: 'checking' })
           const analysis = await analyzeCode(from.lang, out.code)
-          if (analysis.parseError) throw new AgentError('not-code', '코드를 읽지 못함')
+          if (analysis.parseError) throw new AgentError('not-code', t('pv.parseShort'))
           if (ac.signal.aborted) throw new AgentError('aborted')
           const job = queue.current.then(async () => {
             const r = await addVersion(latest.current.work!, from, SOURCE_OF[p], out.code, analysis, { model: out.model, ms: out.ms, tokens: out.tokens })

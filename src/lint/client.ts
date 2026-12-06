@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { Analysis, FixResult, Lang } from './analyze'
 import type { Req, Res } from './lint.worker'
 
@@ -9,7 +10,7 @@ function get(): Worker {
   if (!worker) {
     worker = new Worker(new URL('./lint.worker.ts', import.meta.url), { type: 'module' })
     worker.onerror = (e) => {
-      const err: Res = { id: 0, ok: false, error: e.message || '검사기를 불러오지 못함' }
+      const err: Res = { id: 0, ok: false, error: e.message || t('lint.loadFail') }
       for (const [id, done] of waiting) done({ ...err, id })
       waiting.clear()
       worker = null

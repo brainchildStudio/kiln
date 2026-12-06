@@ -1,6 +1,7 @@
 // 스타일 기준 화면(/p/:id/style). 프로젝트 프로필 한 벌을 적는다. 강조색은 굽기 파일의 스타일 기준과 3D 작업대 배경 색에 반영된다.
 // 팀 스튜디오의 프로필 화면은 단계형이었으나 킬른 시안 결(어두운 도구형, 왼쪽 메뉴 + 가운데 편집 + 오른쪽 미리보기)에 맞춰 한 화면에 모았다.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { getLang, t } from '../i18n'
 import { Link } from '../router'
 import { COLOR_PAIRS } from '../profile/pairs'
 import { PROFILE_LIMITS as L, profileOf, stripControl, validateProfile, type ProjectProfile, type StoryList } from '../profile/model'
@@ -16,20 +17,20 @@ import './pj.css'
 import './sb.css'
 
 const STORY_ROWS: { key: StoryList; label: string; hint: string }[] = [
-  { key: 'problem', label: '풀려는 문제', hint: '한 줄에 하나' },
-  { key: 'solution', label: '해결 방법', hint: '한 줄에 하나' },
-  { key: 'traction', label: '지금까지 한 것', hint: '한 줄에 하나' },
-  { key: 'roadmap', label: '앞으로 할 일', hint: '한 줄에 하나' },
-  { key: 'market', label: '시장', hint: '한 줄에 하나, 「숫자 · 설명」 꼴' },
-  { key: 'businessModel', label: '수익 구조', hint: '「상품 · 가격 · 설명」 꼴' },
-  { key: 'competition', label: '경쟁', hint: '첫 줄은 머리, 칸은 | 로 나눔' },
-  { key: 'ask', label: '요청', hint: '한 줄에 하나' },
+  { key: 'problem', get label() { return t('sb.problem') }, get hint() { return t('sb.perLine') } },
+  { key: 'solution', get label() { return t('sb.solution') }, get hint() { return t('sb.perLine') } },
+  { key: 'traction', get label() { return t('sb.traction') }, get hint() { return t('sb.perLine') } },
+  { key: 'roadmap', get label() { return t('sb.roadmap') }, get hint() { return t('sb.perLine') } },
+  { key: 'market', get label() { return t('sb.market') }, get hint() { return t('sb.marketHint') } },
+  { key: 'businessModel', get label() { return t('sb.model') }, get hint() { return t('sb.modelHint') } },
+  { key: 'competition', get label() { return t('sb.competition') }, get hint() { return t('sb.competitionHint') } },
+  { key: 'ask', get label() { return t('sb.ask') }, get hint() { return t('sb.perLine') } },
 ]
 
 type Save = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 
 /** 미리보기 문서: 지금 스타일 기준을 그대로 얹은 작은 화면 한 장 */
-const sampleDoc = (css: string, p: ProjectProfile) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>${css}
+const sampleDoc = (css: string, p: ProjectProfile) => `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><style>${css}
 body{margin:0;padding:18px;background:var(--surface-canvas);color:var(--text-default);font-family:var(--font-body);font-size:13px;line-height:1.5}
 .c{background:var(--surface-raised);border-radius:var(--radius-3);padding:16px;box-shadow:var(--elev-card);display:grid;gap:10px}
 h1{margin:0;font-size:17px}p{margin:0;color:var(--text-muted)}
@@ -38,7 +39,7 @@ h1{margin:0;font-size:17px}p{margin:0;color:var(--text-muted)}
 .w{border:0;border-radius:var(--radius-2);padding:8px 14px;background:var(--button-weak-bg);color:var(--button-weak-fg);font:inherit;font-weight:600}
 .g{border-radius:999px;padding:2px 9px;background:var(--badge-bg);color:var(--badge-fg);font-size:11px;font-weight:600}
 a{color:var(--accent-text)}
-</style></head><body><div class="c"><span class="g">${esc(p.industry || '업종')}</span><h1>${esc(p.name || '브랜드 이름')}</h1><p>${esc(p.tagline || '한 줄 소개가 이 자리에 들어감')}</p><div class="r"><button class="b">주 버튼</button><button class="w">보조 버튼</button><a href="#">링크</a></div></div></body></html>`
+</style></head><body><div class="c"><span class="g">${esc(p.industry || t('sb.sampleIndustry'))}</span><h1>${esc(p.name || t('sb.sampleName'))}</h1><p>${esc(p.tagline || t('sb.sampleTagline'))}</p><div class="r"><button class="b">${t('sb.samplePrimary')}</button><button class="w">${t('sb.sampleSecondary')}</button><a href="#">${t('sb.sampleLink')}</a></div></div></body></html>`
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
 export function Sb({ id }: { id: string }) {
@@ -79,7 +80,7 @@ export function Sb({ id }: { id: string }) {
       setError('')
     } catch (e) {
       setSave('error')
-      setError(e instanceof Error ? e.message : '저장하지 못함.')
+      setError(e instanceof Error ? e.message : t('sb.saveFail'))
     }
   }
   const flushRef = useRef(flush)
@@ -104,10 +105,10 @@ export function Sb({ id }: { id: string }) {
     return (
       <div className="kiln-app k-hm">
         <div className="k-pj-missing">
-          <b>프로젝트를 찾을 수 없음</b>
-          <p>이 기기에 저장된 프로젝트가 아니거나 삭제된 프로젝트.</p>
+          <b>{t('pj.missing')}</b>
+          <p>{t('pj.missingBody')}</p>
           <Link to="/" className="k-btn">
-            모든 프로젝트
+            {t('pj.all')}
           </Link>
         </div>
       </div>
@@ -121,7 +122,7 @@ export function Sb({ id }: { id: string }) {
       <input className="k-input" maxLength={max} placeholder={hint} value={value} onChange={(e) => set(stripControl(e.target.value))} />
     </label>
   )
-  const saveText = { idle: '저장됨', dirty: '고치는 중', saving: '저장 중', saved: '저장됨', error: '저장 못 함' }[save]
+  const saveText = { idle: t('sb.saved'), dirty: t('sb.dirty'), saving: t('sb.saving'), saved: t('sb.saved'), error: t('sb.error') }[save]
 
   return (
     <div className="kiln-app k-hm">
@@ -131,7 +132,7 @@ export function Sb({ id }: { id: string }) {
         <main className="k-panel k-hm-center">
           <div className="k-hm-head">
             <h1>
-              스타일 기준<span>{project.name}</span>
+              {t('pj.style')}<span>{project.name}</span>
             </h1>
             <span className={`k-sb-save is-${save}`} role="status">
               <Dot sev={save === 'error' ? 'err' : save === 'saved' || save === 'idle' ? 'ok' : undefined} ring={save === 'saving' || save === 'dirty'} />
@@ -145,85 +146,85 @@ export function Sb({ id }: { id: string }) {
                 {error}
               </p>
             )}
-            <p className="k-note k-sb-lead">이 프로젝트의 모든 작업대가 같은 기준을 씀. 강조색을 바꾸면 굽기 파일의 스타일 기준과 3D 작업대의 배경 색에 바로 반영.</p>
+            <p className="k-note k-sb-lead">{t('sb.lead')}</p>
 
             <div className="k-sec k-hm-sec">
               <Icon name="folder" size="s" />
-              기본
+              {t('sb.basic')}
             </div>
             <div className="k-sb-grid">
-              {text('이름', p.name, (v) => edit((x) => ({ ...x, name: v })), L.nameChars, '예: 달빛 베이커리')}
-              {text('업종', p.industry, (v) => edit((x) => ({ ...x, industry: v })), L.industryChars, '예: 카페, 학원, 디자인 스튜디오')}
+              {text(t('c.name'), p.name, (v) => edit((x) => ({ ...x, name: v })), L.nameChars, t('sb.nameEx'))}
+              {text(t('sb.industry'), p.industry, (v) => edit((x) => ({ ...x, industry: v })), L.industryChars, t('sb.industryEx'))}
             </div>
             <div className="k-sb-grid">
-              {text('영문 이름', p.nameEn, (v) => edit((x) => ({ ...x, nameEn: v })), L.nameEnChars, '예: Moonlight Bakery')}
-              {text('웹 주소', p.web, (v) => edit((x) => ({ ...x, web: v })), L.webChars, '예: moonlight.example')}
+              {text(t('sb.nameEn'), p.nameEn, (v) => edit((x) => ({ ...x, nameEn: v })), L.nameEnChars, t('sb.nameEnEx'))}
+              {text(t('sb.web'), p.web, (v) => edit((x) => ({ ...x, web: v })), L.webChars, t('sb.webEx'))}
             </div>
-            {text('한 줄 소개', p.tagline, (v) => edit((x) => ({ ...x, tagline: v })), L.taglineChars)}
-            {text('대표 메일', p.email, (v) => edit((x) => ({ ...x, email: v })), L.emailChars)}
+            {text(t('sb.tagline'), p.tagline, (v) => edit((x) => ({ ...x, tagline: v })), L.taglineChars)}
+            {text(t('sb.email'), p.email, (v) => edit((x) => ({ ...x, email: v })), L.emailChars)}
 
             <div className="k-sec k-hm-sec">
               <Icon name="home" size="s" />
-              장소
+              {t('sb.place')}
             </div>
-            {text('주소', p.place.address, (v) => edit((x) => ({ ...x, place: { ...x.place, address: v } })), L.addressChars)}
+            {text(t('sb.address'), p.place.address, (v) => edit((x) => ({ ...x, place: { ...x.place, address: v } })), L.addressChars)}
             <div className="k-sb-grid">
-              {text('영업시간', p.place.hours, (v) => edit((x) => ({ ...x, place: { ...x.place, hours: v } })), L.hoursChars)}
-              {text('전화', p.place.phone, (v) => edit((x) => ({ ...x, place: { ...x.place, phone: v } })), L.phoneChars)}
+              {text(t('sb.hours'), p.place.hours, (v) => edit((x) => ({ ...x, place: { ...x.place, hours: v } })), L.hoursChars)}
+              {text(t('sb.phone'), p.place.phone, (v) => edit((x) => ({ ...x, place: { ...x.place, phone: v } })), L.phoneChars)}
             </div>
 
             <div className="k-sec k-hm-sec">
               <Icon name="layers" size="s" />
-              메뉴·서비스
+              {t('sb.offers')}
             </div>
             <div className="k-sb-rows">
               {p.offers.map((o, i) => (
                 <div key={i} className="k-sb-row">
-                  <input className="k-input" aria-label={`메뉴 ${i + 1} 이름`} placeholder="이름" maxLength={L.offerNameChars} value={o.name} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, name: stripControl(e.target.value) } : y)) }))} />
-                  <input className="k-input is-sm" aria-label={`메뉴 ${i + 1} 가격`} placeholder="가격" maxLength={L.offerPriceChars} value={o.price} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, price: stripControl(e.target.value) } : y)) }))} />
-                  <input className="k-input" aria-label={`메뉴 ${i + 1} 설명`} placeholder="설명" maxLength={L.offerDescChars} value={o.desc} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, desc: stripControl(e.target.value) } : y)) }))} />
-                  <button type="button" className="k-sb-x" aria-label={`메뉴 ${i + 1} 지우기`} onClick={() => edit((x) => ({ ...x, offers: x.offers.filter((_, j) => j !== i) }))}>
+                  <input className="k-input" aria-label={t('sb.offerN', { n: i + 1, f: t('c.name') })} placeholder={t('c.name')} maxLength={L.offerNameChars} value={o.name} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, name: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input is-sm" aria-label={t('sb.offerN', { n: i + 1, f: t('sb.price') })} placeholder={t('sb.price')} maxLength={L.offerPriceChars} value={o.price} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, price: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={t('sb.offerN', { n: i + 1, f: t('sb.desc') })} placeholder={t('sb.desc')} maxLength={L.offerDescChars} value={o.desc} onChange={(e) => edit((x) => ({ ...x, offers: x.offers.map((y, j) => (j === i ? { ...y, desc: stripControl(e.target.value) } : y)) }))} />
+                  <button type="button" className="k-sb-x" aria-label={t('sb.offerDel', { n: i + 1 })} onClick={() => edit((x) => ({ ...x, offers: x.offers.filter((_, j) => j !== i) }))}>
                     <Icon name="close" size="s" />
                   </button>
                 </div>
               ))}
               <button type="button" className="k-btn is-sm" disabled={p.offers.length >= L.offers} onClick={() => edit((x) => ({ ...x, offers: [...x.offers, { name: '', price: '', desc: '' }] }))}>
                 <Icon name="plus" size="s" />
-                메뉴 더하기
+                {t('sb.addOffer')}
               </button>
             </div>
 
             <div className="k-sec k-hm-sec">
               <Icon name="key" size="s" />
-              사람
+              {t('sb.people')}
             </div>
             <div className="k-sb-rows">
               {p.members.map((m, i) => (
                 <div key={i} className="k-sb-row is-member">
-                  <input className="k-input" aria-label={`사람 ${i + 1} 이름`} placeholder="이름" maxLength={L.memberNameChars} value={m.name} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, name: stripControl(e.target.value) } : y)) }))} />
-                  <input className="k-input" aria-label={`사람 ${i + 1} 직함`} placeholder="직함" maxLength={L.memberRoleChars} value={m.role} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, role: stripControl(e.target.value) } : y)) }))} />
-                  <input className="k-input" aria-label={`사람 ${i + 1} 전화`} placeholder="전화" maxLength={L.phoneChars} value={m.phone} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, phone: stripControl(e.target.value) } : y)) }))} />
-                  <input className="k-input" aria-label={`사람 ${i + 1} 메일`} placeholder="메일" maxLength={L.emailChars} value={m.email} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, email: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={t('sb.personN', { n: i + 1, f: t('c.name') })} placeholder={t('c.name')} maxLength={L.memberNameChars} value={m.name} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, name: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={t('sb.personN', { n: i + 1, f: t('sb.role') })} placeholder={t('sb.role')} maxLength={L.memberRoleChars} value={m.role} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, role: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={t('sb.personN', { n: i + 1, f: t('sb.phone') })} placeholder={t('sb.phone')} maxLength={L.phoneChars} value={m.phone} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, phone: stripControl(e.target.value) } : y)) }))} />
+                  <input className="k-input" aria-label={t('sb.personN', { n: i + 1, f: t('sb.mail') })} placeholder={t('sb.mail')} maxLength={L.emailChars} value={m.email} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, email: stripControl(e.target.value) } : y)) }))} />
                   <label className="k-sb-chk">
                     <input type="checkbox" checked={m.showOnCard} onChange={(e) => edit((x) => ({ ...x, members: x.members.map((y, j) => (j === i ? { ...y, showOnCard: e.target.checked } : y)) }))} />
-                    명함에 보이기
+                    {t('sb.onCard')}
                   </label>
-                  <button type="button" className="k-sb-x" aria-label={`사람 ${i + 1} 지우기`} onClick={() => edit((x) => ({ ...x, members: x.members.filter((_, j) => j !== i) }))}>
+                  <button type="button" className="k-sb-x" aria-label={t('sb.personDel', { n: i + 1 })} onClick={() => edit((x) => ({ ...x, members: x.members.filter((_, j) => j !== i) }))}>
                     <Icon name="close" size="s" />
                   </button>
                 </div>
               ))}
               <button type="button" className="k-btn is-sm" disabled={p.members.length >= L.members} onClick={() => edit((x) => ({ ...x, members: [...x.members, { name: '', role: '', phone: '', email: '', showOnCard: true }] }))}>
                 <Icon name="plus" size="s" />
-                사람 더하기
+                {t('sb.addPerson')}
               </button>
             </div>
 
             <div className="k-sec k-hm-sec">
               <Icon name="spark" size="s" />
-              강조색
+              {t('sb.accent')}
             </div>
-            <div className="k-sb-pairs" role="radiogroup" aria-label="강조색">
+            <div className="k-sb-pairs" role="radiogroup" aria-label={t('sb.accent')}>
               {COLOR_PAIRS.map((c) => {
                 const on = p.accent.toLowerCase() === c.accent
                 return (
@@ -237,9 +238,9 @@ export function Sb({ id }: { id: string }) {
 
             <div className="k-sec k-hm-sec">
               <Icon name="layout" size="s" />
-              이야기
+              {t('sb.story')}
             </div>
-            {text('한 줄 이야기', p.story.oneLiner, (v) => edit((x) => ({ ...x, story: { ...x.story, oneLiner: v } })), L.oneLinerChars)}
+            {text(t('sb.oneLiner'), p.story.oneLiner, (v) => edit((x) => ({ ...x, story: { ...x.story, oneLiner: v } })), L.oneLinerChars)}
             <div className="k-sb-grid">
               {STORY_ROWS.map((r) => (
                 <label key={r.key} className="k-sb-f">
@@ -263,36 +264,36 @@ export function Sb({ id }: { id: string }) {
           </div>
         </main>
 
-        <aside className="k-hm-right" aria-label="미리보기">
+        <aside className="k-hm-right" aria-label={t('sb.preview')}>
           <div className="k-hm-rh">
-            미리보기
+            {t('sb.preview')}
             <span className="k-pj-rhs">{style.name}</span>
           </div>
-          <Panel title="지금 기준으로 그린 화면" icon="eye" className="k-hm-card2">
-            <iframe className="k-sb-frame" title="스타일 기준 미리보기" sandbox="" srcDoc={sampleDoc(style.tokensCss, p)} />
+          <Panel title={t('sb.drawn')} icon="eye" className="k-hm-card2">
+            <iframe className="k-sb-frame" title={t('sb.previewTitle')} sandbox="" srcDoc={sampleDoc(style.tokensCss, p)} />
           </Panel>
-          <Panel title="색, 글자, 간격" icon="sliders" className="k-hm-card2">
-            <div className="k-pj-sw2" aria-label="색">
+          <Panel title={t('pj.csp')} icon="sliders" className="k-hm-card2">
+            <div className="k-pj-sw2" aria-label={t('pj.color')}>
               {style.colors.map((c) => (
                 <i key={c} style={{ background: c }} title={c} />
               ))}
             </div>
             <div className="k-pj-sub">
               <span className="k-pj-chip">
-                색 <b className="k-m">{style.colors.length}</b>
+                {t('pj.color')} <b className="k-m">{style.colors.length}</b>
               </span>
               <span className="k-pj-chip">
-                글자 단계 <b className="k-m">{steps.type}</b>
+                {t('pj.typeSteps')} <b className="k-m">{steps.type}</b>
               </span>
               <span className="k-pj-chip">
-                간격 <b className="k-m">{steps.space}</b>단계
+                {t('pj.spaceSteps', { n: steps.space })}
               </span>
             </div>
           </Panel>
         </aside>
       </div>
       <StatusBar>
-        <StatusItem icon="check">이 기기에 저장됨</StatusItem>
+        <StatusItem icon="check">{t('hm.saved')}</StatusItem>
         <StatusSep />
         <StatusItem icon="folder">{project.name}</StatusItem>
       </StatusBar>

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // 아이콘 내보내기 목록. 조각마다 SVG 글과 PNG 로 구울 크기를 정하고, 그리기는 화면 쪽(무대)이 한다.
 // 변환은 스튜디오와 같은 html-to-image, 묶음은 같은 fflate(studio/export.ts).
 import type { ProjectProfile } from '../profile/model'
@@ -35,15 +36,15 @@ export function piecesOf(body: IconBody, profile: ProjectProfile): Piece[] {
   const mw = lockupH(body, c, word, 'white')
   const scaleTo = (l: { w: number; h: number }, h: number) => ({ w: Math.round((l.w / l.h) * h), h, ratio: h / l.h })
   const out: Piece[] = [
-    sq('logo/mark', '마크', 1024, markSvg(body, c, 100), true),
-    sq('logo/mark-round', '원형 마크', 1024, markSvg(body, c, 100, 'round'), true),
-    { file: 'logo/lockup-horizontal', label: '가로형', vector: true, svg: H.svg, ...scaleTo(H, 320) },
-    { file: 'logo/lockup-vertical', label: '세로형', vector: true, svg: V.svg, ...scaleTo(V, 1024) },
-    { file: 'logo/mono-black', label: '단색 검정', vector: true, svg: mb.svg, ...scaleTo(mb, 320) },
-    { file: 'logo/mono-white', label: '단색 흰색', vector: true, svg: mw.svg, ...scaleTo(mw, 320) },
+    sq('logo/mark', t('wi.mark'), 1024, markSvg(body, c, 100), true),
+    sq('logo/mark-round', t('wi.round'), 1024, markSvg(body, c, 100, 'round'), true),
+    { file: 'logo/lockup-horizontal', label: t('wi.horiz'), vector: true, svg: H.svg, ...scaleTo(H, 320) },
+    { file: 'logo/lockup-vertical', label: t('wi.vert'), vector: true, svg: V.svg, ...scaleTo(V, 1024) },
+    { file: 'logo/mono-black', label: t('wi.black'), vector: true, svg: mb.svg, ...scaleTo(mb, 320) },
+    { file: 'logo/mono-white', label: t('wi.white'), vector: true, svg: mw.svg, ...scaleTo(mw, 320) },
   ]
-  for (const s of body.sizes) out.push(sq(`apps/icon-${s}`, `앱 아이콘 ${s}px`, s, appIconSvg(body, c, s)))
-  out.push({ file: 'apps/favicon', label: '파비콘(SVG)', w: 64, h: 64, svg: appIconSvg(body, c, 64), vector: true, png: false })
+  for (const s of body.sizes) out.push(sq(`apps/icon-${s}`, t('ie.app', { n: s }), s, appIconSvg(body, c, s)))
+  out.push({ file: 'apps/favicon', label: t('ie.favicon'), w: 64, h: 64, svg: appIconSvg(body, c, 64), vector: true, png: false })
   return out
 }
 

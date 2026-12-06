@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { zipSync } from 'fflate'
+import { t } from '../i18n'
 import { Link } from '../router'
 import { applyActions, type Action } from '../bench3d/actions'
 import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../bench3d/checks'
@@ -22,8 +23,8 @@ import { AiPane, CheckList, Num, Sec, useBridge } from './Wk3Parts'
 import { ViewGizmo } from './ViewGizmo'
 import { Viewport3d, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
 
-const STEPS = ['가져오기', '다듬기', '굽기']
-const rafs = (n: number) => new Promise<void>((ok) => (function t(i: number) { i <= 0 ? ok() : requestAnimationFrame(() => t(i - 1)) })(n))
+const steps = () => [t('w3.step1'), t('w3.step2'), t('w3.step3')]
+const rafs = (n: number) => new Promise<void>((ok) => (function tick(i: number) { i <= 0 ? ok() : requestAnimationFrame(() => tick(i - 1)) })(n))
 const NO_ANIM: AnimState = { clip: null, time: 0, playing: false }
 
 /** 목록에 보이는 3D 파일 하나. 가져온 것(rec)이거나 기본 샘플(dev) */
@@ -150,10 +151,10 @@ export function Wk3({ id }: { id: string }) {
   useEffect(() => {
     if (!ready || !work) return
     setSaving(true)
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       void saveSceneDoc(id, { state, size, angles, firedSig }).then(() => touchWork(work)).then(setWork).finally(() => setSaving(false))
     }, 400)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
     // work 는 저장 뒤 바뀌므로 넣지 않는다(무한 반복 방지)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, id, state, size, angles, firedSig])
@@ -164,7 +165,7 @@ export function Wk3({ id }: { id: string }) {
     setFaces([])
     setAnim(NO_ANIM)
   }, [state.assetId])
-  const onAnimTime = useCallback((t: number) => setAnim((a) => (a.playing ? { ...a, time: t } : a)), [])
+  const onAnimTime = useCallback((time: number) => setAnim((a) => (a.playing ? { ...a, time } : a)), [])
   const onClips = useCallback((c: ClipInfo[]) => setClips(c), [])
   const onFaces = useCallback((f: FaceId[]) => setFaces(f), [])
   const [loadFail, setLoadFail] = useState<string | null>(null)
@@ -175,8 +176,8 @@ export function Wk3({ id }: { id: string }) {
   const viewState = override ? { ...state, ...override } : tween ? { ...state, rotation: tween } : state
   const viewItem = items.find((i) => i.id === viewState.assetId)
   const url = viewItem?.url
-  const flash = (t: string) => {
-    setToast(t)
+  const flash = (msg: string) => {
+    setToast(msg)
     setTimeout(() => setToast(null), 2600)
   }
 
@@ -203,7 +204,7 @@ export function Wk3({ id }: { id: string }) {
 
   const waitLoaded = async (u: string, tries = 150) => {
     for (let i = 0; i < tries && loadedRef.current !== u; i++) await new Promise((r) => setTimeout(r, 100))
-    if (loadedRef.current !== u) throw new Error('3D 파일을 불러오지 못함')
+    if (loadedRef.current !== u) throw new Error(t('w3.loadFail'))
   }
   const download = (blob: Blob, name: string) => {
     const a = document.createElement('a')
@@ -221,7 +222,7 @@ export function Wk3({ id }: { id: string }) {
         await waitLoaded(url)
         await rafs(3)
         download(await handleRef.current!.exportPng(px), name)
-        flash(`${name} 저장 (${px}px)`)
+        flash(t('w3.saved', { name, px }))
       } catch (e) {
         flash(e instanceof Error ? e.message : String(e))
       } finally {
@@ -268,9 +269,9 @@ export function Wk3({ id }: { id: string }) {
           setProgress({ done: Object.keys(files).length, total })
         }
       }
-      const name = `${(work?.name ?? '3d').replace(/[^\w가-힣-]+/g, '-')}-${total}장-${size}px.zip`
+      const name = `${(work?.name ?? '3d').replace(/[^\w가-힣-]+/g, '-')}-${t('w3.zipCount', { n: total })}-${size}px.zip`
       download(new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: 'application/zip' }), name)
-      flash(`${name} 저장`)
+      flash(t('w3.savedName', { name }))
       return true
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e))
@@ -286,13 +287,13 @@ export function Wk3({ id }: { id: string }) {
   const addFiles = async (files: File[]) => {
     if (!project) return
     const glbs = files.filter((f) => /\.glb$/i.test(f.name))
-    if (!glbs.length) return flash('glb 파일만 가져올 수 있음')
+    if (!glbs.length) return flash(t('w3.glbOnly'))
     try {
       const added: ModelRec[] = []
       for (const f of glbs) added.push(await importModel(project.id, f, kind))
       setRecs((rs) => [...rs, ...added])
       onChange({ assetId: added[0].id })
-      flash(`3D 파일 ${added.length}개 가져옴`)
+      flash(t('w3.imported', { n: added.length }))
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e))
     }
@@ -320,12 +321,12 @@ export function Wk3({ id }: { id: string }) {
         <header className="k-top">
           <Link to="/" className="k-brand">
             <Icon name="kiln" />
-            Kiln<span className="k-sr"> 홈</span>
+            Kiln<span className="k-sr"> {t('wk.home')}</span>
           </Link>
         </header>
         <div className="k-missing">
-          <b>작업을 찾을 수 없음</b>
-          <p className="k-note">이 기기에 저장된 작업이 아니거나 삭제된 작업.</p>
+          <b>{t('w3.missing')}</b>
+          <p className="k-note">{t('w3.missingBody')}</p>
         </div>
       </div>
     )
@@ -360,7 +361,7 @@ export function Wk3({ id }: { id: string }) {
   const checkPanel = <CheckList checks={checks} note />
   const exportBlock = (
     <>
-      <div className="k3-seg" role="group" aria-label="내보내기 크기">
+      <div className="k3-seg" role="group" aria-label={t('w3.expSize')}>
         {EXPORT_SIZES.map((s) => (
           <button key={s} type="button" aria-pressed={size === s} className={`${size === s ? 'is-on' : ''} ${s < 1024 ? 'is-bad' : ''} k-m`} onClick={() => setSize(s)}>
             {s}
@@ -369,10 +370,10 @@ export function Wk3({ id }: { id: string }) {
       </div>
       <span className="k3-hint k-m">{fileName}</span>
       <Button block icon="download" disabled={!asset || busy} onClick={() => void doExport(size, fileName)} data-testid="export-btn">
-        PNG 내보내기
+        {t('w3.exportPng')}
       </Button>
-      <span className="k3-hint">일괄: 각도를 여러 개 고르고, 왼쪽에서 ⌘ 클릭으로 파일을 여러 개 고르기</span>
-      <div className="k3-seg is-multi" role="group" aria-label="일괄 각도">
+      <span className="k3-hint">{t('w3.batchHint')}</span>
+      <div className="k3-seg is-multi" role="group" aria-label={t('w3.batchAngles')}>
         {PRESETS.map((p) => (
           <button key={p.id} type="button" aria-pressed={angles.includes(p.id)} className={angles.includes(p.id) ? 'is-on' : ''} onClick={() => toggleAngle(p.id)}>
             {p.label}
@@ -380,7 +381,7 @@ export function Wk3({ id }: { id: string }) {
         ))}
       </div>
       <span className="k3-hint">
-        파일 <b className="k-m">{targets.length}</b> x 각도 <b className="k-m">{rotations.length}</b> = <b className="k-m">{total}</b>장, {size}px
+        {t('w3.batchSum', { f: targets.length, a: rotations.length, n: total, size })}
       </span>
       {progress && (
         <div className="k3-progress" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} data-testid="batch-progress">
@@ -391,7 +392,7 @@ export function Wk3({ id }: { id: string }) {
         </div>
       )}
       <Button block icon="layers" disabled={!asset || busy || !total} onClick={() => void runBatch()} data-testid="batch-btn">
-        ZIP 으로 내보내기
+        {t('w3.exportZip')}
       </Button>
     </>
   )
@@ -401,18 +402,18 @@ export function Wk3({ id }: { id: string }) {
       <header className="k-top">
         <Link to="/" className="k-brand">
           <Icon name="kiln" />
-          Kiln<span className="k-sr"> 홈</span>
+          Kiln<span className="k-sr"> {t('wk.home')}</span>
         </Link>
         {project && (
-          <Link to={`/p/${project.id}`} className="k-pjchip" aria-label={`${project.name} 프로젝트 개요`}>
+          <Link to={`/p/${project.id}`} className="k-pjchip" aria-label={t('w3.pjOverview', { name: project.name })}>
             <span className="k-pj-av">{[...project.name][0]}</span>
             <b>{project.name}</b>
           </Link>
         )}
         <i className="k-topsep">/</i>
         <BenchSeg projectId={project?.id} current="3d" />
-        <ol className="k-steps" aria-label="단계">
-          {STEPS.map((s, i) => (
+        <ol className="k-steps" aria-label={t('w3.steps')}>
+          {steps().map((s, i) => (
             <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
               <i>{i + 1}</i>
               {s}
@@ -425,7 +426,7 @@ export function Wk3({ id }: { id: string }) {
             {editing ? (
               <input
                 className="k-name k-rename"
-                aria-label="작업 이름"
+                aria-label={t('w3.workName')}
                 defaultValue={work.name}
                 autoFocus
                 onBlur={async (e) => {
@@ -436,7 +437,7 @@ export function Wk3({ id }: { id: string }) {
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
               />
             ) : (
-              <button type="button" className="k-name k-namebtn" title="이름 바꾸기" onClick={() => setEditing(true)}>
+              <button type="button" className="k-name k-namebtn" title={t('c.rename')} onClick={() => setEditing(true)}>
                 {work.name}
               </button>
             )}
@@ -447,10 +448,10 @@ export function Wk3({ id }: { id: string }) {
         <div className="k-right-tools">
           <div className="k-badge">
             <span>
-              점수 <b className={`k-m is-${sevOfScore(score)}`}>{asset ? score : '-'}</b>
+              {t('wk.score')} <b className={`k-m is-${sevOfScore(score)}`}>{asset ? score : '-'}</b>
             </span>
             <span>
-              어긋남 <b className="k-m">{asset ? open.length : 0}</b>
+              {t('wk.issues')} <b className="k-m">{asset ? open.length : 0}</b>
             </span>
             <span>
               <Dot sev="err" />
@@ -461,35 +462,35 @@ export function Wk3({ id }: { id: string }) {
           </div>
           <span className="k-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
             <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : fireOk ? 'flame' : 'lock'} disabled={!fireOk || fired} onClick={() => void fire()} data-testid="fire">
-              {fired ? '굽기 완료' : '굽기'}
+              {fired ? t('w3.fired') : t('hm.step3')}
             </Button>
-            {tip && !fireOk && !fired && <span className="k-tip">{!asset ? '3D 파일을 먼저 고르기' : busy ? '내보내는 중' : `꼭 고칠 것 ${errors}개 남음`}</span>}
+            {tip && !fireOk && !fired && <span className="k-tip">{!asset ? t('w3.pickFirst') : busy ? t('w3.exporting') : t('w3.mustFix', { n: errors })}</span>}
           </span>
         </div>
       </header>
 
       <div className="k-main">
         <aside className="k-left">
-          <Panel title="자산" icon="shapes" className="k3-assets" right={<span className="k-chip"><Icon name="link" size="xs" />프로젝트 공용</span>}>
+          <Panel title={t('w3.assets')} icon="shapes" className="k3-assets" right={<span className="k-chip"><Icon name="link" size="xs" />{t('w3.shared')}</span>}>
             <label className="k3-search">
               <Icon name="search" />
-              <input type="search" placeholder="자산 찾기" aria-label="자산 찾기" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input type="search" placeholder={t('w3.findAsset')} aria-label={t('w3.findAsset')} value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
-            <div className="k3-kinds k-seg" role="tablist" aria-label="자산 종류">
+            <div className="k3-kinds k-seg" role="tablist" aria-label={t('w3.assetKind')}>
               {(['character', 'icon'] as const).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => setKind(k)}>
-                  {k === 'character' ? '캐릭터' : '3D 아이콘'}
+                  {k === 'character' ? t('w3.character') : t('w3.icon3d')}
                   <b className="k-m">{count(k)}</b>
                 </button>
               ))}
             </div>
             {shown.length === 0 ? (
               <div className="k3-aempty">
-                <b>{items.some((i) => i.kind === kind) ? '찾는 자산 없음' : kind === 'character' ? '캐릭터 없음' : '3D 아이콘 없음'}</b>
-                <p>아래 「3D 파일」로 glb 를 가져오면 이 프로젝트 모든 3D 작업에서 씀</p>
+                <b>{items.some((i) => i.kind === kind) ? t('w3.noMatch') : kind === 'character' ? t('w3.noChar') : t('w3.noIcon')}</b>
+                <p>{t('w3.emptyHint')}</p>
               </div>
             ) : (
-              <ul className="k3-alist" aria-label="3D 파일 목록">
+              <ul className="k3-alist" aria-label={t('w3.fileList')}>
                 {shown.map((it) => (
                   <li key={it.id} className={`k3-as ${state.assetId === it.id ? 'is-on' : ''}`}>
                     <button type="button" className="k3-pick" aria-pressed={state.assetId === it.id} onClick={(e) => pick(it, e.metaKey || e.ctrlKey || e.shiftKey)}>
@@ -497,16 +498,16 @@ export function Wk3({ id }: { id: string }) {
                       <span className="k3-an">{it.name}</span>
                       {state.assetId === it.id && <small className="k-m">{angleLabel}</small>}
                     </button>
-                    <button type="button" role="checkbox" aria-checked={checked.includes(it.id)} aria-label={`${it.name} 일괄 선택`} className={`k3-chk ${checked.includes(it.id) ? 'is-on' : ''}`} onClick={() => pick(it, true)}>
+                    <button type="button" role="checkbox" aria-checked={checked.includes(it.id)} aria-label={t('w3.batchPick', { name: it.name })} className={`k3-chk ${checked.includes(it.id) ? 'is-on' : ''}`} onClick={() => pick(it, true)}>
                       {checked.includes(it.id) && <Icon name="check" size="xs" />}
                     </button>
                     {!it.dev &&
                       (delAsk === it.id ? (
                         <button type="button" className="k3-del is-ask" onClick={() => void removeItem(it)} onBlur={() => setDelAsk(null)} autoFocus>
-                          지우기
+                          {t('st.remove')}
                         </button>
                       ) : (
-                        <button type="button" className="k3-del" aria-label={`${it.name} 지우기`} title="지우기" onClick={() => setDelAsk(it.id)}>
+                        <button type="button" className="k3-del" aria-label={t('w3.delFile', { name: it.name })} title={t('st.remove')} onClick={() => setDelAsk(it.id)}>
                           <Icon name="close" size="xs" />
                         </button>
                       ))}
@@ -515,27 +516,27 @@ export function Wk3({ id }: { id: string }) {
               </ul>
             )}
           </Panel>
-          <Panel title="다른 3D 가져오기" icon="plus" className="k-impanel">
-            <ul className="k-wk-imp" aria-label="3D 가져오는 길">
+          <Panel title={t('w3.importMore')} icon="plus" className="k-impanel">
+            <ul className="k-wk-imp" aria-label={t('w3.importWays')}>
               <li>
                 <button type="button" className="is-soon" aria-disabled="true">
                   <Icon name="eye" />
-                  이미지로 3D 만들기
-                  <i>준비 중</i>
+                  {t('w3.fromImage')}
+                  <i>{t('c.soon')}</i>
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => fileRef.current?.click()} data-testid="import-3d">
                   <Icon name="cube" />
-                  3D 파일
+                  {t('w3.file3d')}
                   <i>glb</i>
                 </button>
               </li>
               <li>
                 <button type="button" className="is-soon" aria-disabled="true">
                   <Icon name="layers" />
-                  생성기 결과
-                  <i>준비 중</i>
+                  {t('w3.fromGen')}
+                  <i>{t('c.soon')}</i>
                 </button>
               </li>
             </ul>
@@ -554,7 +555,7 @@ export function Wk3({ id }: { id: string }) {
           </Panel>
         </aside>
 
-        <main className={`k-panel k3-center ${drop ? 'is-drop' : ''}`} aria-label="3D 보기" onDragOver={(e) => (e.preventDefault(), setDrop(true))} onDragLeave={() => setDrop(false)} onDrop={onDrop}>
+        <main className={`k-panel k3-center ${drop ? 'is-drop' : ''}`} aria-label={t('w3.view')} data-drop={t('w3.dropHere')} onDragOver={(e) => (e.preventDefault(), setDrop(true))} onDragLeave={() => setDrop(false)} onDrop={onDrop}>
           <div className="k3-meta">
             {asset ? (
               <>
@@ -563,14 +564,14 @@ export function Wk3({ id }: { id: string }) {
                   <b>
                     {asset.name} {angleLabel}
                   </b>
-                  {score}점
+                  {t('w3.points', { n: score })}
                 </span>
                 <span className="k3-mut k-m">
                   {size} × {size}
                 </span>
               </>
             ) : (
-              <span className="k3-mut">3D 파일을 고르면 여기에 보임</span>
+              <span className="k3-mut">{t('w3.pickHere')}</span>
             )}
           </div>
           <Viewport3d
@@ -592,23 +593,23 @@ export function Wk3({ id }: { id: string }) {
                   </span>
                   {loadFail ? (
                     <>
-                      <b>3D 파일을 읽지 못함</b>
-                      <p>압축된 glb 이거나 깨진 파일일 수 있음. 다른 파일을 가져오기.</p>
+                      <b>{t('w3.readFail')}</b>
+                      <p>{t('w3.readFailBody')}</p>
                     </>
                   ) : items.length === 0 ? (
                     <>
-                      <b>아직 3D 파일 없음</b>
-                      <p>glb 파일을 끌어다 놓거나 골라서 시작. 파일은 이 기기에만 저장되고 프로젝트 모든 3D 작업에서 씀.</p>
+                      <b>{t('w3.noFiles')}</b>
+                      <p>{t('w3.noFilesBody')}</p>
                     </>
                   ) : (
                     <>
-                      <b>왼쪽에서 3D 파일 고르기</b>
-                      <p>고른 파일을 기준 각도, 조명, 배경에 맞춰 이미지로 내보냄.</p>
+                      <b>{t('w3.pickLeft')}</b>
+                      <p>{t('w3.pickLeftBody')}</p>
                     </>
                   )}
                   {(loadFail || items.length === 0) && (
                     <Button variant="primary" icon="cube" data-nodrag onClick={() => fileRef.current?.click()}>
-                      3D 파일 가져오기
+                      {t('w3.importFile')}
                     </Button>
                   )}
                 </div>
@@ -616,23 +617,23 @@ export function Wk3({ id }: { id: string }) {
             }
           />
           {asset && !loadFail && <ViewGizmo state={viewState} onChange={onChange} onPreview={setTween} />}
-          <div className="k3-vtool" role="toolbar" aria-label="보기 도구">
-            <button type="button" className="t k-m" aria-label="확대" onClick={() => onChange({ distance: Math.max(LIMITS.distance.min, state.distance - 0.5) })}>
+          <div className="k3-vtool" role="toolbar" aria-label={t('w3.tools')}>
+            <button type="button" className="t k-m" aria-label={t('w3.zoomIn')} onClick={() => onChange({ distance: Math.max(LIMITS.distance.min, state.distance - 0.5) })}>
               +
             </button>
-            <button type="button" className="t k-m" aria-label="축소" onClick={() => onChange({ distance: Math.min(LIMITS.distance.max, state.distance + 0.5) })}>
+            <button type="button" className="t k-m" aria-label={t('w3.zoomOut')} onClick={() => onChange({ distance: Math.min(LIMITS.distance.max, state.distance + 0.5) })}>
               -
             </button>
             <i className="k-psep" />
-            <button type="button" className="t" aria-label="되돌리기" title="되돌리기 (⌘Z)" disabled={!canUndo} onClick={undo} data-testid="undo">
+            <button type="button" className="t" aria-label={t('w3.undo')} title={`${t('w3.undo')} (⌘Z)`} disabled={!canUndo} onClick={undo} data-testid="undo">
               <Icon name="undo" />
             </button>
-            <button type="button" className="t" aria-label="다시하기" title="다시하기 (⌘⇧Z)" disabled={!canRedo} onClick={redo} data-testid="redo">
+            <button type="button" className="t" aria-label={t('w3.redo')} title={`${t('w3.redo')} (⌘⇧Z)`} disabled={!canRedo} onClick={redo} data-testid="redo">
               <Icon name="redo" />
             </button>
             <i className="k-psep" />
-            <button type="button" className="t" title="우클릭 또는 스페이스를 누른 채 끌면 화면 이동" disabled={state.pan.x === 0 && state.pan.y === 0} onClick={() => onChange({ pan: { x: 0, y: 0 } })} data-testid="fit">
-              화면 맞춤
+            <button type="button" className="t" title={t('w3.panTip')} disabled={state.pan.x === 0 && state.pan.y === 0} onClick={() => onChange({ pan: { x: 0, y: 0 } })} data-testid="fit">
+              {t('w3.fit')}
             </button>
             <span className="t k-m" data-testid="angle-read">
               Y {r.y}° X {r.x}° Z {r.z}°
@@ -646,15 +647,15 @@ export function Wk3({ id }: { id: string }) {
         </main>
 
         <Panel
-          title="다듬기"
+          title={t('w3.refine')}
           icon="sliders"
           className="k-right"
           right={
-            <div className="k-seg" role="tablist" aria-label="오른쪽 패널">
+            <div className="k-seg" role="tablist" aria-label={t('w3.rightPanel')}>
               {(
                 [
-                  ['props', '속성', undefined],
-                  ['check', '점검', asset ? open.length : undefined],
+                  ['props', t('w3.props'), undefined],
+                  ['check', t('w3.check'), asset ? open.length : undefined],
                   ['ai', 'AI', undefined],
                 ] as const
               ).map(([v, label, n]) => (
@@ -668,13 +669,13 @@ export function Wk3({ id }: { id: string }) {
         >
           {tab === 'props' && (
             <div className="k-rbody k3-body">
-              <Sec title="각도">
+              <Sec title={t('w3.angle')}>
                 <div className="k3-row3">
                   <Num label="Y" value={r.y} min={-180} max={180} onChange={(v) => setRot('y', v)} />
                   <Num label="X" value={r.x} min={-180} max={180} onChange={(v) => setRot('x', v)} />
                   <Num label="Z" value={r.z} min={-180} max={180} onChange={(v) => setRot('z', v)} />
                 </div>
-                <div className="k3-seg" role="group" aria-label="각도 프리셋">
+                <div className="k3-seg" role="group" aria-label={t('w3.anglePreset')}>
                   {PRESETS.map((p) => (
                     <button key={p.id} type="button" aria-pressed={matchPreset(r) === p.id} className={matchPreset(r) === p.id ? 'is-on' : ''} onClick={() => onChange({ rotation: { ...p.rotation } })}>
                       {p.label}
@@ -682,47 +683,47 @@ export function Wk3({ id }: { id: string }) {
                   ))}
                 </div>
               </Sec>
-              <Sec title="카메라" open={false}>
+              <Sec title={t('w3.camera')} open={false}>
                 <div className="k3-row2">
-                  <Num label="거리" value={state.distance} min={LIMITS.distance.min} max={LIMITS.distance.max} step={0.1} onChange={(v) => onChange({ distance: Math.round(v * 100) / 100 })} />
-                  <Num label="시야" value={state.fov} min={LIMITS.fov.min} max={LIMITS.fov.max} unit="°" onChange={(v) => onChange({ fov: v })} />
+                  <Num label={t('w3.distance')} value={state.distance} min={LIMITS.distance.min} max={LIMITS.distance.max} step={0.1} onChange={(v) => onChange({ distance: Math.round(v * 100) / 100 })} />
+                  <Num label={t('w3.fov')} value={state.fov} min={LIMITS.fov.min} max={LIMITS.fov.max} unit="°" onChange={(v) => onChange({ fov: v })} />
                 </div>
               </Sec>
-              <Sec title="배경">
-                <div className="k3-sw" role="group" aria-label="배경">
+              <Sec title={t('w3.bg')}>
+                <div className="k3-sw" role="group" aria-label={t('w3.bg')}>
                   {palette.map((c) => {
                     const on = bg.mode === 'solid' && colorEq(bg.color, c)
-                    return <button key={c} type="button" style={{ background: c }} aria-label={`배경 ${c}`} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => onChange({ background: { mode: 'solid', color: c } })} />
+                    return <button key={c} type="button" style={{ background: c }} aria-label={t('w3.bgColor', { c })} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => onChange({ background: { mode: 'solid', color: c } })} />
                   })}
-                  <button type="button" className={`is-none ${bg.mode === 'transparent' ? 'is-on' : ''}`} aria-label="배경 투명" title="투명" aria-pressed={bg.mode === 'transparent'} onClick={() => onChange({ background: { mode: 'transparent' } })} />
+                  <button type="button" className={`is-none ${bg.mode === 'transparent' ? 'is-on' : ''}`} aria-label={t('w3.bgNone')} title={t('w3.transparent')} aria-pressed={bg.mode === 'transparent'} onClick={() => onChange({ background: { mode: 'transparent' } })} />
                 </div>
-                <p className="k3-hint">스타일 기준의 색만 고를 수 있음</p>
+                <p className="k3-hint">{t('w3.styleOnly')}</p>
               </Sec>
-              <Sec title="조명과 그림자">
-                <div className="k3-seg" role="group" aria-label="조명">
+              <Sec title={t('w3.lightShadow')}>
+                <div className="k3-seg" role="group" aria-label={t('w3.light')}>
                   {LIGHTS.map((l) => (
                     <button key={l.id} type="button" aria-pressed={state.light === l.id} className={state.light === l.id ? 'is-on' : ''} onClick={() => onChange({ light: l.id })}>
                       {l.label}
                     </button>
                   ))}
                 </div>
-                <Num label="그림자 세기" value={state.shadow} min={0} max={1} step={0.05} tone={state.shadow > 0.4 ? 'warn' : undefined} onChange={(v) => onChange({ shadow: Math.round(v * 100) / 100 })} />
+                <Num label={t('w3.shadow')} value={state.shadow} min={0} max={1} step={0.05} tone={state.shadow > 0.4 ? 'warn' : undefined} onChange={(v) => onChange({ shadow: Math.round(v * 100) / 100 })} />
               </Sec>
-              <Sec title="색">
-                <div className="k3-sw" role="group" aria-label="주색">
-                  <button type="button" className={`is-orig ${state.tint ? '' : 'is-on'}`} aria-label="파일 색 그대로" title="원본" aria-pressed={!state.tint} onClick={() => onChange({ tint: '' })} data-testid="tint-orig" />
+              <Sec title={t('w3.color')}>
+                <div className="k3-sw" role="group" aria-label={t('w3.tint')}>
+                  <button type="button" className={`is-orig ${state.tint ? '' : 'is-on'}`} aria-label={t('w3.keepColor')} title={t('w3.original')} aria-pressed={!state.tint} onClick={() => onChange({ tint: '' })} data-testid="tint-orig" />
                   {palette.map((c) => {
                     const on = !!state.tint && colorEq(state.tint, c)
-                    return <button key={c} type="button" style={{ background: c }} aria-label={`주색 ${c}`} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => onChange({ tint: c })} />
+                    return <button key={c} type="button" style={{ background: c }} aria-label={t('w3.tintColor', { c })} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => onChange({ tint: c })} />
                   })}
-                  <label className={`k3-tintpick ${state.tint && !palette.some((c) => colorEq(c, state.tint)) ? 'is-on' : ''}`} title="직접 고르기">
-                    <input type="color" aria-label="주색 직접 고르기" value={state.tint || '#888888'} onChange={(e) => onChange({ tint: e.target.value.toLowerCase() })} data-testid="tint-pick" />
+                  <label className={`k3-tintpick ${state.tint && !palette.some((c) => colorEq(c, state.tint)) ? 'is-on' : ''}`} title={t('w3.custom')}>
+                    <input type="color" aria-label={t('w3.tintCustom')} value={state.tint || '#888888'} onChange={(e) => onChange({ tint: e.target.value.toLowerCase() })} data-testid="tint-pick" />
                   </label>
                 </div>
-                <p className="k3-hint">주색 계열만 바뀌고 흰색, 회색, 얼굴 부품은 그대로</p>
+                <p className="k3-hint">{t('w3.tintNote')}</p>
               </Sec>
-              <Sec title="재질 결">
-                <div className="k3-seg" role="group" aria-label="재질 결">
+              <Sec title={t('w3.finish')}>
+                <div className="k3-seg" role="group" aria-label={t('w3.finish')}>
                   {FINISHES.map((f) => (
                     <button key={f.id} type="button" aria-pressed={state.finish === f.id} className={state.finish === f.id ? 'is-on' : ''} onClick={() => onChange({ finish: f.id })}>
                       {f.label}
@@ -731,8 +732,8 @@ export function Wk3({ id }: { id: string }) {
                 </div>
               </Sec>
               {faces.length > 1 && (
-                <Sec title="표정">
-                  <div className="k3-seg is-wrap" role="group" aria-label="표정">
+                <Sec title={t('w3.face')}>
+                  <div className="k3-seg is-wrap" role="group" aria-label={t('w3.face')}>
                     {FACES.filter((f) => faces.includes(f.id)).map((f) => {
                       const on = (faces.includes(state.face as FaceId) ? state.face : DEFAULT_FACE_ID) === f.id
                       return (
@@ -745,9 +746,9 @@ export function Wk3({ id }: { id: string }) {
                 </Sec>
               )}
               {clips.length > 0 && (
-                <Sec title="애니메이션">
-                  <div className="k3-seg is-wrap" role="group" aria-label="애니메이션 클립">
-                    {[{ name: '', label: '기본 자세' }, ...clips.map((c) => ({ name: c.name, label: c.name }))].map((c) => (
+                <Sec title={t('w3.anim')}>
+                  <div className="k3-seg is-wrap" role="group" aria-label={t('w3.clips')}>
+                    {[{ name: '', label: t('w3.rest') }, ...clips.map((c) => ({ name: c.name, label: c.name }))].map((c) => (
                       <button
                         key={c.name}
                         type="button"
@@ -763,22 +764,22 @@ export function Wk3({ id }: { id: string }) {
                     <>
                       <div className="k3-playrow">
                         <Button small onClick={() => setAnim((a) => ({ ...a, playing: !a.playing }))} data-testid="anim-play">
-                          {anim.playing ? '멈춤' : '재생'}
+                          {anim.playing ? t('w3.pause') : t('w3.play')}
                         </Button>
                         <span className="k-m" data-testid="anim-read">
-                          {anim.time.toFixed(2)} / {clip.duration.toFixed(2)}초
+                          {t('w3.timeRead', { a: anim.time.toFixed(2), b: clip.duration.toFixed(2) })}
                         </span>
                       </div>
-                      <input type="range" className="k3-range" min={0} max={clip.duration} step={0.01} value={Math.min(anim.time, clip.duration)} aria-label="프레임 시간" data-testid="anim-time" onChange={(e) => setAnim((a) => ({ ...a, playing: false, time: Number(e.target.value) }))} />
-                      <p className="k3-hint">멈춘 프레임 그대로 내보냄</p>
+                      <input type="range" className="k3-range" min={0} max={clip.duration} step={0.01} value={Math.min(anim.time, clip.duration)} aria-label={t('w3.frameTime')} data-testid="anim-time" onChange={(e) => setAnim((a) => ({ ...a, playing: false, time: Number(e.target.value) }))} />
+                      <p className="k3-hint">{t('w3.frameNote')}</p>
                     </>
                   )}
                 </Sec>
               )}
-              <Sec title="점검" right={open.length > 0 && asset ? <span className="k-chip">{open.length}</span> : undefined}>
+              <Sec title={t('w3.check')} right={open.length > 0 && asset ? <span className="k-chip">{open.length}</span> : undefined}>
                 {checkPanel}
               </Sec>
-              <Sec title="내보내기 크기">{exportBlock}</Sec>
+              <Sec title={t('w3.expSize')}>{exportBlock}</Sec>
             </div>
           )}
           {tab === 'check' && (
@@ -788,17 +789,17 @@ export function Wk3({ id }: { id: string }) {
                 <span className="k-of">/ 100</span>
                 <dl>
                   <div>
-                    <dt className="k-muted">꼭 고칠 것</dt>
+                    <dt className="k-muted">{t('w3.mustFixLabel')}</dt>
                     <dd className="k-m">{asset ? errors : 0}</dd>
                   </div>
                   <div>
-                    <dt className="k-muted">살펴볼 것</dt>
+                    <dt className="k-muted">{t('w3.lookLabel')}</dt>
                     <dd className="k-m">{asset ? open.length - errors : 0}</dd>
                   </div>
                 </dl>
               </div>
               {checkPanel}
-              <Sec title="내보내기 크기">{exportBlock}</Sec>
+              <Sec title={t('w3.expSize')}>{exportBlock}</Sec>
             </div>
           )}
           {tab === 'ai' && (
@@ -811,15 +812,15 @@ export function Wk3({ id }: { id: string }) {
               {asset && open.length > 0 ? (
                 <>
                   <span>
-                    <Dot sev={errors ? 'err' : 'warn'} /> 남음 <span className="k-m">{open.length}</span>
-                    <span className="k3-mut"> 자동 {fixPlan.fixed}</span>
+                    <Dot sev={errors ? 'err' : 'warn'} /> {t('w3.left')} <span className="k-m">{open.length}</span>
+                    <span className="k3-mut"> {t('w3.auto', { n: fixPlan.fixed })}</span>
                   </span>
                   <Button variant="primary" disabled={!fixPlan.fixed} onClick={fix} data-testid="autofix">
-                    안전한 것 고치기 <span className="k-m">{fixPlan.fixed}</span>
+                    {t('w3.fixSafe')} <span className="k-m">{fixPlan.fixed}</span>
                   </Button>
                 </>
               ) : (
-                <span>{asset ? '남은 어긋남 없음' : '3D 파일을 고르면 점검 시작'}</span>
+                <span>{asset ? t('w3.noneLeft') : t('w3.pickToCheck')}</span>
               )}
             </div>
           )}
@@ -828,19 +829,19 @@ export function Wk3({ id }: { id: string }) {
       <StatusBar
         right={
           <>
-            <StatusItem dot={bridge ? 'ok' : undefined}>AI 연결 {bridge === undefined ? '확인 중' : bridge ? '켜짐' : '꺼짐'}</StatusItem>
+            <StatusItem dot={bridge ? 'ok' : undefined}>{t('w3.aiConn', { s: bridge === undefined ? t('w3.checkingS') : bridge ? t('w3.on') : t('w3.off') })}</StatusItem>
             <StatusSep />
             <StatusItem icon="sliders">{style.name}</StatusItem>
           </>
         }
       >
-        <StatusItem icon={saving ? undefined : 'check'}>{saving ? '저장 중' : '이 기기에 저장됨'}</StatusItem>
+        <StatusItem icon={saving ? undefined : 'check'}>{saving ? t('sb.saving') : t('hm.saved')}</StatusItem>
         <StatusSep />
         <StatusItem icon="cube">
-          {asset ? asset.name : '고른 파일 없음'} {asset && <span className="k-m">{angleLabel}</span>}
+          {asset ? asset.name : t('w3.noPick')} {asset && <span className="k-m">{angleLabel}</span>}
         </StatusItem>
         <StatusSep />
-        <StatusItem dot={sev}>{asset ? (open.length ? `어긋남 ${open.length}` : '점검 끝 · 어긋남 0') : '점검 대기'}</StatusItem>
+        <StatusItem dot={sev}>{asset ? (open.length ? t('w3.statIssues', { n: open.length }) : t('w3.statDone')) : t('w3.statWait')}</StatusItem>
       </StatusBar>
     </div>
   )

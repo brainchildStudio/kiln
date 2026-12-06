@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // 3D 장면 상태와 한계값. 화면, AI 동작, 점검, 내보내기가 모두 이 모양을 쓴다.
 
 export type Rotation = { x: number; y: number; z: number }
@@ -39,24 +40,24 @@ export type ExportSize = (typeof EXPORT_SIZES)[number]
 
 export type PresetId = 'front' | 'three-quarter' | 'side' | 'back' | 'top'
 export const PRESETS: { id: PresetId; label: string; rotation: Rotation }[] = [
-  { id: 'front', label: '정면', rotation: { x: 0, y: 0, z: 0 } },
+  { id: 'front', get label() { return t('pre.front') }, rotation: { x: 0, y: 0, z: 0 } },
   { id: 'three-quarter', label: '3/4', rotation: { x: 8, y: 35, z: 0 } },
-  { id: 'side', label: '옆', rotation: { x: 0, y: 90, z: 0 } },
-  { id: 'back', label: '뒤', rotation: { x: 0, y: 180, z: 0 } },
-  { id: 'top', label: '위에서', rotation: { x: 90, y: 0, z: 0 } },
+  { id: 'side', get label() { return t('pre.side') }, rotation: { x: 0, y: 90, z: 0 } },
+  { id: 'back', get label() { return t('pre.back') }, rotation: { x: 0, y: 180, z: 0 } },
+  { id: 'top', get label() { return t('pre.top') }, rotation: { x: 90, y: 0, z: 0 } },
 ]
 
 export const LIGHTS: { id: LightId; label: string }[] = [
-  { id: 'soft', label: '부드러운 빛' },
-  { id: 'studio', label: '스튜디오' },
-  { id: 'rim', label: '뒤쪽 빛' },
+  { id: 'soft', get label() { return t('lt.soft') } },
+  { id: 'studio', get label() { return t('lt.studio') } },
+  { id: 'rim', get label() { return t('lt.rim') } },
 ]
 
 export const FINISHES: { id: Finish; label: string }[] = [
-  { id: 'original', label: '원본' },
-  { id: 'clay', label: '클레이' },
-  { id: 'gloss', label: '글로시' },
-  { id: 'glass', label: '글래스' },
+  { id: 'original', get label() { return t('fin.original') } },
+  { id: 'clay', get label() { return t('fin.clay') } },
+  { id: 'gloss', get label() { return t('fin.gloss') } },
+  { id: 'glass', get label() { return t('fin.glass') } },
 ]
 
 export const DEFAULT_STATE: SceneState = {

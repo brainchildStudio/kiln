@@ -1,5 +1,6 @@
 // 판 코드를 샌드박스 iframe 에 넣을 문서(srcdoc)로 만든다.
 // React: sucrase 로 TSX 를 JS 로 바꿔 번들한 React 로 렌더, Tailwind 는 번들한 브라우저 빌드. HTML 은 그대로 두고 핀 보고 코드만 붙인다.
+import { t } from '../i18n'
 import type { Analysis, Lang } from '../lint/analyze'
 import tokensCss from '../lint/vendor/default-tokens.css?raw'
 
@@ -18,10 +19,10 @@ export async function buildPreview(lang: Lang, a: Analysis, origin = window.loca
     const tag = runtimeTag(origin)
     return { ok: true, srcdoc: /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${tag}</body>`) : html + tag }
   }
-  if (a.parseError) return { ok: false, message: `코드를 읽지 못함: ${a.parseError.message}`, line: a.parseError.line }
+  if (a.parseError) return { ok: false, message: t('pv.parse', { why: a.parseError.message }), line: a.parseError.line }
   if (a.badImports.length) {
     const b = a.badImports[0]
-    return { ok: false, message: `react 밖의 import 는 미리보기에서 쓸 수 없음: "${b.source}"`, line: b.line }
+    return { ok: false, message: t('pv.import', { name: b.source }), line: b.line }
   }
   let js: string
   try {
@@ -30,7 +31,7 @@ export async function buildPreview(lang: Lang, a: Analysis, origin = window.loca
   } catch (err) {
     const m = String((err as Error).message)
     const line = Number(/\((\d+):\d+\)/.exec(m)?.[1]) || undefined
-    return { ok: false, message: `코드를 읽지 못함: ${m.replace(/\s*\(\d+:\d+\)$/, '')}`, line }
+    return { ok: false, message: t('pv.parse', { why: m.replace(/\s*\(\d+:\d+\)$/, '') }), line }
   }
   const srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${tokensCss}</style><style>${BASE_CSS}</style><script src="${origin}/preview/tailwind.js"></script></head><body><div id="root"></div><script>window.__KILN_JS=${safeJson(js)}</script>${runtimeTag(origin)}</body></html>`
   return { ok: true, srcdoc }

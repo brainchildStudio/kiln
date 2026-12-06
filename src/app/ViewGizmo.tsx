@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { AXIS_ENDS, dragDistance, dragPan, dragRotation, lerpRotation, projectAxis, type AxisEnd } from '../bench3d/gizmo'
 import type { Rotation, SceneState } from '../bench3d/scene'
@@ -116,14 +117,14 @@ export function ViewGizmo({ state, onChange, onPreview }: Props) {
         className="k3-gzv"
         viewBox="0 0 92 92"
         role="group"
-        aria-label="보기 기즈모. 끌어서 회전, 축 끝을 눌러 그 방향 보기"
+        aria-label={t('vg.label')}
         data-testid="gizmo-disc"
         onPointerDown={down('rot')}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       >
-        <title>회전</title>
+        <title>{t('vg.rotate')}</title>
         <circle className="k3-gzbg" cx={C} cy={C} r="44" />
         {ends.map(({ e, p }) => {
           const x = C + p.x * R
@@ -147,10 +148,10 @@ export function ViewGizmo({ state, onChange, onPreview }: Props) {
         })}
       </svg>
       <div className="k3-gzt">
-        <button type="button" className={`k3-gzb ${zoomOn ? 'is-on' : ''}`} aria-label="확대·축소. 위아래로 끌기" title="확대·축소" data-testid="gizmo-zoom" onPointerDown={down('zoom')} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={zoomKey}>
+        <button type="button" className={`k3-gzb ${zoomOn ? 'is-on' : ''}`} aria-label={t('vg.zoomLabel')} title={t('vg.zoom')} data-testid="gizmo-zoom" onPointerDown={down('zoom')} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={zoomKey}>
           <Icon name="search" />
         </button>
-        <button type="button" className={`k3-gzb ${panOn ? 'is-on' : ''}`} aria-label="화면 이동. 끌기" title="화면 이동" data-testid="gizmo-pan" onPointerDown={down('pan')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <button type="button" className={`k3-gzb ${panOn ? 'is-on' : ''}`} aria-label={t('vg.panLabel')} title={t('vg.pan')} data-testid="gizmo-pan" onPointerDown={down('pan')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <Icon name="hand" />
         </button>
       </div>

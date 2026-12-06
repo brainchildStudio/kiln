@@ -203,7 +203,7 @@
   overflow: hidden;
 }
 .k-w3 .k3-center.is-drop::after {
-  content: '3D 파일을 놓기';
+  content: attr(data-drop);
   position: absolute;
   inset: 8px;
   z-index: 6;

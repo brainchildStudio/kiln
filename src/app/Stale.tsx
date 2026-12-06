@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n'
 import { DB_STALE_EVENT, open } from '../store/db'
 import './sb.css'
 
@@ -6,9 +7,9 @@ import './sb.css'
 export function StoreBanner() {
   const [note, setNote] = useState<{ kind: 'stale' | 'blocked'; text: string } | null>(null)
   useEffect(() => {
-    const stale = () => setNote({ kind: 'stale', text: '다른 탭에서 킬른이 새 판으로 올라가 이 탭의 저장 연결이 닫힘. 새로고침 후 이어서 작업.' })
+    const stale = () => setNote({ kind: 'stale', text: t('stale.text') })
     window.addEventListener(DB_STALE_EVENT, stale)
-    open().catch((e: unknown) => setNote({ kind: 'blocked', text: e instanceof Error ? e.message : '저장소를 열지 못함.' }))
+    open().catch((e: unknown) => setNote({ kind: 'blocked', text: e instanceof Error ? e.message : t('stale.blocked') }))
     return () => window.removeEventListener(DB_STALE_EVENT, stale)
   }, [])
   if (!note) return null
@@ -16,7 +17,7 @@ export function StoreBanner() {
     <div className="k-stale" role="alert" data-kind={note.kind}>
       <span>{note.text}</span>
       <button type="button" onClick={() => window.location.reload()}>
-        새로고침
+        {t('stale.reload')}
       </button>
     </div>
   )

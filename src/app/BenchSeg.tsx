@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../i18n'
 import { navigate } from '../router'
 import { benchTarget } from '../store/bench3d'
 import type { Bench } from '../store/db'
@@ -13,7 +14,7 @@ export function BenchSeg({ projectId, current }: { projectId: string | undefined
     navigate((await benchTarget(projectId, b)) ?? `/p/${projectId}`)
   }
   return (
-    <div className="k-benchseg" role="group" aria-label="작업대">
+    <div className="k-benchseg" role="group" aria-label={t('bs.benches')}>
       {BENCHES.map((b) => (
         <button
           key={b.key}
@@ -33,9 +34,9 @@ export function BenchSeg({ projectId, current }: { projectId: string | undefined
       ))}
       {soon && (
         <span className="k-benchtip" role="status">
-          <b>{BENCHES.find((b) => b.key === soon)!.label} 작업대</b>
-          <i>준비 중</i>
-          <small>같은 스타일 기준을 쓰게 될 자리. 아직 열리지 않음.</small>
+          <b>{t('pj.benchOf', { name: BENCHES.find((b) => b.key === soon)!.label })}</b>
+          <i>{t('c.soon')}</i>
+          <small>{t('bs.soon')}</small>
         </span>
       )}
     </div>

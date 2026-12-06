@@ -1,10 +1,11 @@
+import { t } from '../i18n'
 // 프로젝트 프로필을 SNS 카드와 인쇄물이 받는 꼴로 바꾼다. 팀 스튜디오(d13e689)의 profile/apply.ts 중 teamInfoOf, snsSourceOf, followSns 와
 // sns-data.ts 의 시작 카드, 따름 계산을 옮겼다. 사이트용 blockBrandOf 와 브랜드 킷용 followBrand 는 옮기지 않았다.
 // React, DOM 을 쓰지 않는다.
 import type { ProjectProfile } from '../profile/model'
 import { HEX } from './render/color'
 import type { PersonInfo, TeamInfo } from './render/types'
-import { NO_NAME, type PrintProfile } from './render/print/units'
+import { noName, type PrintProfile } from './render/print/units'
 import { SNS_DEFAULT_BG, SNS_FIELDS, SNS_KINDS, SNS_LIMITS, SNS_PROFILE_KINDS, type SnsBody, type SnsCardData, type SnsCardKind } from './model'
 
 /** 앱 기본 스타일 기준의 강조색(기본 토큰 CSS 의 accent-500). 시험이 이 값과 토큰 CSS 가 같은지 본다 */
@@ -15,7 +16,7 @@ export const accentOf = (p: Pick<ProjectProfile, 'accent'>, own = ''): string =>
 
 /** 그림 쪽이 받는 값. 이름이 비면 중립 이름 */
 export function teamInfoOf(p: ProjectProfile, accent = accentOf(p)): TeamInfo {
-  const name = p.name.trim() || NO_NAME
+  const name = p.name.trim() || noName()
   return { name, nameEn: p.nameEn.trim() || name, tagline: p.tagline.trim(), web: p.web.trim(), email: p.email.trim(), accent }
 }
 
@@ -31,10 +32,10 @@ export type SnsSource = {
 
 /** 빈 프로필일 때 문제, 해결, 지금까지, 사람들 카드에 흐리게 보이는 안내 문구. 어느 브랜드의 글도 아닌 자리표시 */
 export const SNS_EXAMPLE: SnsSource['examples'] = {
-  problem: ['고객이 겪는 불편 한 줄', '불편이 얼마나 자주 생기는지', '지금은 어떻게 견디는지'],
-  solve: ['해결 방법 첫째', '해결 방법 둘째', '해결 방법 셋째'],
-  done: ['지금까지 해낸 일 한 줄', '쓰고 있는 곳이나 사람 수', '다음에 이룰 일'],
-  people: ['함께 만드는 사람들'],
+  get problem() { return [t('ex.p1'), t('ex.p2'), t('ex.p3')] },
+  get solve() { return [t('ex.s1'), t('ex.s2'), t('ex.s3')] },
+  get done() { return [t('ex.d1'), t('ex.d2'), t('ex.d3')] },
+  get people() { return [t('ex.people')] },
 }
 
 const nonEmpty = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean)
@@ -62,7 +63,7 @@ export function startCards(src: SnsSource): SnsCardData[] {
     problem: [problem, ...rest.slice(0, 2)],
     solve: src.story.solve.slice(0, 3),
     done: src.story.done.slice(0, 3),
-    people: [shown ? `${shown}명이 함께 만듭니다` : ''],
+    people: [shown ? t('ex.peopleN', { n: shown }) : ''],
     contact,
   }
   return SNS_KINDS.map((kind, i) => ({ id: `c${i + 1}`, kind, lines: pad(kind, lines[kind]), bg: SNS_DEFAULT_BG[kind] }))
@@ -82,7 +83,7 @@ export function followSns(b: SnsBody, p: ProjectProfile): SnsBody {
 /** 카드 한 장의 확인할 점. 없으면 null. 글 칸이 비어 있으면 잡는다 */
 export function snsIssueOf(c: SnsCardData): string | null {
   const l = c.lines.map((x) => x.trim())
-  if (c.kind === 'solve' ? l.slice(0, 3).some((x) => !x) : c.kind === 'done' ? l.every((x) => !x) : !l[0]) return '글이 비어 있음'
+  if (c.kind === 'solve' ? l.slice(0, 3).some((x) => !x) : c.kind === 'done' ? l.every((x) => !x) : !l[0]) return t('st2.textEmpty')
   return null
 }
 

@@ -1,4 +1,5 @@
 // 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오와 아이콘 문서(docs) 일곱 칸.
+import { t } from '../i18n'
 import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
 
@@ -121,7 +122,7 @@ let opened: Promise<IDBDatabase> | null = null
 export function open(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
     let rejected = false
-    if (typeof indexedDB === 'undefined') return reject(new StoreError('이 브라우저는 기기 저장을 쓸 수 없음. 다른 브라우저에서 열기.'))
+    if (typeof indexedDB === 'undefined') return reject(new StoreError(t('db.noIdb')))
     const req = indexedDB.open(DB, VER)
     req.onupgradeneeded = (e) => {
       const db = req.result
@@ -174,10 +175,10 @@ export function open(): Promise<IDBDatabase> {
       }
       resolve(db)
     }
-    req.onerror = () => reject(new StoreError('저장소를 열지 못함. 브라우저 저장 설정을 확인.'))
+    req.onerror = () => reject(new StoreError(t('db.openFail')))
     req.onblocked = () => {
       rejected = true
-      reject(new StoreError('다른 탭이 저장소를 붙잡고 있어 판을 올리지 못함. 다른 킬른 탭을 닫고 새로고침.'))
+      reject(new StoreError(t('db.blocked')))
     }
   })
   opened.catch(() => (opened = null)) // 실패는 묶어 두지 않는다

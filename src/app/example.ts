@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { analyzeCode } from '../lint/client'
 import example from '../lint/vendor/transfer-confirm.example.tsx?raw'
 import { getProject, saveProject, type Work } from '../store/db'
@@ -9,7 +10,7 @@ export const EXAMPLE_NAME = '송금 확인 화면'
 /** 규칙을 일부러 어긴 예시 시안을 프로젝트 안에 하나 만든다 */
 export async function createExampleWork(projectId: string): Promise<Work> {
   const analysis = await analyzeCode('react', example)
-  const { work } = await createWork({ projectId, name: `${EXAMPLE_NAME} (예시 복사)`, lang: 'react', code: example, analysis, example: true })
+  const { work } = await createWork({ projectId, name: t('ex.copy', { name: EXAMPLE_NAME }), lang: 'react', code: example, analysis, example: true })
   return work
 }
 

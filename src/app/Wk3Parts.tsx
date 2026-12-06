@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { t } from '../i18n'
 import { describeAction, parseActions, type Action } from '../bench3d/actions'
 import { health, startScene, waitJob, type AgentId, type Health } from '../bench3d/bridge'
 import type { Check } from '../bench3d/checks'
@@ -50,7 +51,7 @@ export function Num({ label, value, min, max, step = 1, unit, onChange, tone }: 
 /** 점검 목록. 항목마다 점과 값 */
 export function CheckList({ checks, note }: { checks: Check<string>[]; note?: boolean }) {
   return (
-    <ul className="k3-checks" aria-label="점검 항목">
+    <ul className="k3-checks" aria-label={t('w3.checkItems')}>
       {checks.map((c) => (
         <li key={c.id} className="k3-ck">
           <Dot sev={c.sev} />
@@ -58,7 +59,7 @@ export function CheckList({ checks, note }: { checks: Check<string>[]; note?: bo
           <em className={`k-m ${c.sev === 'ok' ? '' : `is-${c.sev}`}`}>{c.value}</em>
         </li>
       ))}
-      {note && <li className="k-note">배경은 스타일 기준의 색만 고를 수 있음. 정면, 그림자, 크기는 굽기 전 기준.</li>}
+      {note && <li className="k-note">{t('w3.checkNote')}</li>}
     </ul>
   )
 }
@@ -91,7 +92,7 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck }: AiPaneP
     if (!prompt || stage) return
     setText('')
     push({ kind: 'me', text: prompt })
-    setStage('보내는 중')
+    setStage(t('w3.sending'))
     try {
       const id = await startScene(agent, state, assets, prompt)
       const job = await waitJob(id, setStage)
@@ -99,7 +100,7 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck }: AiPaneP
       const { raw } = job.result as { raw: string }
       const { actions, errors } = parseActions(raw, assets.map((a) => a.id))
       if (actions.length) onApply(actions)
-      push({ kind: 'ai', text: actions.length ? `동작 ${actions.length}개 적용` : '적용할 동작 없음', list: [...actions.map(describeAction), ...errors.map((e) => `건너뜀, ${e}`)] })
+      push({ kind: 'ai', text: actions.length ? t('w3.applied', { n: actions.length }) : t('w3.noAction'), list: [...actions.map(describeAction), ...errors.map((e) => t('w3.skipped', { why: e }))] })
     } catch (e) {
       push({ kind: 'err', text: e instanceof Error ? e.message : String(e) })
     } finally {
@@ -113,7 +114,7 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck }: AiPaneP
     <div className="k3-ai">
       <div className="k3-ai-head">
         <Seg
-          label="AI 종류"
+          label={t('w3.aiKind')}
           value={agent}
           onChange={setAgent}
           options={[
@@ -123,21 +124,21 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck }: AiPaneP
         />
         <span className="k3-ai-state">
           <Dot sev={h ? (agentOk ? 'ok' : 'warn') : undefined} />
-          {h === undefined ? '연결 확인 중' : off ? '연결 안 됨' : agentOk ? '사용 가능' : `${agent === 'claude' ? 'Claude' : 'Codex'} 찾지 못함`}
+          {h === undefined ? t('w3.checking') : off ? t('w3.offline') : agentOk ? t('w3.available') : t('w3.notFound', { name: agent === 'claude' ? 'Claude' : 'Codex' })}
         </span>
       </div>
       <div className="k3-ailog" data-testid="ai-log">
         {off && (
           <div className="k3-aioff" data-testid="bridge-off">
-            <b>연결 안 됨</b>
-            <p>AI 는 이 컴퓨터에서 도는 연결 프로그램을 거침. 켠 뒤 다시 확인.</p>
+            <b>{t('w3.offline')}</b>
+            <p>{t('w3.offlineBody')}</p>
             <code>pnpm bridge</code>
             <Button small onClick={onRecheck}>
-              다시 확인
+              {t('w3.recheck')}
             </Button>
           </div>
         )}
-        {!off && log.length === 0 && <p className="k-note">말로 장면 조작. 예: 옆모습으로 돌리고 배경은 흰색, 1024로 내보내기</p>}
+        {!off && log.length === 0 && <p className="k-note">{t('w3.aiHint')}</p>}
         {log.map((m) => (
           <div key={m.id} className={`k3-msg is-${m.kind}`}>
             {m.text}
@@ -150,7 +151,7 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck }: AiPaneP
             )}
           </div>
         ))}
-        {stage && <div className="k3-msg">진행: {stage}</div>}
+        {stage && <div className="k3-msg">{t('w3.progress', { stage })}</div>}
         <div ref={end} />
       </div>
       <div className="k3-compose">
@@ -158,14 +159,14 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck }: AiPaneP
           className="k-input"
           rows={3}
           value={text}
-          placeholder="장면에 시킬 말"
-          aria-label="AI 에게 보낼 말"
+          placeholder={t('w3.aiPh')}
+          aria-label={t('w3.aiSay')}
           disabled={off}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && void send()}
         />
         <Button variant="primary" block icon="spark" disabled={off || !!stage || !text.trim() || !agentOk} onClick={() => void send()} data-testid="ai-send">
-          {stage ? '진행 중' : '장면에 적용'}
+          {stage ? t('w3.running') : t('w3.applyScene')}
         </Button>
       </div>
     </div>

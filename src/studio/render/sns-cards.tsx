@@ -1,3 +1,4 @@
+import { getLang, t } from "../../i18n";
 // SNS 카드 그림(4:5, 1080x1350). 팀 스튜디오(d13e689)의 render/sns-cards.tsx 를 옮겼다. 시작 카드·크기 값은 ../apply.ts.
 // 글·바탕은 카드 값(SnsCardData)이 정하고, 이름·색·사람들만 프로필에서 읽는다. 로고 자리는 이름 글자로 두었다(로고 자산은 추후 직접 제작).
 import type { CSSProperties, ReactNode } from "react";
@@ -9,11 +10,11 @@ export const SNS_W = 1080;
 export const SNS_H = 1350;
 
 /** 빈 칸. 미리보기에서만 빨간 점선으로 두르고 이 글자를 보인다(내보낸 그림에는 없다) */
-export const EMPTY_HINT = "비어 있음";
+export const emptyHint = () => t("sc.empty");
 
 /** 글 한 줄. 비어 있어 자리표시를 보이는 줄은 미리보기에서만 빨간 점선 */
 function Line({ text, preview, style, as: Tag = "p" }: { text: string; preview: boolean; style?: CSSProperties; as?: "p" | "span" | "div" | "h1" | "h2" | "h3" }) {
-  const mark = preview && text === EMPTY_HINT ? { outline: `2px dashed ${RED}`, outlineOffset: 3, color: RED } : undefined;
+  const mark = preview && text === emptyHint() ? { outline: `2px dashed ${RED}`, outlineOffset: 3, color: RED } : undefined;
   return <Tag style={{ ...style, ...mark }}>{text}</Tag>;
 }
 
@@ -94,7 +95,7 @@ function resolveLines(card: SnsCardData, preview: boolean, examples?: Examples):
       ghost.add(i);
       return sample[i];
     }
-    return preview ? EMPTY_HINT : "";
+    return preview ? emptyHint() : "";
   });
   return { lines, ghost };
 }
@@ -102,7 +103,7 @@ function resolveLines(card: SnsCardData, preview: boolean, examples?: Examples):
 export function SnsCard({ card: raw, n, total, team, people, preview, examples }: { card: SnsCardData; n: number; total: number; team: TeamInfo; people: [string, PersonInfo][]; preview: boolean; examples?: Examples }) {
   const { lines: resolved, ghost } = resolveLines(raw, preview, examples);
   const card = { ...raw, lines: resolved };
-  const hole = preview ? EMPTY_HINT : "";
+  const hole = preview ? emptyHint() : "";
   const dim = (i: number): CSSProperties => (ghost.has(i) ? { opacity: 0.55 } : {});
   const p = paint(card.bg, team.accent);
   const onAcc = card.bg === "accent";
@@ -115,7 +116,7 @@ export function SnsCard({ card: raw, n, total, team, people, preview, examples }
         <Line text={first} preview={preview} as="h1" style={{ ...big, fontSize: 78, marginTop: "auto", ...dim(0) }} />
         <div style={{ marginTop: 72, display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 30, fontWeight: 700 }}>
           <span>{team.name}</span>
-          <span style={{ opacity: 0.75 }}>넘겨 보기 →</span>
+          <span style={{ opacity: 0.75 }}>{t("sc.swipe")}</span>
         </div>
       </Frame>
     );
@@ -123,7 +124,7 @@ export function SnsCard({ card: raw, n, total, team, people, preview, examples }
   if (card.kind === "problem") {
     const rest = card.lines.slice(1).map((l, j) => [l.trim(), j + 1] as const).filter(([l]) => l).slice(0, 2);
     return (
-      <Frame {...frame} label="이런 불편이 있었습니다">
+      <Frame {...frame} label={t("sc.problem")}>
         <Line text={first} preview={preview} as="h2" style={{ ...big, marginTop: 40, ...dim(0) }} />
         <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 28 }}>
           {rest.map(([l, at]) => (
@@ -139,7 +140,7 @@ export function SnsCard({ card: raw, n, total, team, people, preview, examples }
     const items = card.lines.slice(0, 3).map((l) => l.trim() || hole);
     while (items.length < 3) items.push(hole);
     return (
-      <Frame {...frame} label={`${team.name}${eunNeun(team.name)} 이렇게 풉니다`}>
+      <Frame {...frame} label={t("sc.solve", { team: team.name, p: getLang() === "ko" ? eunNeun(team.name) : "" })}>
         <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 28 }}>
           {items.map((l, j) => (
             <div key={j} style={{ display: "flex", gap: 28, alignItems: "flex-start", background: "#fff", borderRadius: 32, padding: "40px 44px", color: "#0a0a0a" }}>
@@ -155,7 +156,7 @@ export function SnsCard({ card: raw, n, total, team, people, preview, examples }
     const lines = card.lines.map((l, i) => [l.trim(), i] as const).filter(([l]) => l).slice(0, 3);
     if (!lines.length) lines.push([hole, -1]);
     return (
-      <Frame {...frame} label="지금까지">
+      <Frame {...frame} label={t("smk.done")}>
         <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 44 }}>
           {lines.map(([l, at], j) => (
             <div key={j} style={{ display: "flex", gap: 24 }}>
@@ -171,14 +172,14 @@ export function SnsCard({ card: raw, n, total, team, people, preview, examples }
     // 사람이 없으면 브랜드 이름 하나를 사람 자리에 보여 준다
     const shown: [string, PersonInfo][] = people.length ? people.slice(0, 6) : [["brand", { name: team.name }]];
     return (
-      <Frame {...frame} label="만드는 사람들">
+      <Frame {...frame} label={t("ex.people")}>
         <Line text={first} preview={preview} as="h2" style={{ ...big, marginTop: 40, ...dim(0) }} />
         <div style={{ marginTop: "auto", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "56px 32px" }}>
           {shown.map(([k, person]) => (
             <div key={k} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18, textAlign: "center" }}>
               <PersonAvatar name={person.name} size={160} />
               <div style={{ fontSize: 34, fontWeight: 800 }}>{person.name}</div>
-              <div style={{ marginTop: -8, fontSize: 26, opacity: 0.6 }}>{person.role || "함께하는 사람"}</div>
+              <div style={{ marginTop: -8, fontSize: 26, opacity: 0.6 }}>{person.role || t("sc.member")}</div>
             </div>
           ))}
         </div>
@@ -189,11 +190,11 @@ export function SnsCard({ card: raw, n, total, team, people, preview, examples }
   const pill = onAcc ? { background: fg, color: team.accent } : { background: team.accent, color: fg };
   return (
     <Frame {...frame}>
-      <h2 style={{ ...big, fontSize: 84, marginTop: "auto" }}>더 궁금하시다면</h2>
+      <h2 style={{ ...big, fontSize: 84, marginTop: "auto" }}>{t("sc.more")}</h2>
       <div style={{ marginTop: 56, display: "flex", flexDirection: "column", gap: 18 }}>
-        {contact.length ? contact.map((c) => <span key={c} style={{ fontSize: 44, fontWeight: 700 }}>{c}</span>) : preview ? <Line text={EMPTY_HINT} preview style={{ fontSize: 44, fontWeight: 700 }} /> : null}
+        {contact.length ? contact.map((c) => <span key={c} style={{ fontSize: 44, fontWeight: 700 }}>{c}</span>) : preview ? <Line text={emptyHint()} preview style={{ fontSize: 44, fontWeight: 700 }} /> : null}
       </div>
-      <div style={{ marginTop: 72, display: "inline-flex", alignSelf: "flex-start", padding: "24px 40px", borderRadius: 999, fontSize: 32, fontWeight: 800, ...pill }}>저장하고 팔로우</div>
+      <div style={{ marginTop: 72, display: "inline-flex", alignSelf: "flex-start", padding: "24px 40px", borderRadius: 999, fontSize: 32, fontWeight: 800, ...pill }}>{t("sc.follow")}</div>
     </Frame>
   );
 }

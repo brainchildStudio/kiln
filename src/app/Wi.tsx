@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { t } from '../i18n'
 import { Link, navigate } from '../router'
 import { colorEq } from '../bench3d/checks'
 import { useHistory } from '../history/useHistory'
@@ -28,11 +29,11 @@ import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { CheckList, Sec } from './Wk3Parts'
 
-const STEPS = ['채우기', '다듬기', '굽기']
+const steps = () => [t('wi.step1'), t('w3.step2'), t('w3.step3')]
 const SCALES = [
-  { v: 0.8, label: '작게' },
-  { v: 1, label: '맞춤' },
-  { v: 1.3, label: '크게' },
+  { v: 0.8, get label() { return t('wi.small') } },
+  { v: 1, get label() { return t('wi.fit') } },
+  { v: 1.3, get label() { return t('wi.large') } },
 ] as const
 const SMALL_STEPS = [16, 24, 32, 48, 64]
 
@@ -124,12 +125,12 @@ export function Wi({ id }: { id: string }) {
   // 내보내기: 화면 밖 무대에 실제 크기로 그려 두고 한 조각씩 PNG 로
   const capture = async (list: Piece[]) => {
     const root = stageRef.current
-    if (!root) throw new Error('내보낼 그림이 아직 없음')
+    if (!root) throw new Error(t('wi.noArt'))
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
     const out: { piece: Piece; blob: Blob }[] = []
     for (const p of list) {
       const el = root.querySelector<HTMLElement>(`[data-shot="${p.file}"]`)
-      if (!el) throw new Error('그림을 찾지 못함')
+      if (!el) throw new Error(t('wi.noEl'))
       out.push({ piece: p, blob: await elementToPng(el, p.ratio ?? 1) })
     }
     return out
@@ -149,21 +150,21 @@ export function Wi({ id }: { id: string }) {
     wrap(async () => {
       const p = view!.pieces.find((x) => x.file === 'logo/mark')!
       download(new Blob([p.svg], { type: 'image/svg+xml' }), `${slug}-mark.svg`)
-      flash(`${slug}-mark.svg 저장`)
+      flash(t('w3.savedName', { name: `${slug}-mark.svg` }))
     })
   const exportPng = () =>
     wrap(async () => {
       const list = view!.pieces.filter((p) => p.file.startsWith('apps/icon-'))
-      if (!list.length) return flash('내보낼 크기를 하나 이상 고르기')
+      if (!list.length) return flash(t('wi.pickSize'))
       const files = await capture(list)
       if (files.length === 1) {
         const n = `${slug}-icon-${files[0].piece.w}.png`
         download(files[0].blob, n)
-        return flash(`${n} 저장 (${files[0].piece.w} x ${files[0].piece.h}px)`)
+        return flash(t('w3.saved', { name: n, px: `${files[0].piece.w} x ${files[0].piece.h}` }))
       }
       const n = `${slug}-icons-${files.length}.zip`
       download(await zipFiles(files.map((f) => ({ name: `${slug}-icon-${f.piece.w}.png`, data: f.blob }))), n)
-      flash(`${n} 저장`)
+      flash(t('w3.savedName', { name: n }))
     })
   const kit = async (): Promise<boolean> => {
     let ok = false
@@ -176,7 +177,7 @@ export function Wi({ id }: { id: string }) {
       files.push({ name: `${top}colors.json`, data: colorsJson(v.c) }, { name: `${top}README.txt`, data: readmeOf(body!, profile, v.c) })
       const n = `${slug}-icon-kit.zip`
       download(await zipFiles(files), n)
-      flash(`${n} 저장`)
+      flash(t('w3.savedName', { name: n }))
       ok = true
     })
     return ok
@@ -192,12 +193,12 @@ export function Wi({ id }: { id: string }) {
         <header className="k-top">
           <Link to="/" className="k-brand">
             <Icon name="kiln" />
-            Kiln<span className="k-sr"> 홈</span>
+            Kiln<span className="k-sr"> {t('wk.home')}</span>
           </Link>
         </header>
         <div className="k-missing">
-          <b>작업을 찾을 수 없음</b>
-          <p className="k-note">이 기기에 저장된 작업이 아니거나 삭제된 작업.</p>
+          <b>{t('w3.missing')}</b>
+          <p className="k-note">{t('w3.missingBody')}</p>
         </div>
       </div>
     )
@@ -218,21 +219,21 @@ export function Wi({ id }: { id: string }) {
 
   const swatches = (
     <>
-      <div className="k3-sw" role="group" aria-label="주색">
-        <button type="button" className={`is-none ws-follow ${own === '' ? 'is-on' : ''}`} aria-pressed={own === ''} title="프로젝트 기준" aria-label="프로젝트 기준 색" onClick={() => patch({ accent: '' })} style={{ background: accentOf(profile) }} />
+      <div className="k3-sw" role="group" aria-label={t('w3.tint')}>
+        <button type="button" className={`is-none ws-follow ${own === '' ? 'is-on' : ''}`} aria-pressed={own === ''} title={t('wi.pjBasis')} aria-label={t('wi.pjBasisColor')} onClick={() => patch({ accent: '' })} style={{ background: accentOf(profile) }} />
         {palette.map((p) => {
           const on = own !== '' && colorEq(own, p)
-          return <button key={p} type="button" style={{ background: p }} aria-label={`주색 ${p}`} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => patch({ accent: p })} />
+          return <button key={p} type="button" style={{ background: p }} aria-label={t('w3.tintColor', { c: p })} aria-pressed={on} className={on ? 'is-on' : ''} onClick={() => patch({ accent: p })} />
         })}
       </div>
-      <p className="k3-hint">프로젝트 스타일 기준의 색만 고를 수 있음. 첫 칸은 프로필의 강조색.</p>
-      <ul className="wi-pair" aria-label="같이 쓰는 색">
+      <p className="k3-hint">{t('wi.styleOnly')}</p>
+      <ul className="wi-pair" aria-label={t('wi.pair')}>
         {(
           [
-            ['주색', c.primary],
-            ['보조색', c.secondary],
-            ['글자색', c.ink],
-            ['바탕색', c.paper],
+            [t('wi.cPrimary'), c.primary],
+            [t('wi.cSecondary'), c.secondary],
+            [t('wi.cInk'), c.ink],
+            [t('wi.cPaper'), c.paper],
           ] as const
         ).map(([l, h]) => (
           <li key={l}>
@@ -248,82 +249,82 @@ export function Wi({ id }: { id: string }) {
   const checkPanel = (
     <>
       <CheckList checks={checks} />
-      <p className="k-note">색은 기준 안에서만, 로고 글자는 비우지 않기, 작은 크기와 밝은 바탕에서도 마크가 보이게.</p>
+      <p className="k-note">{t('wi.checkNote')}</p>
     </>
   )
 
   const toggleSize = (s: number) => patch({ sizes: body.sizes.includes(s) ? body.sizes.filter((x) => x !== s) : [...body.sizes, s].sort((a, b) => a - b) })
   const exportUi = (
     <>
-      <div className="k3-seg is-wrap" role="group" aria-label="PNG 크기">
+      <div className="k3-seg is-wrap" role="group" aria-label={t('wi.pngSize')}>
         {ICON_SIZES.map((s) => (
           <button key={s} type="button" aria-pressed={body.sizes.includes(s)} className={body.sizes.includes(s) ? 'is-on' : ''} onClick={() => toggleSize(s)} data-testid={`size-${s}`}>
             {s}
           </button>
         ))}
       </div>
-      <p className="k3-hint">16, 32 파비콘 · 180 홈 화면 · 192, 512 웹 앱 · 1024 스토어</p>
+      <p className="k3-hint">{t('wi.sizeNote')}</p>
       <Button block icon="download" disabled={busy} onClick={() => void exportSvg()} data-testid="export-svg">
-        마크 SVG
+        {t('wi.markSvg')}
       </Button>
       <Button block icon="download" disabled={busy || !body.sizes.length} onClick={() => void exportPng()} data-testid="export-png">
-        앱 아이콘 PNG <span className="k-m">{body.sizes.length}개</span>
+        {t('wi.appPng')} <span className="k-m">{t('wi.count', { n: body.sizes.length })}</span>
       </Button>
       <Button block icon="layers" disabled={busy} onClick={() => void kit()} data-testid="export-all">
-        전부 ZIP 으로 <span className="k-m">{pieces.filter((p) => p.png !== false).length + pieces.filter((p) => p.vector).length}개 파일</span>
+        {t('wi.allZip')} <span className="k-m">{t('wi.files', { n: pieces.filter((p) => p.png !== false).length + pieces.filter((p) => p.vector).length })}</span>
       </Button>
     </>
   )
 
   const props = (
     <div className="k-rbody k3-body">
-      <Sec title="마크 바탕">
-        <div className="k3-seg" role="group" aria-label="모양">
+      <Sec title={t('wi.markBase')}>
+        <div className="k3-seg" role="group" aria-label={t('wi.shape')}>
           {ICON_SHAPES.map((s) => (
             <button key={s} type="button" aria-pressed={body.shape === s} className={body.shape === s ? 'is-on' : ''} onClick={() => patch({ shape: s })}>
               {ICON_SHAPE_LABEL[s]}
             </button>
           ))}
         </div>
-        <div className="k3-seg" role="group" aria-label="바탕 색">
+        <div className="k3-seg" role="group" aria-label={t('wi.baseColor')}>
           {ICON_BGS.map((b) => (
             <button key={b} type="button" aria-pressed={body.bg === b} className={body.bg === b ? 'is-on' : ''} onClick={() => patch({ bg: b })}>
               {ICON_BG_LABEL[b]}
             </button>
           ))}
         </div>
-        <div className="k3-seg" role="group" aria-label="마크 크기">
+        <div className="k3-seg" role="group" aria-label={t('wi.markSize')}>
           {ICON_GLYPHS.map((g) => (
             <button key={g} type="button" aria-pressed={body.glyph === g} className={body.glyph === g ? 'is-on' : ''} onClick={() => patch({ glyph: g })} data-testid={`glyph-${g}`}>
-              마크 {g}%
+              {t('wi.markPct', { n: g })}
             </button>
           ))}
         </div>
-        <p className="k3-hint">직접 그린 도형 마크. 로고 자산이 생기면 왼쪽 마크 목록에 더해짐.</p>
+        <p className="k3-hint">{t('wi.drawn')}</p>
       </Sec>
-      <Sec title="로고 글자와 글꼴">
+      <Sec title={t('wi.wordFont')}>
         <label className="ws-field">
-          <span>로고 글자</span>
-          <input className="k-input" value={body.word} maxLength={ICON_LIMITS.wordChars} placeholder={profile.nameEn.trim() || profile.name.trim() || '프로필 이름'} aria-label="로고 글자" onChange={(e) => patch({ word: e.target.value.replace(/[\u0000-\u001f]/g, ' ') }, 'word')} data-testid="word" />
+          <span>{t('wi.word')}</span>
+          <input className="k-input" value={body.word} maxLength={ICON_LIMITS.wordChars} placeholder={profile.nameEn.trim() || profile.name.trim() || t('wi.profName')} aria-label={t('wi.word')} onChange={(e) => patch({ word: e.target.value.replace(/[\u0000-\u001f]/g, ' ') }, 'word')} data-testid="word" />
         </label>
-        <p className="k3-hint">{body.word.trim() ? '이 작업만의 글자. 비우면 프로필 이름을 따름' : '프로필 이름을 따르는 중'}</p>
-        <div className="k3-seg" role="group" aria-label="글자 굵기">
+        <p className="k3-hint">{body.word.trim() ? t('wi.ownWord') : t('wi.followProf')}</p>
+        <div className="k3-seg" role="group" aria-label={t('wi.weight')}>
           {ICON_WEIGHTS.map((w) => (
             <button key={w} type="button" aria-pressed={body.weight === w} className={body.weight === w ? 'is-on' : ''} onClick={() => patch({ weight: w })}>
               {ICON_WEIGHT_LABEL[w]}
             </button>
           ))}
         </div>
-        <p className="k3-hint">글꼴은 프리텐다드 하나</p>
+        <p className="k3-hint">{t('wi.fontNote')}</p>
         <Link to={`/p/${work.projectId}/style`} className="ws-link">
-          프로필 고치기
+          {t('wi.editProf')}
         </Link>
       </Sec>
-      <Sec title="주색">{swatches}</Sec>
-      <Sec title="점검" right={open.length > 0 ? <span className="k-chip">{open.length}</span> : undefined}>
+      <Sec title={t('w3.tint')}>{swatches}</Sec>
+      <Sec title={t('w3.check')} right={open.length > 0 ? <span className="k-chip">{open.length}</span> : undefined}>
         {checkPanel}
       </Sec>
-      <Sec title="내보내기">{exportUi}</Sec>
+      <Sec title={t('wi.export')}>{exportUi}</Sec>
     </div>
   )
 
@@ -332,18 +333,18 @@ export function Wi({ id }: { id: string }) {
       <header className="k-top">
         <Link to="/" className="k-brand">
           <Icon name="kiln" />
-          Kiln<span className="k-sr"> 홈</span>
+          Kiln<span className="k-sr"> {t('wk.home')}</span>
         </Link>
         {project && (
-          <Link to={`/p/${project.id}`} className="k-pjchip" aria-label={`${project.name} 프로젝트 개요`}>
+          <Link to={`/p/${project.id}`} className="k-pjchip" aria-label={t('w3.pjOverview', { name: project.name })}>
             <span className="k-pj-av">{[...project.name][0]}</span>
             <b>{project.name}</b>
           </Link>
         )}
         <i className="k-topsep">/</i>
         <BenchSeg projectId={project?.id} current="icon" />
-        <ol className="k-steps" aria-label="단계">
-          {STEPS.map((s, i) => (
+        <ol className="k-steps" aria-label={t('w3.steps')}>
+          {steps().map((s, i) => (
             <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
               <i>{i + 1}</i>
               {s}
@@ -356,7 +357,7 @@ export function Wi({ id }: { id: string }) {
             {editing ? (
               <input
                 className="k-name k-rename"
-                aria-label="작업 이름"
+                aria-label={t('w3.workName')}
                 defaultValue={work.name}
                 autoFocus
                 onBlur={async (e) => {
@@ -367,21 +368,21 @@ export function Wi({ id }: { id: string }) {
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
               />
             ) : (
-              <button type="button" className="k-name k-namebtn" title="이름 바꾸기" onClick={() => setEditing(true)}>
+              <button type="button" className="k-name k-namebtn" title={t('c.rename')} onClick={() => setEditing(true)}>
                 {work.name}
               </button>
             )}
             <span>/</span>
-            <span>아이콘 묶음</span>
+            <span>{t('wi.bundle')}</span>
           </div>
         </div>
         <div className="k-right-tools">
           <div className="k-badge">
             <span>
-              점수 <b className={`k-m is-${sevOfScore(score)}`}>{score}</b>
+              {t('wk.score')} <b className={`k-m is-${sevOfScore(score)}`}>{score}</b>
             </span>
             <span>
-              어긋남 <b className="k-m">{open.length}</b>
+              {t('wk.issues')} <b className="k-m">{open.length}</b>
             </span>
             <span>
               <Dot sev="err" />
@@ -392,19 +393,19 @@ export function Wi({ id }: { id: string }) {
           </div>
           <span className="k-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
             <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : fireOk ? 'flame' : 'lock'} disabled={!fireOk || fired} onClick={() => void fire()} data-testid="fire">
-              {fired ? '굽기 완료' : '굽기'}
+              {fired ? t('w3.fired') : t('hm.step3')}
             </Button>
-            {tip && !fireOk && !fired && <span className="k-tip">{busy ? '내보내는 중' : `꼭 고칠 것 ${errors}개 남음`}</span>}
+            {tip && !fireOk && !fired && <span className="k-tip">{busy ? t('w3.exporting') : t('w3.mustFix', { n: errors })}</span>}
           </span>
         </div>
       </header>
 
       <div className="k-main">
         <aside className="k-left">
-          <Panel title="작업" icon="layers" className="k3-assets" count={siblings.length}>
+          <Panel title={t('wi.works')} icon="layers" className="k3-assets" count={siblings.length}>
             <div className="ws-new">
               <Button small icon="plus" onClick={async () => navigate(`/w/${(await createWorkIcon(work.projectId)).id}`)} data-testid="wi-new">
-                새 아이콘 묶음
+                {t('pj.newIcon')}
               </Button>
             </div>
             <div className="k3-alist">
@@ -417,7 +418,7 @@ export function Wi({ id }: { id: string }) {
                     <span className="k3-an">{w.name}</span>
                   </button>
                   {w.id !== id && (
-                    <button type="button" className="ws-dup" aria-label={`${w.name} 복제`} title="복제" onClick={async () => (await duplicateWorkIcon(w), setSiblings(await iconWorks(work.projectId)))}>
+                    <button type="button" className="ws-dup" aria-label={t('wi.dupOf', { name: w.name })} title={t('wi.dup')} onClick={async () => (await duplicateWorkIcon(w), setSiblings(await iconWorks(work.projectId)))}>
                       <Icon name="copy" />
                     </button>
                   )}
@@ -425,8 +426,8 @@ export function Wi({ id }: { id: string }) {
               ))}
             </div>
           </Panel>
-          <Panel title="마크" icon="shapes" count={MARK_IDS.length}>
-            <ul className="wi-marks" aria-label="마크 목록">
+          <Panel title={t('wi.mark')} icon="shapes" count={MARK_IDS.length}>
+            <ul className="wi-marks" aria-label={t('wi.markList')}>
               {MARK_IDS.map((m) => (
                 <li key={m}>
                   <button type="button" className={body.mark === m ? 'is-on' : ''} aria-pressed={body.mark === m} onClick={() => patch({ mark: m })} data-testid={`mark-${m}`}>
@@ -441,55 +442,55 @@ export function Wi({ id }: { id: string }) {
           </Panel>
         </aside>
 
-        <main className="k-panel k3-center ws-center" aria-label="보드">
+        <main className="k-panel k3-center ws-center" aria-label={t('wi.board')}>
           <div className="k3-meta">
             <span>
               <Dot sev={sev} />
               <b>{work.name}</b>
-              {score}점
+              {t('w3.points', { n: score })}
             </span>
-            <span className="k3-mut k-m">{word || '로고 글자 없음'}</span>
+            <span className="k3-mut k-m">{word || t('wi.noWord')}</span>
           </div>
           <div className="ws-scroll">
             <div className="wi-board" data-testid="board">
-              <section className="wi-sec" aria-label="마크">
-                <h3>마크</h3>
+              <section className="wi-sec" aria-label={t('wi.mark')}>
+                <h3>{t('wi.mark')}</h3>
                 <div className="wi-hero" style={{ background: c.paper }}>
-                  <Art svg={markSvg(body, c, 100)} w={200 * z} h={200 * z} label="마크" />
+                  <Art svg={markSvg(body, c, 100)} w={200 * z} h={200 * z} label={t('wi.mark')} />
                 </div>
               </section>
-              <section className="wi-sec" aria-label="로고 변형">
-                <h3>로고 변형</h3>
+              <section className="wi-sec" aria-label={t('wi.variants')}>
+                <h3>{t('wi.variants')}</h3>
                 <div className="wi-grid">
                   <figure style={{ background: c.paper }}>
-                    <Art svg={lh.svg} w={fitW(lh, LH)} h={LH} label="가로형" />
-                    <figcaption style={{ color: c.ink }}>가로형</figcaption>
+                    <Art svg={lh.svg} w={fitW(lh, LH)} h={LH} label={t('wi.horiz')} />
+                    <figcaption style={{ color: c.ink }}>{t('wi.horiz')}</figcaption>
                   </figure>
                   <figure style={{ background: dark }}>
-                    <Art svg={lhDark.svg} w={fitW(lhDark, LH)} h={LH} label="가로형 어두운 바탕" />
-                    <figcaption style={{ color: c.paper }}>어두운 바탕</figcaption>
+                    <Art svg={lhDark.svg} w={fitW(lhDark, LH)} h={LH} label={t('wi.horizDark')} />
+                    <figcaption style={{ color: c.paper }}>{t('wi.darkBg')}</figcaption>
                   </figure>
                   <figure style={{ background: c.paper }}>
-                    <Art svg={lv.svg} w={fitW(lv, 120 * z)} h={120 * z} label="세로형" />
-                    <figcaption style={{ color: c.ink }}>세로형</figcaption>
+                    <Art svg={lv.svg} w={fitW(lv, 120 * z)} h={120 * z} label={t('wi.vert')} />
+                    <figcaption style={{ color: c.ink }}>{t('wi.vert')}</figcaption>
                   </figure>
                   <figure style={{ background: '#fff' }}>
-                    <Art svg={lb.svg} w={fitW(lb, LH)} h={LH} label="단색 검정" />
-                    <figcaption style={{ color: '#000' }}>단색 검정</figcaption>
+                    <Art svg={lb.svg} w={fitW(lb, LH)} h={LH} label={t('wi.black')} />
+                    <figcaption style={{ color: '#000' }}>{t('wi.black')}</figcaption>
                   </figure>
                   <figure style={{ background: '#17171a' }}>
-                    <Art svg={lw.svg} w={fitW(lw, LH)} h={LH} label="단색 흰색" />
-                    <figcaption style={{ color: '#fff' }}>단색 흰색</figcaption>
+                    <Art svg={lw.svg} w={fitW(lw, LH)} h={LH} label={t('wi.white')} />
+                    <figcaption style={{ color: '#fff' }}>{t('wi.white')}</figcaption>
                   </figure>
                   <figure style={{ background: c.paper }}>
-                    <Art svg={markSvg(body, c, 100, 'round')} w={64 * z} h={64 * z} label="원형 마크" />
-                    <figcaption style={{ color: c.ink }}>원형 마크</figcaption>
+                    <Art svg={markSvg(body, c, 100, 'round')} w={64 * z} h={64 * z} label={t('wi.round')} />
+                    <figcaption style={{ color: c.ink }}>{t('wi.round')}</figcaption>
                   </figure>
                 </div>
               </section>
-              <section className="wi-sec" aria-label="작은 크기">
+              <section className="wi-sec" aria-label={t('wi.smallSizes')}>
                 <h3>
-                  작은 크기 <small>마크의 가장 가는 선이 {view.need}px 부터 또렷함</small>
+                  {t('wi.smallSizes')} <small>{t('wi.thin', { n: view.need })}</small>
                 </h3>
                 <div className="wi-smalls">
                   {[c.paper, dark].map((bg, k) => (
@@ -497,44 +498,44 @@ export function Wi({ id }: { id: string }) {
                       {SMALL_STEPS.map((s) => (
                         <span key={s} className={s < view.need ? 'is-thin' : ''}>
                           <Art svg={appIconSvg(body, c, s)} w={s} h={s} />
-                          <em style={{ color: k ? c.paper : c.ink }}>{s}</em>
+                          <em data-thin={s < view.need ? t('wi.blurry') : undefined} style={{ color: k ? c.paper : c.ink }}>{s}</em>
                         </span>
                       ))}
                     </div>
                   ))}
                 </div>
               </section>
-              <section className="wi-sec" aria-label="쓰이는 모습">
-                <h3>쓰이는 모습</h3>
+              <section className="wi-sec" aria-label={t('wi.uses')}>
+                <h3>{t('wi.uses')}</h3>
                 <div className="wi-uses">
                   <figure>
                     <span className="wi-home">
-                      <Art svg={markSvg(body, c, 100, 'soft')} w={72} h={72} label="홈 화면 아이콘" />
+                      <Art svg={markSvg(body, c, 100, 'soft')} w={72} h={72} label={t('wi.homeIcon')} />
                     </span>
-                    <figcaption>홈 화면</figcaption>
+                    <figcaption>{t('wi.homeScreen')}</figcaption>
                   </figure>
                   <figure>
                     <span className="wi-tab">
                       <Art svg={appIconSvg(body, c, 16)} w={16} h={16} />
-                      <b>{word || '이름'}</b>
+                      <b>{word || t('c.name')}</b>
                     </span>
-                    <figcaption>브라우저 탭</figcaption>
+                    <figcaption>{t('wi.tab')}</figcaption>
                   </figure>
                   <figure>
                     <span className="wi-prof">
                       <Art svg={markSvg(body, c, 100, 'round')} w={56} h={56} />
                     </span>
-                    <figcaption>프로필 사진</figcaption>
+                    <figcaption>{t('wi.avatar')}</figcaption>
                   </figure>
                 </div>
               </section>
             </div>
           </div>
-          <div className="k3-vtool" role="toolbar" aria-label="보기 도구">
-            <button type="button" className="t" aria-label="되돌리기" title="되돌리기 (⌘Z)" disabled={!canUndo} onClick={undo} data-testid="undo">
+          <div className="k3-vtool" role="toolbar" aria-label={t('w3.tools')}>
+            <button type="button" className="t" aria-label={t('w3.undo')} title={`${t('w3.undo')} (⌘Z)`} disabled={!canUndo} onClick={undo} data-testid="undo">
               <Icon name="undo" />
             </button>
-            <button type="button" className="t" aria-label="다시하기" title="다시하기 (⌘⇧Z)" disabled={!canRedo} onClick={redo} data-testid="redo">
+            <button type="button" className="t" aria-label={t('w3.redo')} title={`${t('w3.redo')} (⌘⇧Z)`} disabled={!canRedo} onClick={redo} data-testid="redo">
               <Icon name="redo" />
             </button>
             <i className="k-psep" />
@@ -552,15 +553,15 @@ export function Wi({ id }: { id: string }) {
         </main>
 
         <Panel
-          title="다듬기"
+          title={t('w3.refine')}
           icon="sliders"
           className="k-right"
           right={
-            <div className="k-seg" role="tablist" aria-label="오른쪽 패널">
+            <div className="k-seg" role="tablist" aria-label={t('w3.rightPanel')}>
               {(
                 [
-                  ['props', '속성', undefined],
-                  ['check', '점검', open.length],
+                  ['props', t('w3.props'), undefined],
+                  ['check', t('w3.check'), open.length],
                 ] as const
               ).map(([v, label, n]) => (
                 <button key={v} type="button" role="tab" aria-selected={tab === v} className={tab === v ? 'is-on' : ''} onClick={() => setTab(v)} data-testid={`tab-${v}`}>
@@ -579,42 +580,42 @@ export function Wi({ id }: { id: string }) {
                 <span className="k-of">/ 100</span>
                 <dl>
                   <div>
-                    <dt className="k-muted">꼭 고칠 것</dt>
+                    <dt className="k-muted">{t('w3.mustFixLabel')}</dt>
                     <dd className="k-m">{errors}</dd>
                   </div>
                   <div>
-                    <dt className="k-muted">살펴볼 것</dt>
+                    <dt className="k-muted">{t('w3.lookLabel')}</dt>
                     <dd className="k-m">{open.length - errors}</dd>
                   </div>
                 </dl>
               </div>
               {checkPanel}
-              <Sec title="내보내기">{exportUi}</Sec>
+              <Sec title={t('wi.export')}>{exportUi}</Sec>
             </div>
           )}
           <div className="k-rfoot">
             {open.length > 0 ? (
               <>
                 <span>
-                  <Dot sev={errors ? 'err' : 'warn'} /> 남음 <span className="k-m">{open.length}</span>
-                  <span className="k3-mut"> 자동 {fixPlan.fixed}</span>
+                  <Dot sev={errors ? 'err' : 'warn'} /> {t('w3.left')} <span className="k-m">{open.length}</span>
+                  <span className="k3-mut"> {t('w3.auto', { n: fixPlan.fixed })}</span>
                 </span>
                 <Button variant="primary" disabled={!fixPlan.fixed} onClick={fix} data-testid="autofix">
-                  안전한 것 고치기 <span className="k-m">{fixPlan.fixed}</span>
+                  {t('w3.fixSafe')} <span className="k-m">{fixPlan.fixed}</span>
                 </Button>
               </>
             ) : (
-              <span>남은 어긋남 없음</span>
+              <span>{t('w3.noneLeft')}</span>
             )}
           </div>
         </Panel>
       </div>
       <StatusBar right={<StatusItem icon="sliders">{style.name}</StatusItem>}>
-        <StatusItem icon={saving ? undefined : 'check'}>{saving ? '저장 중' : '이 기기에 저장됨'}</StatusItem>
+        <StatusItem icon={saving ? undefined : 'check'}>{saving ? t('sb.saving') : t('hm.saved')}</StatusItem>
         <StatusSep />
-        <StatusItem icon="shapes">{MARKS[body.mark]?.label ?? '마크'}</StatusItem>
+        <StatusItem icon="shapes">{MARKS[body.mark]?.label ?? t('wi.mark')}</StatusItem>
         <StatusSep />
-        <StatusItem dot={sev}>{open.length ? `어긋남 ${open.length}` : '점검 끝 · 어긋남 0'}</StatusItem>
+        <StatusItem dot={sev}>{open.length ? t('w3.statIssues', { n: open.length }) : t('w3.statDone')}</StatusItem>
       </StatusBar>
 
       {/* 내보내기 무대: 화면 밖에 실제 크기로 그려 두고 한 조각씩 PNG 로 바꾼다 */}

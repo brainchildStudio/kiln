@@ -1,3 +1,4 @@
+import { t as tx } from '../i18n'
 // 아이콘 그리기. 모든 조각을 SVG 글로 만든다(화면 미리보기, SVG 내보내기, PNG 내보내기가 같은 그림).
 // 마크 경로는 스튜디오의 도형 마크(MARKS)를 그대로 읽는다. 색은 프로젝트 스타일 기준의 강조색(accentOf)에서 나온다.
 // 넣는 값은 저장 검사를 거친 색(#rrggbb)과 마크 id 뿐이고, 글은 이스케이프한다. React, DOM 을 쓰지 않는다.
@@ -74,7 +75,7 @@ const wScale = (w: number) => 1 + (w - 500) / 3000
 
 /** 마크 하나. 정사각 칸 */
 export function markSvg(body: IconBody, c: IconColors, size = 100, shape?: IconBody['shape']): string {
-  return svg(size, size, badge(body, { kind: 'color', c }, 0, 0, size, `${body.mark}${c.primary.slice(1)}${shape ?? ''}`, shape), '마크')
+  return svg(size, size, badge(body, { kind: 'color', c }, 0, 0, size, `${body.mark}${c.primary.slice(1)}${shape ?? ''}`, shape), tx('wi.mark'))
 }
 
 type Lockup = { w: number; h: number; svg: string }
@@ -88,7 +89,7 @@ export function lockupH(body: IconBody, c: IconColors, word: string, tone: 'colo
   const t: Tone = tone === 'color' ? { kind: 'color', c } : { kind: 'mono', color: tone === 'black' ? '#000000' : '#ffffff' }
   const ink = textColor ?? (tone === 'color' ? c.ink : tone === 'black' ? '#000000' : '#ffffff')
   const text = word ? `<text x="${PAD + 100 + GAP}" y="${PAD + 50}" font-family='${FONT}' font-weight="${body.weight}" font-size="${FS}" fill="${ink}" dominant-baseline="central">${esc(word)}</text>` : ''
-  return { w, h, svg: svg(w, h, badge(body, t, PAD, PAD, 100, `h${tone}${body.mark}${c.primary.slice(1)}`) + text, word || '마크') }
+  return { w, h, svg: svg(w, h, badge(body, t, PAD, PAD, 100, `h${tone}${body.mark}${c.primary.slice(1)}`) + text, word || tx('wi.mark')) }
 }
 
 /** 세로형: 마크 위, 로고 글자 아래 */
@@ -97,7 +98,7 @@ export function lockupV(body: IconBody, c: IconColors, word: string): Lockup {
   const w = Math.max(100, tw) + PAD * 2
   const h = PAD + 100 + 22 + 36 + PAD
   const text = word ? `<text x="${num(w / 2)}" y="${PAD + 100 + 22 + 18}" text-anchor="middle" font-family='${FONT}' font-weight="${body.weight}" font-size="36" fill="${c.ink}" dominant-baseline="central">${esc(word)}</text>` : ''
-  return { w, h, svg: svg(w, h, badge(body, { kind: 'color', c }, (w - 100) / 2, PAD, 100, `v${body.mark}${c.primary.slice(1)}`) + text, word || '마크') }
+  return { w, h, svg: svg(w, h, badge(body, { kind: 'color', c }, (w - 100) / 2, PAD, 100, `v${body.mark}${c.primary.slice(1)}`) + text, word || tx('wi.mark')) }
 }
 
 /** 앱 아이콘: 운영체제가 모서리를 깎으니 바탕이 가득 찬 네모 */

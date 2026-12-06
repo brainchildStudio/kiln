@@ -1,5 +1,6 @@
 // ST 설정. 키(M2-c)와 저장(이 기기 데이터 지우기)이 실제로 동작한다. 기준 토큰 구역은 M3.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 import { Link, navigate } from '../router'
 import { createApiAgent, errorLine, AgentError, type Provider } from '../agent'
 import './theme.css'
@@ -58,14 +59,14 @@ function KeyRow({ p, name, hint, saved, onChange }: { p: Provider; name: string;
   const id = `key-${p}`
   const stat: { sev?: 'ok' | 'err'; ring?: boolean; t: string } =
     ks === 'ok'
-      ? { sev: 'ok', t: '연결됨' }
+      ? { sev: 'ok', t: t('st.connected') }
       : ks === 'checking'
-        ? { ring: true, t: '연결 확인 중' }
+        ? { ring: true, t: t('st.checking') }
         : ks === 'wrong'
           ? { sev: 'err', t: err }
           : ks === 'saved'
-            ? { t: '키 있음' }
-            : { ring: true, t: '키 없음' }
+            ? { t: t('hm.keyYes') }
+            : { ring: true, t: t('hm.keyNo') }
   return (
     <div className="k-keyrow">
       <label htmlFor={id}>{name}</label>
@@ -85,13 +86,13 @@ function KeyRow({ p, name, hint, saved, onChange }: { p: Provider; name: string;
         />
         <div className="k-keyacts">
           <Button small variant="primary" disabled={!!saved || !text.trim()} onClick={put}>
-            넣기
+            {t('st.put')}
           </Button>
           <Button small variant="danger" disabled={!saved} onClick={del}>
-            지우기
+            {t('st.remove')}
           </Button>
           <Button small disabled={!saved || ks === 'checking'} onClick={() => saved && check(saved)}>
-            연결 확인
+            {t('st.check')}
           </Button>
         </div>
       </div>
@@ -150,9 +151,9 @@ export function St() {
       a.download = backupFileName()
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setBackup({ kind: 'ok', text: '백업 파일 저장 완료. 키는 들어 있지 않음' })
+      setBackup({ kind: 'ok', text: t('st.exported') })
     } catch {
-      setBackup({ kind: 'bad', text: '백업 파일을 만들지 못함' })
+      setBackup({ kind: 'bad', text: t('st.exportFail') })
     } finally {
       setBusy(false)
     }
@@ -162,12 +163,12 @@ export function St() {
     setBackup(null)
     try {
       const c = await importText(await file.text())
-      setBackup({ kind: 'ok', text: `가져오기 완료: 프로젝트 ${c.projects}, 작업 ${c.works}, 판 ${c.versions}, 3D 파일 ${c.models}` })
+      setBackup({ kind: 'ok', text: t('st.imported', { p: c.projects, w: c.works, v: c.versions, m: c.models }) })
       setDone(false)
       await load()
     } catch (e) {
       // 검사에서 틀렸으면 아무것도 쓰이지 않았다
-      setBackup({ kind: 'bad', text: `가져오지 못함, 아무것도 바뀌지 않음. ${e instanceof BackupError ? e.message : '저장소에 쓰지 못함.'}` })
+      setBackup({ kind: 'bad', text: t('st.importFail', { why: e instanceof BackupError ? e.message : t('st.writeFail') }) })
     } finally {
       setBusy(false)
       if (fileIn.current) fileIn.current.value = ''
@@ -190,22 +191,22 @@ export function St() {
         <span className="k-crumb" aria-hidden>
           /
         </span>
-        <span className="k-cur">설정</span>
+        <span className="k-cur">{t('c.settings')}</span>
         {from && (
           <Button className="k-back" variant="primary" onClick={() => navigate(from)}>
-            작업으로 돌아가기
+            {t('st.back')}
           </Button>
         )}
       </header>
       <div className="k-stwrap">
-        <nav className="k-stnav" aria-label="설정 구역">
-          <h1>설정</h1>
+        <nav className="k-stnav" aria-label={t('st.sections')}>
+          <h1>{t('c.settings')}</h1>
           <a href="#keys">
-            <Icon name="key" />키
+            <Icon name="key" />{t('st.keys')}
           </a>
           <a href="#storage">
             <Icon name="save" />
-            저장
+            {t('st.storage')}
           </a>
         </nav>
         <div className="k-stbody">
@@ -213,61 +214,61 @@ export function St() {
             <div className="k-hint" role="note">
               <Icon name="spark" />
               <p>
-                <b>AI 탭에서 이동.</b> 키를 넣고 연결을 확인하면 작업으로 돌아가 AI 레인 사용 가능
+                <b>{t('st.fromAi')}</b> {t('st.fromAiBody')}
               </p>
             </div>
           )}
           <section className={`k-panel k-stsec${from ? ' is-focus' : ''}`} id="keys" aria-labelledby="h-keys">
             <div className="k-ph">
-              <h2 id="h-keys">키</h2>
-              <span className="k-r">AI 레인에 쓰는 내 키</span>
+              <h2 id="h-keys">{t('st.keys')}</h2>
+              <span className="k-r">{t('st.keysSub')}</span>
             </div>
             <div className="k-pb">
               {keys && KEY_ROWS.map((r) => <KeyRow key={r.p} {...r} saved={keys[r.p]} onChange={loadKeys} />)}
-              <p className="k-note k-stnote">키는 이 브라우저에만 저장. 킬른 서버로 보내지 않음</p>
+              <p className="k-note k-stnote">{t('st.keysNote')}</p>
             </div>
           </section>
 
           <section className="k-panel k-stsec" id="storage" aria-labelledby="h-store">
             <div className="k-ph">
-              <h2 id="h-store">저장</h2>
-              <span className="k-r">이 기기에만 있음</span>
+              <h2 id="h-store">{t('st.storage')}</h2>
+              <span className="k-r">{t('st.storageSub')}</span>
             </div>
             <div className="k-pb">
               <dl className="k-facts k-stfacts">
                 <div>
-                  <dt>작업 수</dt>
-                  <dd className="k-m">{works === null ? '-' : `${count}개`}</dd>
+                  <dt>{t('st.workCount')}</dt>
+                  <dd className="k-m">{works === null ? '-' : t('st.n', { n: count })}</dd>
                 </div>
                 <div>
-                  <dt>쓴 용량</dt>
+                  <dt>{t('st.used')}</dt>
                   <dd className="k-m">{used === null ? '-' : bytes(used)}</dd>
                 </div>
               </dl>
               <div className="k-storeacts">
                 <Button disabled={busy || count === 0} onClick={doExport}>
-                  전체 내보내기
+                  {t('st.exportAll')}
                 </Button>
                 <Button disabled={busy} onClick={() => fileIn.current?.click()}>
-                  백업 가져오기
+                  {t('st.importBackup')}
                 </Button>
-                <input ref={fileIn} type="file" accept="application/json,.json" hidden aria-label="백업 파일 고르기" onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+                <input ref={fileIn} type="file" accept="application/json,.json" hidden aria-label={t('st.pickBackup')} onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
               </div>
               {backup && (
                 <p className={`k-note k-stnote${backup.kind === 'bad' ? ' is-bad' : ''}`} role="status" data-testid="backup-note">
                   {backup.text}
                 </p>
               )}
-              <p className="k-note k-stnote">백업 파일에는 프로젝트, 작업, 판, 3D 파일, 스튜디오 문서가 들어가고 키는 들어가지 않음. 가져오면 같은 번호는 덮어쓰고 나머지는 그대로 남음.</p>
+              <p className="k-note k-stnote">{t('st.backupNote')}</p>
               <div className="k-storeacts">
                 {done && count === 0 && (
                   <span className="k-note" role="status">
-                    이 기기 데이터 지움
+                    {t('st.cleared')}
                   </span>
                 )}
                 <span className="k-grow" />
                 <Button variant="danger" disabled={count === 0} onClick={() => setSheet(true)}>
-                  이 기기 데이터 지우기
+                  {t('st.clear')}
                 </Button>
               </div>
             </div>
@@ -275,36 +276,36 @@ export function St() {
         </div>
       </div>
       <StatusBar>
-        <StatusItem icon="lock">작업은 이 기기에만 저장</StatusItem>
+        <StatusItem icon="lock">{t('st.local')}</StatusItem>
       </StatusBar>
       {sheet && (
         <div className="k-scrim">
-          <section className="k-modal" role="alertdialog" aria-modal="true" aria-label="이 기기 데이터 지우기">
-            <h2>이 기기 데이터 지우기</h2>
+          <section className="k-modal" role="alertdialog" aria-modal="true" aria-label={t('st.clear')}>
+            <h2>{t('st.clear')}</h2>
             <p>
-              <b>작업 {count}개</b> 모두 삭제
+              <b>{t('st.clearWorks', { n: count })}</b> {t('st.clearAll')}
               <br />
-              저장한 키도 함께 삭제
+              {t('st.clearKeys')}
               <br />
-              이 기기에서 지워지고 되살릴 수 없음
+              {t('st.clearGone')}
             </p>
             <ul className="k-peek">
               {peek.map(({ w, score }) => (
                 <li key={w.id}>
                   <span>{w.name}</span>
-                  <span className="k-m k-muted">{score === undefined ? '' : `${score}점`}</span>
+                  <span className="k-m k-muted">{score === undefined ? '' : t('st.score', { n: score })}</span>
                 </li>
               ))}
               {count > peek.length && (
                 <li>
-                  <span className="k-muted">그 밖의 작업 {count - peek.length}개</span>
+                  <span className="k-muted">{t('st.others', { n: count - peek.length })}</span>
                 </li>
               )}
             </ul>
             <div className="k-modal-actions">
-              <Button onClick={() => setSheet(false)}>취소</Button>
+              <Button onClick={() => setSheet(false)}>{t('c.cancel')}</Button>
               <Button variant="danger" disabled={busy} onClick={clear}>
-                지우기
+                {t('st.remove')}
               </Button>
             </div>
           </section>

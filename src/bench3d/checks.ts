@@ -1,4 +1,5 @@
 // 3D 작업대의 점검 규칙. 화면 작업대의 점수·어긋남과 같은 자리에 쓴다.
+import { t } from '../i18n'
 import { DEFAULT_STATE, PRESETS, matchPreset, type ExportSize, type SceneState } from './scene.ts'
 
 export type CheckSev = 'ok' | 'warn' | 'err'
@@ -29,12 +30,12 @@ export function runChecks(state: SceneState, size: number, palette: readonly str
   const front = matchPreset(state.rotation) === 'front'
   const shadowOk = state.shadow <= MAX_SHADOW + 1e-9
   const sizeOk = size >= MIN_SIZE
-  const pass = '통과'
+  const pass = t('b3c.pass')
   return [
-    { id: 'bg', label: '배경은 기준 색만', sev: bgOk ? 'ok' : 'err', value: bgOk ? pass : '기준 밖', fixable: !bgOk },
-    { id: 'front', label: '정면 각도로 시작', sev: front ? 'ok' : 'warn', value: front ? pass : angleText(state), fixable: !front },
-    { id: 'shadow', label: `그림자는 ${MAX_SHADOW} 이하`, sev: shadowOk ? 'ok' : 'warn', value: shadowOk ? pass : state.shadow.toFixed(2), fixable: !shadowOk },
-    { id: 'size', label: `내보내기는 ${MIN_SIZE} 이상`, sev: sizeOk ? 'ok' : 'err', value: sizeOk ? pass : String(size), fixable: !sizeOk },
+    { id: 'bg', label: t('b3c.bg'), sev: bgOk ? 'ok' : 'err', value: bgOk ? pass : t('b3c.outside'), fixable: !bgOk },
+    { id: 'front', label: t('b3c.front'), sev: front ? 'ok' : 'warn', value: front ? pass : angleText(state), fixable: !front },
+    { id: 'shadow', label: t('b3c.shadow', { n: MAX_SHADOW }), sev: shadowOk ? 'ok' : 'warn', value: shadowOk ? pass : state.shadow.toFixed(2), fixable: !shadowOk },
+    { id: 'size', label: t('b3c.size', { n: MIN_SIZE }), sev: sizeOk ? 'ok' : 'err', value: sizeOk ? pass : String(size), fixable: !sizeOk },
   ]
 }
 

@@ -359,7 +359,7 @@
   position: relative;
 }
 .k-pj-src .is-soon::after {
-  content: '준비 중';
+  content: attr(data-soon);
   position: absolute;
   top: -7px;
   right: 6px;

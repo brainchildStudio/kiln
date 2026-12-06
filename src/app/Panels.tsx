@@ -4,8 +4,9 @@ import type { Finding } from '../lint/analyze'
 import type { ExceptionRec, Version } from '../store/db'
 import { exceptedFindings, openFindings } from '../store/exceptions'
 import { lineDiff } from './diff'
-import { DEFAULT_REQUEST, errorLine, LANE_OF, MODEL_OF, type Provider } from '../agent'
+import { errorLine, LANE_OF, MODEL_OF, type Provider } from '../agent'
 import { PROVIDERS, useLanes, type Phase } from './useLanes'
+import { t } from '../i18n'
 import { Icon } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 
@@ -67,15 +68,15 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
           <span className="k-of">/ 100</span>
           <dl>
             <div>
-              <dt className="k-muted">꼭 고칠 것</dt>
+              <dt className="k-muted">{t('wk.mustFix')}</dt>
               <dd className="k-m">{errors}</dd>
             </div>
             <div>
-              <dt className="k-muted">살펴볼 것</dt>
+              <dt className="k-muted">{t('wk.review')}</dt>
               <dd className="k-m">{warns}</dd>
             </div>
             <div>
-              <dt className="k-muted">예외</dt>
+              <dt className="k-muted">{t('wk.exceptions')}</dt>
               <dd className="k-m">{excepted.length}</dd>
             </div>
           </dl>
@@ -88,8 +89,8 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
         </div>
         {open.length === 0 ? (
           <div className="k-zero">
-            <b>어긋남 0</b>
-            <span>{ro ? '구운 판은 고칠 수 없음. 고치려면 「여기서 새 판」' : '굽기 가능'}</span>
+            <b>{t('pn.zero')}</b>
+            <span>{ro ? t('pn.roHint') : t('pn.canFire')}</span>
           </div>
         ) : (
           <ul className="k-groups">
@@ -110,15 +111,15 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
                         {items.map((v) => (
                           <li key={v.n} className={`k-vrow ${focus === v.n ? 'is-focus' : ''}`} data-n={v.n} onClick={() => onFocus(v.n)}>
                             <span className={`k-num ${v.severity === 'error' ? 'is-err' : 'is-warn'}`}>{v.n}</span>
-                            <span className="k-found" title={`${foundText(v.message)} (${v.line}행)`}>
+                            <span className="k-found" title={foundText(v.message) + t('frame.line', { n: v.line })}>
                               {foundText(v.message)}
                             </span>
                             {!ro && (
                               <button
                                 type="button"
                                 className="k-more"
-                                aria-label={`어긋남 ${v.n} 예외로 두기`}
-                                title="예외로 두기"
+                                aria-label={t('pn.exceptN', { n: v.n })}
+                                title={t('pn.except')}
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   onExcept(v)
@@ -138,20 +139,20 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
           </ul>
         )}
         {excepted.length > 0 && (
-          <section className="k-ex" aria-label="예외 목록">
-            <h3>예외 {excepted.length}</h3>
+          <section className="k-ex" aria-label={t('pn.exList')}>
+            <h3>{t('wk.exceptions')} {excepted.length}</h3>
             {excepted.map(({ finding: v, rec }) => (
               <div key={`${v.n}`} className="k-exrow">
                 <div className="k-exline">
                   <span className={`k-num ${v.severity === 'error' ? 'is-err' : 'is-warn'}`}>{v.n}</span>
                   <span className="k-gtitle">{ruleTitleOf(v.ruleId)}</span>
                   {!ro && (
-                    <Button variant="ghost" small aria-label={`예외 ${v.n} 풀기`} onClick={() => onUnexcept(rec)}>
-                      예외 풀기
+                    <Button variant="ghost" small aria-label={t('pn.unexceptN', { n: v.n })} onClick={() => onUnexcept(rec)}>
+                      {t('pn.unexcept')}
                     </Button>
                   )}
                 </div>
-                <p className="k-why">사유 {rec.reason}</p>
+                <p className="k-why">{t('pn.reason', { why: rec.reason })}</p>
               </div>
             ))}
           </section>
@@ -162,14 +163,14 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
           {fix.fixed > 0 ? (
             <>
               <span>
-                <Dot sev={open.length ? 'err' : 'ok'} /> 어긋남 <span className="k-m">{open.length}</span> 남음
+                <Dot sev={open.length ? 'err' : 'ok'} /> {t('pn.leftPre')} <span className="k-m">{open.length}</span>{t('pn.leftPost')}
               </span>
               <Button variant="primary" disabled={fix.busy} onClick={onFix}>
-                안전한 것 자동 고침({fix.fixed}개)
+                {t('pn.autofix', { n: fix.fixed })}
               </Button>
             </>
           ) : (
-            <span>자동으로 고칠 것 없음</span>
+            <span>{t('pn.noAutofix')}</span>
           )}
         </div>
       )}
@@ -178,9 +179,9 @@ function Check({ cur, focus, fix, onFix, onFocus, onExcept, onUnexcept, onOpenRu
 }
 
 const STAGES: { phase: Phase; label: string }[] = [
-  { phase: 'sending', label: '보내는 중' },
-  { phase: 'receiving', label: '받는 중' },
-  { phase: 'checking', label: '점검 중' },
+  { phase: 'sending', get label() { return t('pn.sending') } },
+  { phase: 'receiving', get label() { return t('pn.receiving') } },
+  { phase: 'checking', get label() { return t('wk.checking') } },
 ]
 
 function Progress({ phase }: { phase: Phase }) {
@@ -208,7 +209,7 @@ interface AiProps {
 const KeySt = ({ has }: { has: boolean }) => (
   <span className={`k-keyst ${has ? 'is-have' : ''}`}>
     <Dot sev={has ? 'ok' : undefined} />
-    {has ? '키 됨' : '키 없음'}
+    {has ? t('pn.keyOk') : t('hm.keyNo')}
   </span>
 )
 
@@ -227,18 +228,18 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
         </div>
         {!hasKey && L.have.length > 0 && (
           <Button small icon="key" onClick={onKeys}>
-            키 넣기
+            {t('pn.addKey')}
           </Button>
         )}
         {st.s === 'run' && <Progress phase={st.phase} />}
         {made && (
           <div className="k-result">
             <span>
-              <b>{made.score}</b>점
+              <b>{made.score}</b>{t('hm.pts')}
             </span>
             <span className="k-muted">
-              남은 {openFindings(made).length}
-              {made.meta ? ` · ${(made.meta.ms / 1000).toFixed(1)}초` : ''}
+              {t('pn.remain', { n: openFindings(made).length })}
+              {made.meta ? ` · ${t('wk.sec', { n: (made.meta.ms / 1000).toFixed(1) })}` : ''}
             </span>
           </div>
         )}
@@ -247,11 +248,11 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
             <span>{errorLine(st.kind)}</span>
             {st.kind === 'bad-key' && (
               <Button small onClick={onKeys}>
-                키 확인
+                {t('pn.checkKey')}
               </Button>
             )}
             <Button small disabled={ro || L.running} onClick={() => L.run([p])}>
-              다시
+              {t('pn.retry')}
             </Button>
           </div>
         )}
@@ -266,7 +267,7 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
           <span className="k-model">{MODEL_OF[p]}</span>
           <KeySt has={false} />
         </div>
-        <p className="k-note">키를 넣으면 AI 가 나머지를 고쳐요</p>
+        <p className="k-note">{t('pn.noKeyNote')}</p>
       </div>
     )
     return (
@@ -274,41 +275,41 @@ function Ai({ cur, versions, lanes: L, onKeys }: AiProps) {
         {none('Claude', 'anthropic')}
         {none('GPT', 'openai')}
         <Button variant="primary" block icon="key" onClick={onKeys}>
-          키 넣기
+          {t('pn.addKey')}
         </Button>
-        <p className="k-note">키 없이도 자동 고침과 직접 고침으로 굽기까지 가능</p>
+        <p className="k-note">{t('pn.noKeyOk')}</p>
         <label className="k-label">
-          <span>요청</span>
-          <div className="k-input is-off">{DEFAULT_REQUEST}</div>
+          <span>{t('pn.request')}</span>
+          <div className="k-input is-off">{t('pn.requestText')}</div>
         </label>
       </>
     )
   }
   const both = L.have.length === 2
-  const label = both ? '두 레인에 맡기기' : `${L.have[0] ? LANE_OF[L.have[0]] : ''} 에 맡기기`
+  const label = both ? t('pn.runBoth') : t('pn.runOne', { name: L.have[0] ? LANE_OF[L.have[0]] : '' })
   const none = L.openCount === 0
   return (
     <>
       {PROVIDERS.map(lane)}
       <label className="k-label">
-        <span>요청</span>
-        <div className="k-input is-off">{DEFAULT_REQUEST}</div>
+        <span>{t('pn.request')}</span>
+        <div className="k-input is-off">{t('pn.requestText')}</div>
       </label>
       <label className="k-label">
-        <span>덧붙일 말</span>
-        <textarea className="k-input" rows={2} placeholder="선택" value={L.extra} disabled={ro || L.running} onChange={(e) => L.setExtra(e.target.value)} />
+        <span>{t('pn.extra')}</span>
+        <textarea className="k-input" rows={2} placeholder={t('pn.optional')} value={L.extra} disabled={ro || L.running} onChange={(e) => L.setExtra(e.target.value)} />
       </label>
       {L.running ? (
         <Button block onClick={L.stop}>
-          멈추기
+          {t('pn.stop')}
         </Button>
       ) : (
         <Button variant="primary" block icon="spark" disabled={ro || none || !L.loaded} onClick={() => L.run(L.have)}>
           {label}
         </Button>
       )}
-      {ro && <p className="k-note">구운 판은 고칠 수 없음. 고치려면 「여기서 새 판」</p>}
-      {!ro && none && <p className="k-note">남은 어긋남 없음</p>}
+      {ro && <p className="k-note">{t('pn.roHint')}</p>}
+      {!ro && none && <p className="k-note">{t('pn.noneLeft')}</p>}
     </>
   )
 }
@@ -338,25 +339,25 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
     <>
       <div className="k-codebar">
         {editing ? (
-          <span className="k-muted">직접 고치는 중</span>
+          <span className="k-muted">{t('pn.editingNow')}</span>
         ) : canDiff ? (
           <Seg
-            label="코드 보기 방식"
+            label={t('pn.codeView')}
             small
             value={diff ? 'diff' : 'code'}
             onChange={(v) => setDiff(v === 'diff')}
             options={[
-              { value: 'code', label: '코드' },
-              { value: 'diff', label: '원본과 비교' },
+              { value: 'code', label: t('hm.code') },
+              { value: 'diff', label: t('pn.vsOriginal') },
             ]}
           />
         ) : (
-          <span className="k-muted">{cur.source === 'original' ? '원본' : '지금 판'}</span>
+          <span className="k-muted">{cur.source === 'original' ? t('pn.original') : t('pn.thisVersion')}</span>
         )}
         <span className="k-grow" />
         {!editing && !locked && (
           <Button small onClick={() => setDraft(cur.code)}>
-            고치기
+            {t('pn.edit')}
           </Button>
         )}
         <Button
@@ -373,19 +374,19 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
             timer.current = window.setTimeout(() => setCopied(false), 1200)
           }}
         >
-          {copied ? '복사됨' : '복사'}
+          {copied ? t('pn.copied') : t('pn.copy')}
         </Button>
       </div>
       {editing && (
         <>
-          <textarea className="k-edit" aria-label="코드 편집" spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <p className="k-note">「새 판으로」를 누르면 「직접 고침」 판을 만들고 바로 다시 점검</p>
+          <textarea className="k-edit" aria-label={t('pn.codeEdit')} spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <p className="k-note">{t('pn.editNote')}</p>
           <div className="k-modal-actions">
             <Button disabled={saving} onClick={() => setDraft(null)}>
-              취소
+              {t('c.cancel')}
             </Button>
             <Button variant="primary" disabled={saving || draft === cur.code || !draft.trim()} onClick={onSave}>
-              새 판으로
+              {t('pn.toNew')}
             </Button>
           </div>
         </>
@@ -401,7 +402,7 @@ function Code({ cur, original, draft, setDraft, saving, onSave }: CodeProps) {
           ))}
         </pre>
       )}
-      {locked && <p className="k-note">구운 판은 고칠 수 없음. 고치려면 「여기서 새 판」</p>}
+      {locked && <p className="k-note">{t('pn.roHint')}</p>}
     </>
   )
 }
@@ -420,25 +421,25 @@ interface RightProps extends CheckProps {
 }
 
 const TABS: { value: Tab; label: string; icon: 'checks' | 'spark' | 'code' }[] = [
-  { value: 'check', label: '점검', icon: 'checks' },
+  { value: 'check', get label() { return t('pn.tabCheck') }, icon: 'checks' },
   { value: 'ai', label: 'AI', icon: 'spark' },
-  { value: 'code', label: '코드', icon: 'code' },
+  { value: 'code', get label() { return t('hm.code') }, icon: 'code' },
 ]
 
 export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, ...c }: RightProps) {
   const n = openFindings(c.cur).length
   return (
     <Panel
-      title={TABS.find((t) => t.value === tab)!.label}
+      title={TABS.find((x) => x.value === tab)!.label}
       icon={tab === 'check' ? 'sliders' : tab === 'ai' ? 'spark' : 'code'}
       count={tab === 'check' ? n : undefined}
       className="k-right"
       right={
-        <div className="k-seg" role="tablist" aria-label="오른쪽 패널">
-          {TABS.map((t) => (
-            <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} className={tab === t.value ? 'is-on' : ''} onClick={() => setTab(t.value)}>
-              <Icon name={t.icon} />
-              {t.label}
+        <div className="k-seg" role="tablist" aria-label={t('pn.rightPanel')}>
+          {TABS.map((x) => (
+            <button key={x.value} type="button" role="tab" aria-selected={tab === x.value} className={tab === x.value ? 'is-on' : ''} onClick={() => setTab(x.value)}>
+              <Icon name={x.icon} />
+              {x.label}
             </button>
           ))}
         </div>

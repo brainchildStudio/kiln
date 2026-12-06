@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { t } from '../i18n'
 import { Link, navigate } from '../router'
 import { getKeys, getWork, removeWork, type Project, type Provider, type Work } from '../store/db'
 import { openFindings } from '../store/exceptions'
@@ -34,36 +35,36 @@ export function PjRail({ p, active }: { p: Pick<Project, 'id' | 'name'>; active:
       </Link>
       <Link to="/" className="k-pj-back">
         <Icon name="chevR" size="s" />
-        모든 프로젝트
+        {t('pj.all')}
       </Link>
       <div className="k-pj-switch">
         <span className="k-pj-av">{[...p.name][0]}</span>
         <div>
           <b>{p.name}</b>
-          <small>스타일 기준 한 벌</small>
+          <small>{t('pj.oneSet')}</small>
         </div>
       </div>
-      <nav className="k-hm-nav" aria-label="프로젝트 메뉴">
+      <nav className="k-hm-nav" aria-label={t('pj.menu')}>
         <Link to={`/p/${p.id}`} className={active === 'overview' ? 'is-on' : ''} aria-current={active === 'overview' ? 'page' : undefined}>
           <Icon name="home" />
-          개요
+          {t('pj.overview')}
         </Link>
         <Link to={`/p/${p.id}/style`} className={active === 'style' ? 'is-on' : ''} aria-current={active === 'style' ? 'page' : undefined}>
           <Icon name="layers" />
-          스타일 기준
+          {t('pj.style')}
         </Link>
         <Link to="/settings">
           <Icon name="sliders" />
-          설정
+          {t('c.settings')}
         </Link>
       </nav>
       <div className="k-hm-grow" />
       <div className="k-hm-note">
         <div className="k-hm-nt">
           <Icon name="key" />
-          키 보관
+          {t('hm.keysTitle')}
         </div>
-        <p>키는 이 브라우저에만 저장. 킬른 서버로 보내지 않음.</p>
+        <p>{t('hm.keysNote')}</p>
       </div>
     </aside>
   )
@@ -104,10 +105,10 @@ export function Pj({ id }: { id: string }) {
     return (
       <div className="kiln-app k-hm">
         <div className="k-pj-missing">
-          <b>프로젝트를 찾을 수 없음</b>
-          <p>이 기기에 저장된 프로젝트가 아니거나 삭제된 프로젝트.</p>
+          <b>{t('pj.missing')}</b>
+          <p>{t('pj.missingBody')}</p>
           <Link to="/" className="k-btn">
-            모든 프로젝트
+            {t('pj.all')}
           </Link>
         </div>
       </div>
@@ -143,21 +144,21 @@ export function Pj({ id }: { id: string }) {
           <div className="k-hm-head">
             <h1>
               {p.name}
-              <span>프로젝트</span>
+              <span>{t('pj.kind')}</span>
             </h1>
             <Button small className="k-pj-rn" onClick={() => setRenP(true)}>
-              이름 바꾸기
+              {t('c.rename')}
             </Button>
           </div>
           <div className="k-sec k-hm-sec">
             <Icon name="grid" size="s" />
-            작업대 고르기
-            <span className="k-pj-secr">같은 스타일 기준을 모두 씀</span>
+            {t('pj.pick')}
+            <span className="k-pj-secr">{t('pj.pickNote')}</span>
           </div>
           <div className="k-pj-benches">
             {BENCHES.map((b) =>
               b.key === '3d' ? (
-                <section key={b.key} className="k-pj-bench-card is-live" aria-label={`${b.label} 작업대`}>
+                <section key={b.key} className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
                   <div className="k-pj-bt">
                     <span className="k-pj-gl">
                       <Icon name={b.icon} />
@@ -165,18 +166,18 @@ export function Pj({ id }: { id: string }) {
                     <h3>{b.label}</h3>
                     <span className="k-pj-chip is-ok">
                       <Dot sev="ok" />
-                      사용 가능
+                      {t('pj.available')}
                     </span>
                   </div>
                   <p>{b.blurb}</p>
-                  <div className="k-pj-imp" aria-label="가져올 수 있는 것">
-                    <span className="k-pj-chip is-soon">이미지로 3D 만들기</span>
-                    <span className="k-pj-chip">3D 파일</span>
-                    <span className="k-pj-chip is-soon">생성기 결과</span>
+                  <div className="k-pj-imp" aria-label={t('pj.canImport')}>
+                    <span className="k-pj-chip is-soon">{t('pj.img3d')}</span>
+                    <span className="k-pj-chip">{t('pj.file3d')}</span>
+                    <span className="k-pj-chip is-soon">{t('src.generator')}</span>
                   </div>
                   <div className="k-pj-bf">
                     <span className="k-pj-stat">
-                      <b className="k-m">{works3d.length}</b>작업
+                      <b className="k-m">{works3d.length}</b>{t('hm.unitWork')}
                     </span>
                     <Button
                       small
@@ -185,15 +186,15 @@ export function Pj({ id }: { id: string }) {
                         navigate(`/w/${(await createWork3d(p.id)).id}`)
                       }}
                     >
-                      새 3D 작업
+                      {t('pj.new3d')}
                     </Button>
                     <Button small variant="primary" disabled={!works3d[0]} onClick={() => works3d[0] && navigate(`/w/${works3d[0].id}`)}>
-                      열기
+                      {t('pj.openBtn')}
                     </Button>
                   </div>
                 </section>
               ) : b.key === 'studio' ? (
-                <section key={b.key} className="k-pj-bench-card is-live" aria-label={`${b.label} 작업대`}>
+                <section key={b.key} className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
                   <div className="k-pj-bt">
                     <span className="k-pj-gl">
                       <Icon name={b.icon} />
@@ -201,12 +202,12 @@ export function Pj({ id }: { id: string }) {
                     <h3>{b.label}</h3>
                     <span className="k-pj-chip is-ok">
                       <Dot sev="ok" />
-                      사용 가능
+                      {t('pj.available')}
                     </span>
                   </div>
                   <p>{b.blurb}</p>
-                  <div className="k-pj-imp" aria-label="만들 수 있는 것">
-                    <span className="k-pj-chip">SNS 카드</span>
+                  <div className="k-pj-imp" aria-label={t('pj.canMake')}>
+                    <span className="k-pj-chip">{t('pj.snsCard')}</span>
                     {PRINT_KINDS.map((k) => (
                       <span key={k} className="k-pj-chip">
                         {PRINT_KIND_LABEL[k]}
@@ -215,7 +216,7 @@ export function Pj({ id }: { id: string }) {
                   </div>
                   <div className="k-pj-bf">
                     <span className="k-pj-stat">
-                      <b className="k-m">{worksStudio.length}</b>작업
+                      <b className="k-m">{worksStudio.length}</b>{t('hm.unitWork')}
                     </span>
                     <Button
                       small
@@ -225,15 +226,15 @@ export function Pj({ id }: { id: string }) {
                         navigate(`/w/${(await createWorkStudio(p.id, 'sns')).id}`)
                       }}
                     >
-                      새 SNS 카드
+                      {t('pj.newSns')}
                     </Button>
                     <Button small variant="primary" disabled={!worksStudio[0]} onClick={() => worksStudio[0] && navigate(`/w/${worksStudio[0].id}`)}>
-                      열기
+                      {t('pj.openBtn')}
                     </Button>
                   </div>
                 </section>
               ) : b.key === 'icon' ? (
-                <section key={b.key} className="k-pj-bench-card is-live" aria-label={`${b.label} 작업대`}>
+                <section key={b.key} className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
                   <div className="k-pj-bt">
                     <span className="k-pj-gl">
                       <Icon name={b.icon} />
@@ -241,19 +242,19 @@ export function Pj({ id }: { id: string }) {
                     <h3>{b.label}</h3>
                     <span className="k-pj-chip is-ok">
                       <Dot sev="ok" />
-                      사용 가능
+                      {t('pj.available')}
                     </span>
                   </div>
                   <p>{b.blurb}</p>
-                  <div className="k-pj-imp" aria-label="만들 수 있는 것">
-                    <span className="k-pj-chip">마크</span>
-                    <span className="k-pj-chip">로고 변형</span>
-                    <span className="k-pj-chip">앱 아이콘</span>
-                    <span className="k-pj-chip">파비콘</span>
+                  <div className="k-pj-imp" aria-label={t('pj.canMake')}>
+                    <span className="k-pj-chip">{t('pj.mark')}</span>
+                    <span className="k-pj-chip">{t('pj.logoVar')}</span>
+                    <span className="k-pj-chip">{t('pj.appIcon')}</span>
+                    <span className="k-pj-chip">{t('pj.favicon')}</span>
                   </div>
                   <div className="k-pj-bf">
                     <span className="k-pj-stat">
-                      <b className="k-m">{worksIcon.length}</b>작업
+                      <b className="k-m">{worksIcon.length}</b>{t('hm.unitWork')}
                     </span>
                     <Button
                       small
@@ -263,15 +264,15 @@ export function Pj({ id }: { id: string }) {
                         navigate(`/w/${(await createWorkIcon(p.id)).id}`)
                       }}
                     >
-                      새 아이콘 묶음
+                      {t('pj.newIcon')}
                     </Button>
                     <Button small variant="primary" disabled={!worksIcon[0]} onClick={() => worksIcon[0] && navigate(`/w/${worksIcon[0].id}`)}>
-                      열기
+                      {t('pj.openBtn')}
                     </Button>
                   </div>
                 </section>
               ) : b.ready ? (
-                <section key={b.key} className="k-pj-bench-card is-live" aria-label={`${b.label} 작업대`}>
+                <section key={b.key} className="k-pj-bench-card is-live" aria-label={t('pj.benchOf', { name: b.label })}>
                   <div className="k-pj-bt">
                     <span className="k-pj-gl">
                       <Icon name={b.icon} />
@@ -279,15 +280,15 @@ export function Pj({ id }: { id: string }) {
                     <h3>{b.label}</h3>
                     <span className="k-pj-chip is-ok">
                       <Dot sev="ok" />
-                      사용 가능
+                      {t('pj.available')}
                     </span>
                   </div>
                   <p>{b.blurb}</p>
-                  <div className="k-pj-imp" aria-label="가져올 수 있는 것">
-                    <span className="k-pj-chip is-soon">이미지</span>
-                    <span className="k-pj-chip is-soon">Figma 프레임</span>
-                    <span className="k-pj-chip is-soon">생성기 결과</span>
-                    <span className="k-pj-chip">코드 붙여넣기</span>
+                  <div className="k-pj-imp" aria-label={t('pj.canImport')}>
+                    <span className="k-pj-chip is-soon">{t('src.image')}</span>
+                    <span className="k-pj-chip is-soon">{t('src.figma')}</span>
+                    <span className="k-pj-chip is-soon">{t('src.generator')}</span>
+                    <span className="k-pj-chip">{t('src.code')}</span>
                   </div>
                   <div className="k-pj-mini" aria-hidden>
                     {screens.slice(0, 2).map((w) => {
@@ -301,31 +302,31 @@ export function Pj({ id }: { id: string }) {
                   </div>
                   <div className="k-pj-bf">
                     <span className="k-pj-stat">
-                      <b className="k-m">{screens.length}</b>시안
+                      <b className="k-m">{screens.length}</b>{t('hm.unitDraft')}
                     </span>
                     <span className="k-pj-stat">
-                      <b className="k-m">{bakedWorks.length}</b>구움
+                      <b className="k-m">{bakedWorks.length}</b>{t('hm.baked')}
                     </span>
                     <Button small onClick={() => setSheet(true)}>
-                      시안 가져오기
+                      {t('pj.importDraft')}
                     </Button>
                     <Button small variant="primary" disabled={!latest} onClick={() => latest && navigate(`/w/${latest.id}`)}>
-                      열기
+                      {t('pj.openBtn')}
                     </Button>
                   </div>
                 </section>
               ) : (
-                <section key={b.key} className="k-pj-bench-card is-soon" aria-label={`${b.label} 작업대, 준비 중`}>
+                <section key={b.key} className="k-pj-bench-card is-soon" aria-label={t('pj.benchSoon', { name: b.label })}>
                   <div className="k-pj-bt">
                     <span className="k-pj-gl">
                       <Icon name={b.icon} />
                     </span>
                     <h3>{b.label}</h3>
-                    <span className="k-pj-chip is-soon">준비 중</span>
+                    <span className="k-pj-chip is-soon">{t('c.soon')}</span>
                   </div>
                   <p>{b.blurb}</p>
                   <div className="k-pj-imp">
-                    <small>기준에서 받아 쓸 것</small>
+                    <small>{t('pj.uses')}</small>
                     {b.uses.map((u) => (
                       <span key={u} className="k-pj-chip">
                         {u}
@@ -333,9 +334,9 @@ export function Pj({ id }: { id: string }) {
                     ))}
                   </div>
                   <div className="k-pj-bf">
-                    <span className="k-pj-nobake">아직 자리만 있음</span>
+                    <span className="k-pj-nobake">{t('pj.placeholder')}</span>
                     <Button small disabled>
-                      열기
+                      {t('pj.openBtn')}
                     </Button>
                   </div>
                 </section>
@@ -344,18 +345,18 @@ export function Pj({ id }: { id: string }) {
           </div>
           <div className="k-sec k-hm-sec">
             <Icon name="clock" size="s" />
-            최근 작업
+            {t('pj.recentWork')}
             <span className="k-pj-secr k-m">{works.length}</span>
           </div>
           {recent.length === 0 ? (
             <div className="k-pj-list is-empty">
-              <p>아직 시안 없음. 화면 작업대에서 첫 시안을 가져오기.</p>
+              <p>{t('pj.noDraft')}</p>
               <Button small variant="primary" icon="plus" onClick={() => setSheet(true)}>
-                시안 가져오기
+                {t('pj.importDraft')}
               </Button>
             </div>
           ) : (
-            <ul className="k-pj-list" aria-label="최근 작업">
+            <ul className="k-pj-list" aria-label={t('pj.recentWork')}>
               {recent.map((w) => {
                 const cur = curOf(w, row.vs)
                 const fired = cur?.source === 'fired'
@@ -372,15 +373,15 @@ export function Pj({ id }: { id: string }) {
                       {fired ? (
                         <span className="k-pj-chip is-fire">
                           <Icon name="flame" size="xs" />
-                          구움
+                          {t('hm.baked')}
                         </span>
                       ) : (
-                        <span className="k-pj-chip">다듬기</span>
+                        <span className="k-pj-chip">{t('hm.step2')}</span>
                       )}
                       {cur && (
-                        <span className={`k-pj-p is-${sevOfScore(cur.score)} k-m`} title={`어긋남 ${openFindings(cur).length}`}>
+                        <span className={`k-pj-p is-${sevOfScore(cur.score)} k-m`} title={t('pj.issues', { n: openFindings(cur).length })}>
                           {cur.score}
-                          <small>점</small>
+                          <small>{t('hm.pts')}</small>
                         </span>
                       )}
                       <span className="k-pj-t">{ago(w.updatedAt)}</span>
@@ -388,7 +389,7 @@ export function Pj({ id }: { id: string }) {
                     <button
                       type="button"
                       className={`k-hm-more k-pj-wmore${menu === w.id ? ' is-on' : ''}`}
-                      aria-label={`${w.name} 더보기`}
+                      aria-label={t('hm.more', { name: w.name })}
                       aria-haspopup="menu"
                       aria-expanded={menu === w.id}
                       onClick={(e) => {
@@ -401,7 +402,7 @@ export function Pj({ id }: { id: string }) {
                     {menu === w.id && (
                       <div className="k-hm-menu k-pj-wmenu" role="menu">
                         <button type="button" role="menuitem" onClick={() => setRenW(w)}>
-                          이름 바꾸기
+                          {t('c.rename')}
                         </button>
                         <button
                           type="button"
@@ -411,11 +412,11 @@ export function Pj({ id }: { id: string }) {
                             await load()
                           }}
                         >
-                          복제
+                          {t('pj.duplicate')}
                         </button>
                         <hr />
                         <button type="button" role="menuitem" className="is-del" onClick={() => setDelW(w)}>
-                          삭제
+                          {t('c.delete')}
                         </button>
                       </div>
                     )}
@@ -426,33 +427,33 @@ export function Pj({ id }: { id: string }) {
           )}
         </main>
 
-        <aside className="k-hm-right" aria-label="스타일 기준">
+        <aside className="k-hm-right" aria-label={t('pj.style')}>
           <div className="k-hm-rh">
-            스타일 기준
+            {t('pj.style')}
             <span className="k-pj-rhs">{style.name}</span>
             <Link to={`/p/${p.id}/style`} className="k-btn is-sm k-pj-open">
-              열기
+              {t('pj.openBtn')}
             </Link>
           </div>
-          <Panel title="색, 글자, 간격" icon="sliders" className="k-hm-card2">
-            <div className="k-pj-sw2" aria-label="색">
+          <Panel title={t('pj.csp')} icon="sliders" className="k-hm-card2">
+            <div className="k-pj-sw2" aria-label={t('pj.color')}>
               {style.colors.map((c) => (
                 <i key={c} style={{ background: c }} title={c} />
               ))}
             </div>
             <div className="k-pj-sub">
               <span className="k-pj-chip">
-                색 <b className="k-m">{style.colors.length}</b>
+                {t('pj.color')} <b className="k-m">{style.colors.length}</b>
               </span>
               <span className="k-pj-chip">
-                글자 단계 <b className="k-m">{steps.type}</b>
+                {t('pj.typeSteps')} <b className="k-m">{steps.type}</b>
               </span>
               <span className="k-pj-chip">
-                간격 <b className="k-m">{steps.space}</b>단계
+                {t('pj.spaceSteps', { n: steps.space })}
               </span>
             </div>
           </Panel>
-          <Panel title="지킬 것" icon="checks" count={`${style.rules.length}개 켜짐`} className="k-hm-card2">
+          <Panel title={t('pj.rules')} icon="checks" count={t('pj.rulesOn', { n: style.rules.length })} className="k-hm-card2">
             <ul className="k-pj-rules">
               {rules.map((r) => (
                 <li key={r.id}>
@@ -464,7 +465,7 @@ export function Pj({ id }: { id: string }) {
             {style.rules.length > SHOW_RULES && (
               <button type="button" className="k-pj-fold" onClick={() => setMoreRules(!moreRules)} aria-expanded={moreRules}>
                 <Icon name={moreRules ? 'minus' : 'plus'} size="s" />
-                {moreRules ? '접기' : `외 ${style.rules.length - SHOW_RULES}개 보기`}
+                {moreRules ? t('pj.fold') : t('pj.more', { n: style.rules.length - SHOW_RULES })}
               </button>
             )}
           </Panel>
@@ -474,12 +475,12 @@ export function Pj({ id }: { id: string }) {
       <StatusBar
         right={
           <>
-            <StatusItem dot={keys.anthropic ? 'ok' : undefined}>Claude {keys.anthropic ? '키 있음' : '키 없음'}</StatusItem>
-            <StatusItem dot={keys.openai ? 'ok' : undefined}>GPT {keys.openai ? '키 있음' : '키 없음'}</StatusItem>
+            <StatusItem dot={keys.anthropic ? 'ok' : undefined}>Claude {keys.anthropic ? t('hm.keyYes') : t('hm.keyNo')}</StatusItem>
+            <StatusItem dot={keys.openai ? 'ok' : undefined}>GPT {keys.openai ? t('hm.keyYes') : t('hm.keyNo')}</StatusItem>
           </>
         }
       >
-        <StatusItem icon="check">이 기기에 저장됨</StatusItem>
+        <StatusItem icon="check">{t('hm.saved')}</StatusItem>
         <StatusSep />
         <StatusItem icon="folder">{p.name}</StatusItem>
       </StatusBar>
@@ -491,7 +492,7 @@ export function Pj({ id }: { id: string }) {
             className="k-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="프로젝트 이름 바꾸기"
+            aria-label={t('pj.renameProj')}
             onSubmit={async (e) => {
               e.preventDefault()
               const v = new FormData(e.currentTarget).get('name') as string
@@ -500,12 +501,12 @@ export function Pj({ id }: { id: string }) {
               await load()
             }}
           >
-            <h2>프로젝트 이름 바꾸기</h2>
-            <input name="name" className="k-input" aria-label="이름" defaultValue={p.name} autoFocus />
+            <h2>{t('pj.renameProj')}</h2>
+            <input name="name" className="k-input" aria-label={t('c.name')} defaultValue={p.name} autoFocus />
             <div className="k-modal-actions">
-              <Button onClick={() => setRenP(false)}>취소</Button>
+              <Button onClick={() => setRenP(false)}>{t('c.cancel')}</Button>
               <Button type="submit" variant="primary">
-                바꾸기
+                {t('c.apply')}
               </Button>
             </div>
           </form>
@@ -517,7 +518,7 @@ export function Pj({ id }: { id: string }) {
             className="k-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="이름 바꾸기"
+            aria-label={t('c.rename')}
             onSubmit={async (e) => {
               e.preventDefault()
               const v = new FormData(e.currentTarget).get('name') as string
@@ -526,12 +527,12 @@ export function Pj({ id }: { id: string }) {
               await load()
             }}
           >
-            <h2>이름 바꾸기</h2>
-            <input name="name" className="k-input" aria-label="이름" defaultValue={renW.name} autoFocus />
+            <h2>{t('c.rename')}</h2>
+            <input name="name" className="k-input" aria-label={t('c.name')} defaultValue={renW.name} autoFocus />
             <div className="k-modal-actions">
-              <Button onClick={() => setRenW(null)}>취소</Button>
+              <Button onClick={() => setRenW(null)}>{t('c.cancel')}</Button>
               <Button type="submit" variant="primary">
-                바꾸기
+                {t('c.apply')}
               </Button>
             </div>
           </form>
@@ -539,15 +540,15 @@ export function Pj({ id }: { id: string }) {
       )}
       {delW && (
         <div className="k-scrim">
-          <section className="k-modal" role="alertdialog" aria-modal="true" aria-label="작업 삭제">
-            <h2>작업 삭제</h2>
+          <section className="k-modal" role="alertdialog" aria-modal="true" aria-label={t('pj.delWork')}>
+            <h2>{t('pj.delWork')}</h2>
             <p className="k-note">
-              <b>{delW.name}</b> 작업을 삭제.
+              <b>{delW.name}</b> {t('pj.delWorkBody')}
               <br />
-              이 기기에서 지워지고 되살릴 수 없음.
+              {t('hm.delBody2')}
             </p>
             <div className="k-modal-actions">
-              <Button onClick={() => setDelW(null)}>취소</Button>
+              <Button onClick={() => setDelW(null)}>{t('c.cancel')}</Button>
               <Button
                 variant="danger"
                 onClick={async () => {
@@ -556,7 +557,7 @@ export function Pj({ id }: { id: string }) {
                   await load()
                 }}
               >
-                삭제
+                {t('c.delete')}
               </Button>
             </div>
           </section>

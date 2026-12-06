@@ -1,4 +1,5 @@
 // 스튜디오 작업대의 작업과 문서(SNS 카드 묶음, 인쇄물 한 건)를 만들고 읽는 규칙
+import { t } from '../i18n'
 import { getDoc, getProject, getWork, listWorks, newId, putDoc, save, saveProject, type Work } from './db'
 import { readDoc, startDoc, STUDIO_NAME, docKindOf, type StudioDoc, type StudioKind } from '../studio/model'
 import { accentOf, startCards, snsSourceOf } from '../studio/apply'
@@ -42,7 +43,7 @@ export async function duplicateWorkStudio(work: Work): Promise<void> {
   const rec = await getDoc(work.id)
   const id = newId()
   const now = Date.now()
-  await save({ ...work, id, name: `${work.name} (복제)`, createdAt: now, updatedAt: now })
+  await save({ ...work, id, name: t('hm.copy', { name: work.name }), createdAt: now, updatedAt: now })
   if (rec) await putDoc({ ...rec, workId: id, firedSig: null, updatedAt: now })
 }
 

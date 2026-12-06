@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
@@ -250,7 +251,7 @@ function Exporter({ handle, state }: { handle: MutableRefObject<ViewportHandle |
         if (bg.mode === 'solid') gl.setClearColor(new Color(bg.color), 1)
         else gl.setClearColor(0x000000, 0)
         gl.render(scene, cam)
-        const blob = new Promise<Blob>((ok, fail) => gl.domElement.toBlob((b) => (b ? ok(b) : fail(new Error('PNG 를 만들지 못함'))), 'image/png'))
+        const blob = new Promise<Blob>((ok, fail) => gl.domElement.toBlob((b) => (b ? ok(b) : fail(new Error(t('vp.pngFail')))), 'image/png'))
         gl.setPixelRatio(prev.pr)
         gl.setSize(prev.size.x, prev.size.y, false)
         cam.aspect = prev.aspect
@@ -370,7 +371,7 @@ export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, o
   return (
     <div className="k3-vp" ref={stage} data-testid="stage">
       <div className="k3-frame" style={state.background.mode === 'solid' ? { background: state.background.color } : undefined}>
-        <span className="k3-lb">내보내기 영역</span>
+        <span className="k3-lb">{t('vp.area')}</span>
         <Canvas gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true }} dpr={[1, 2]} onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}>
           <PerspectiveCamera makeDefault fov={state.fov} position={[0, 0, state.distance]} near={0.1} far={100} />
           <Lights id={state.light} />

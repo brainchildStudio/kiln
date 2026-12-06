@@ -4,6 +4,7 @@ import type { Analysis } from '../lint/analyze'
 import { buildPreview, type Built } from '../preview/srcdoc'
 import type { Version } from '../store/db'
 import { openFindings } from '../store/exceptions'
+import { t } from '../i18n'
 import { Icon } from './icons'
 import { Button } from './kit'
 import { clusterPins, placePins } from './pins'
@@ -69,11 +70,11 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
       <div className="k-perr" role="alert">
         <b>
           <Icon name="alert" size="s" />
-          미리보기를 그리지 못함
+          {t('frame.fail')}
         </b>
-        <p>{error.message}{error.line ? ` (${error.line}행)` : ''}</p>
+        <p>{error.message}{error.line ? t('frame.line', { n: error.line }) : ''}</p>
         <Button small onClick={onShowCode}>
-          코드 보기
+          {t('frame.code')}
         </Button>
       </div>
     )
@@ -81,7 +82,7 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
   if (!built || !built.ok) {
     return (
       <div className="k-perr is-wait">
-        <p>그리는 중</p>
+        <p>{t('frame.wait')}</p>
       </div>
     )
   }
@@ -92,7 +93,7 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
   const fr = focused && focused.el !== null ? report?.rects[focused.el] : undefined
   return (
     <div className="k-ifwrap" style={{ width, height: h }}>
-      <iframe ref={ref} title={`${version.id} 미리보기`} sandbox="allow-scripts" srcDoc={built.srcdoc} style={{ width: '100%', height: h }} />
+      <iframe ref={ref} title={t('frame.title', { id: version.id })} sandbox="allow-scripts" srcDoc={built.srcdoc} style={{ width: '100%', height: h }} />
       {pins && report && (
         <div className={`k-pinlayer ${focus !== null ? 'has-focus' : ''}`}>
           {pins && fr && (
@@ -114,7 +115,7 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
               <button
                 key={c.key}
                 type="button"
-                aria-label={extra > 0 ? `어긋남 ${f.n} 외 ${extra}개` : `어긋남 ${f.n}`}
+                aria-label={extra > 0 ? t('frame.pinMore', { n: f.n, k: extra }) : t('frame.pin', { n: f.n })}
                 className={`k-pin ${f.severity === 'error' ? 'is-err' : 'is-warn'} ${inCluster ? 'is-focus' : numbered ? '' : 'is-dot'} ${c.side === 'left' ? 'is-left' : ''}`}
                 style={{ left: c.x, top: c.y, width: c.w, height: c.h }}
                 data-pin={f.n}

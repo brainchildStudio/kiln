@@ -1,7 +1,8 @@
+import { t } from "../../../i18n";
 // IR 덱 10장(16:9) 2안. A: 밝은 바탕, 왼쪽 제목 기둥과 가는 줄로 짠 판. B: 어두운 바탕, 둥근 판과 큰 숫자.
 // 글은 프로필의 이야기(story)·사람·연락처에서 온다. 글자 크기는 64·40·24·18 네 단계뿐이다.
 import type { ReactNode } from "react";
-import { DECK_TITLES, SLIDE, cleanDeck, soft, splitCells, splitLine, type Look, type PrintProfile } from "./units";
+import { deckTitles, SLIDE, cleanDeck, soft, splitCells, splitLine, type Look, type PrintProfile } from "./units";
 import { Badge, Glyph, Sheet } from "./parts";
 
 /** 덱이 읽는 이야기 칸. 경쟁 표는 프로필에 줄로 저장되어 있어(칸은 「|」 로 가른다) 여기서 표로 바꾼다 */
@@ -35,7 +36,7 @@ function PageA({ profile, look, n, children }: { profile: PrintProfile; look: Lo
       <ChromeA profile={profile} look={look} n={n} color={look.ink} />
       <div style={{ position: "absolute", left: X, top: 148, width: 280 }}>
         <p style={{ margin: 0, fontSize: S.meta, fontWeight: 700, color: look.color, fontVariantNumeric: "tabular-nums" }}>{no(n)}</p>
-        <h2 style={{ margin: "12px 0 0", fontFamily: look.head, fontSize: S.title, fontWeight: 700, ...tight }}>{DECK_TITLES[n - 1]}</h2>
+        <h2 style={{ margin: "12px 0 0", fontFamily: look.head, fontSize: S.title, fontWeight: 700, ...tight }}>{deckTitles()[n - 1]}</h2>
       </div>
       <div style={{ position: "absolute", left: 400, right: X, top: 148, bottom: 72 }}>{children}</div>
     </Sheet>
@@ -61,7 +62,7 @@ export function DeckA(props: DeckProps) {
           <div style={{ position: "absolute", left: X, width: 700, bottom: 72 }}>
             <h1 style={{ margin: 0, fontFamily: look.head, fontSize: S.hero, fontWeight: 700, ...tight, textWrap: "balance" }}>{s.oneLiner}</h1>
             <p style={{ margin: "40px 0 0", paddingTop: 20, borderTop: ruleA(look, true), fontSize: S.meta, display: "flex", justifyContent: "space-between" }}>
-              <span>투자 소개 자료 · {more.date}</span>
+              <span>{t("dk.pitch", { date: more.date })}</span>
               <span style={{ color: soft(look.ink, 62) }}>{profile.brand.web}</span>
             </p>
           </div>
@@ -166,7 +167,7 @@ export function DeckA(props: DeckProps) {
           <ChromeA profile={profile} look={look} n={n} color={look.onColor} />
           <div style={{ position: "absolute", left: X, right: X, top: 148, bottom: 72, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
             <div>
-              <p style={{ margin: 0, fontSize: S.meta, fontWeight: 700 }}>{DECK_TITLES[n - 1]}</p>
+              <p style={{ margin: 0, fontSize: S.meta, fontWeight: 700 }}>{deckTitles()[n - 1]}</p>
               <h2 style={{ margin: "16px 0 0", fontFamily: look.head, fontSize: S.hero, fontWeight: 700, ...tight }}>{more.ask[0]}</h2>
               <div style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 6 }}>
                 {more.ask.slice(1).map((l, i) => <p key={i} style={{ margin: 0, fontSize: S.body }}>{l}</p>)}
@@ -191,7 +192,7 @@ function PageB({ profile, look, n, children }: { profile: PrintProfile; look: Lo
     <Sheet {...P} bg={look.ink} color={look.paper} font={look.body}>
       <div style={{ position: "absolute", left: X, right: X, top: 60, display: "flex", alignItems: "center", gap: 16 }}>
         <span style={{ fontSize: S.meta, fontWeight: 700, color: look.ink, background: look.secondary, borderRadius: 99, padding: "4px 14px", fontVariantNumeric: "tabular-nums" }}>{no(n)}</span>
-        <h2 style={{ margin: 0, fontFamily: look.head, fontSize: S.title, fontWeight: 700, ...tight }}>{DECK_TITLES[n - 1]}</h2>
+        <h2 style={{ margin: 0, fontFamily: look.head, fontSize: S.title, fontWeight: 700, ...tight }}>{deckTitles()[n - 1]}</h2>
       </div>
       <div style={{ position: "absolute", left: X, right: X, top: 152, bottom: 108 }}>{children}</div>
       <div style={{ position: "absolute", left: X, right: X, bottom: 48, display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: S.meta, color: soft(look.paper, 60) }}>
@@ -218,7 +219,7 @@ export function DeckB(props: DeckProps) {
           <div style={{ position: "absolute", left: X, top: 60, display: "flex", alignItems: "center", gap: 14, fontSize: S.body, fontWeight: 700 }}><Badge look={look} size={48} bg={look.paper} fg={look.color} />{profile.brand.name}</div>
           <div style={{ position: "absolute", left: X, width: 640, bottom: 60 }}>
             <h1 style={{ margin: 0, fontFamily: look.head, fontSize: S.hero, fontWeight: 700, ...tight, textWrap: "balance" }}>{s.oneLiner}</h1>
-            <p style={{ margin: "32px 0 0", fontSize: S.meta, color: look.secondary, fontWeight: 700 }}>투자 소개 자료 · {more.date}</p>
+            <p style={{ margin: "32px 0 0", fontSize: S.meta, color: look.secondary, fontWeight: 700 }}>{t("dk.pitch", { date: more.date })}</p>
           </div>
         </Sheet>
       );
@@ -342,7 +343,7 @@ export function DeckB(props: DeckProps) {
         <Sheet {...P} bg={look.ink} color={look.paper} font={look.body}>
           <div data-free style={{ position: "absolute", left: -220, bottom: -300 }}><Glyph look={look} size={700} color={soft(look.color, 45)} /></div>
           <div style={{ position: "absolute", left: X, right: X, top: 60, bottom: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" }}>
-            <span style={{ fontSize: S.meta, fontWeight: 700, color: look.ink, background: look.secondary, borderRadius: 99, padding: "4px 14px" }}>{DECK_TITLES[n - 1]}</span>
+            <span style={{ fontSize: S.meta, fontWeight: 700, color: look.ink, background: look.secondary, borderRadius: 99, padding: "4px 14px" }}>{deckTitles()[n - 1]}</span>
             <h2 style={{ margin: "28px 0 0", fontFamily: look.head, fontSize: S.hero, fontWeight: 700, ...tight }}>{more.ask[0]}</h2>
             <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 6 }}>
               {more.ask.slice(1).map((l, i) => <p key={i} style={{ margin: 0, fontSize: S.body, color: soft(look.paper, 76) }}>{l}</p>)}

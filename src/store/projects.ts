@@ -2,7 +2,8 @@
 import { STORY_LISTS, defaultProfile, profileOf, validateProfile, type ProjectProfile } from '../profile/model'
 import { tokensCssFor } from '../profile/tokens'
 import { RULES, type Rule } from '../lint/vendor/rules/rules.ts'
-import { DEFAULT_PROJECT_NAME, listProjects, newId, saveProject, type Project } from './db'
+import { t } from '../i18n'
+import { listProjects, newId, saveProject, type Project } from './db'
 
 /** 프로젝트의 스타일 기준을 풀어 낸 것. 앱에 들어 있는 기본 묶음에 프로젝트 프로필의 강조색을 얹는다 */
 export interface ResolvedStyle {
@@ -15,7 +16,7 @@ export interface ResolvedStyle {
 export function styleOf(project: Pick<Project, 'style' | 'profile'> | undefined): ResolvedStyle {
   const { accent, name } = profileOf(project)
   const tokensCss = tokensCssFor(accent)
-  return { name: accent ? `${name.trim() || '프로젝트'} 스타일` : '기본 스타일', tokensCss, rules: RULES, colors: colorsOf(tokensCss) }
+  return { name: accent ? t('style.named', { name: name.trim() || t('pj.kind') }) : t('style.default'), tokensCss, rules: RULES, colors: colorsOf(tokensCss) }
 }
 
 const SWATCHES = ['accent-500', 'accent-default', 'text-default', 'text-muted', 'surface-sunken', 'line-default', 'status-positive', 'status-negative', 'status-warning', 'series-2', 'series-3', 'series-4']
@@ -32,7 +33,7 @@ export function stepsOf(css: string) {
 
 export async function createProject(name: string): Promise<Project> {
   const now = Date.now()
-  const project: Project = { id: newId(), name: name.trim() || '이름 없는 프로젝트', style: { kind: 'default' }, profile: defaultProfile(), createdAt: now, updatedAt: now }
+  const project: Project = { id: newId(), name: name.trim() || t('pj.untitled'), style: { kind: 'default' }, profile: defaultProfile(), createdAt: now, updatedAt: now }
   await saveProject(project)
   return project
 }
@@ -47,7 +48,7 @@ export async function renameProject(project: Project, name: string): Promise<Pro
 export async function ensureDefaultProject(): Promise<Project> {
   const all = await listProjects()
   if (all.length) return all.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b))
-  return createProject(DEFAULT_PROJECT_NAME)
+  return createProject(t('pj.defaultName'))
 }
 
 /** 프로필을 저장한다. 꼴이 틀리면 던지고 아무것도 쓰지 않는다 */

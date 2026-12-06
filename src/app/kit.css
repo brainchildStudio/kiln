@@ -453,6 +453,29 @@
   gap: 14px;
 }
 
+.kiln-app .k-status .k-lang {
+  display: flex;
+  gap: 2px;
+}
+.kiln-app .k-status .k-lang button {
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--tx-56);
+  font: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.kiln-app .k-status .k-lang button:hover {
+  color: var(--tx-80);
+}
+.kiln-app .k-status .k-lang button.is-on {
+  background: var(--line-12);
+  color: var(--tx-f0);
+}
+
 /* 시트 */
 .kiln-app .k-scrim {
   position: fixed;

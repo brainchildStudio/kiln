@@ -1,8 +1,7 @@
 // 아이콘 작업대의 작업과 문서(브랜드 킷 한 벌)를 만들고 읽는 규칙. 문서 본문은 스튜디오처럼 docs 칸(kind brand)에 둔다.
+import { t } from '../i18n'
 import { getDoc, getProject, listWorks, newId, putDoc, save, saveProject, type Work } from './db'
 import { readIcon, startIcon, type IconBody } from '../icon/model'
-
-export const NEW_ICON_NAME = '새 아이콘 묶음'
 
 export interface IconRec {
   body: IconBody
@@ -22,7 +21,7 @@ export async function saveIconDoc(workId: string, body: IconBody, firedSig: stri
 }
 
 /** 아이콘 작업 하나를 프로젝트 안에 만든다 */
-export async function createWorkIcon(projectId: string, name = NEW_ICON_NAME): Promise<Work> {
+export async function createWorkIcon(projectId: string, name = t('pj.newIcon')): Promise<Work> {
   const now = Date.now()
   const work: Work = { id: newId(), projectId, bench: 'icon', name, lang: 'html', currentId: '', example: false, createdAt: now, updatedAt: now }
   await save(work)
@@ -37,7 +36,7 @@ export async function duplicateWorkIcon(work: Work): Promise<void> {
   const rec = await getDoc(work.id)
   const id = newId()
   const now = Date.now()
-  await save({ ...work, id, name: `${work.name} (복제)`, createdAt: now, updatedAt: now })
+  await save({ ...work, id, name: t('hm.copy', { name: work.name }), createdAt: now, updatedAt: now })
   if (rec) await putDoc({ ...rec, workId: id, firedSig: null, updatedAt: now })
 }
 

@@ -1,4 +1,5 @@
 // `api` 구현: 브라우저에서 사용자 키로 직접 부른다. SDK 없이 fetch 만 쓴다.
+import { t } from '../i18n'
 import { MODEL_OF } from './models'
 import { buildPrompt, extractCode, SYSTEM } from './prompt'
 import { AgentError, type Agent, type FixInput, type Provider } from './types'
@@ -81,16 +82,16 @@ export function createApiAgent(provider: Provider, key: string, f: Fetch = (...a
 export function errorLine(kind: AgentError['kind']): string {
   switch (kind) {
     case 'bad-key':
-      return '키가 맞지 않음. 키 다시 확인'
+      return t('err.badKey')
     case 'limit':
-      return '한도 초과. 잠시 뒤 다시 시도'
+      return t('err.limit')
     case 'truncated':
-      return '응답이 길어 중간에 끊김. 판은 만들지 않음'
+      return t('err.truncated')
     case 'not-code':
-      return '응답이 코드가 아님. 판은 만들지 않음'
+      return t('err.notCode')
     case 'aborted':
-      return '멈춤'
+      return t('err.aborted')
     default:
-      return '연결하지 못함. 네트워크 확인'
+      return t('err.network')
   }
 }

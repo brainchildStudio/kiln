@@ -120,7 +120,7 @@
   opacity: 0.6;
 }
 .k-wi .wi-srow .is-thin em::after {
-  content: ' 흐릿';
+  content: ' ' attr(data-thin);
   color: #e5484d;
 }
 .k-wi .wi-uses {

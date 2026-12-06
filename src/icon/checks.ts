@@ -1,5 +1,6 @@
 // 아이콘 점검. 3D, 스튜디오 작업대와 같은 점수, 굽기 흐름(꼭 고칠 것 -10, 살펴볼 것 -7)을 쓴다.
 // 넷: 기준 색만 쓰기, 로고 글자 있음, 작은 크기에서 마크가 보임, 밝은 바탕에서 마크가 보임.
+import { t } from '../i18n'
 import { type Check, colorEq, openChecks, scoreOf } from '../bench3d/checks'
 import type { ProjectProfile } from '../profile/model'
 import { accentOf } from '../studio/apply'
@@ -11,7 +12,7 @@ export { openChecks, scoreOf }
 export type { Check }
 export type IconCheckId = 'color' | 'word' | 'small' | 'light'
 
-const PASS = '통과'
+const pass = () => t('b3c.pass')
 /** 밝은 바탕(흰색)에 놓았을 때 마크 바탕이 이 대비 아래면 윤곽이 옅다 */
 export const LIGHT_MIN = 2
 
@@ -29,10 +30,10 @@ export function runIconChecks(body: IconBody, profile: ProjectProfile, palette: 
   const lightOk = lightRatio >= LIGHT_MIN
   const inner = glyphContrast(body, c)
   return [
-    { id: 'color', label: '주색은 기준 색만', sev: colorOk ? 'ok' : 'err', value: colorOk ? PASS : '기준 밖', fixable: !colorOk },
-    { id: 'word', label: '로고 글자는 채우기', sev: wordOk ? 'ok' : 'err', value: wordOk ? PASS : '비어 있음', fixable: false },
-    { id: 'small', label: `${smallest}px 에서 마크가 보임`, sev: smallOk ? 'ok' : 'warn', value: smallOk ? PASS : `${need}px 부터`, fixable: false },
-    { id: 'light', label: '밝은 바탕에서 윤곽이 보임', sev: lightOk && inner >= 3 ? 'ok' : 'warn', value: lightOk && inner >= 3 ? PASS : lightOk ? `마크 대비 ${inner.toFixed(1)}` : `바탕 대비 ${lightRatio.toFixed(1)}`, fixable: false },
+    { id: 'color', label: t('ick.color'), sev: colorOk ? 'ok' : 'err', value: colorOk ? pass() : t('b3c.outside'), fixable: !colorOk },
+    { id: 'word', label: t('ick.word'), sev: wordOk ? 'ok' : 'err', value: wordOk ? pass() : t('ick.empty'), fixable: false },
+    { id: 'small', label: t('ick.small', { n: smallest }), sev: smallOk ? 'ok' : 'warn', value: smallOk ? pass() : t('ick.from', { n: need }), fixable: false },
+    { id: 'light', label: t('ick.light'), sev: lightOk && inner >= 3 ? 'ok' : 'warn', value: lightOk && inner >= 3 ? pass() : lightOk ? t('ick.markContrast', { n: inner.toFixed(1) }) : t('ick.bgContrast', { n: lightRatio.toFixed(1) }), fixable: false },
   ]
 }
 

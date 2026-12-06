@@ -1,5 +1,6 @@
 // 작업과 판을 만드는 규칙. 검사 결과(Analysis)는 호출하는 쪽이 만들어 넘긴다.
 import type { Analysis, Lang } from '../lint/analyze'
+import { t } from '../i18n'
 import { carryNumbers } from '../lint/numbering'
 import { newId, save, type Bench, type ExceptionRec, type LaneMeta, type Source, type Version, type Work } from './db'
 import { carryExceptions, scoreWith } from './exceptions'
@@ -63,7 +64,7 @@ export function guessName(lang: Lang, code: string): string {
     const fn = code.match(/export\s+(?:default\s+)?function\s+([A-Z]\w*)/)
     if (fn) return fn[1].replace(/([a-z])([A-Z])/g, '$1 $2')
   }
-  return '이름 없는 작업'
+  return t('im.untitled')
 }
 
 /** 붙여 넣은 코드가 HTML 인지 React 인지 */
@@ -78,7 +79,7 @@ export function detectLang(code: string): Lang | null {
 
 /** 판의 예외 목록을 바꾼다(점수는 예외를 빼고 다시 센다). 구운 판은 고칠 수 없다 */
 export async function setExceptions(work: Work, version: Version, exceptions: ExceptionRec[]): Promise<{ work: Work; version: Version }> {
-  if (version.source === 'fired') throw new Error('구운 판은 고칠 수 없음')
+  if (version.source === 'fired') throw new Error(t('wks.fixedEdit'))
   const next = { ...version, exceptions, score: scoreWith({ violations: version.violations, exceptions }) }
   const w = { ...work, updatedAt: Date.now() }
   await save(w, [next])
@@ -87,7 +88,7 @@ export async function setExceptions(work: Work, version: Version, exceptions: Ex
 
 /** 굽기: 지금 판을 그대로 복사한 「구운 판」을 만들고 지금 판으로 삼는다 */
 export async function fireVersion(work: Work, parent: Version): Promise<{ work: Work; version: Version }> {
-  if (parent.source === 'fired') throw new Error('이미 구운 판')
+  if (parent.source === 'fired') throw new Error(t('wks.already'))
   const version: Version = { ...parent, id: newId(), parentId: parent.id, source: 'fired', createdAt: Date.now() }
   const next = { ...work, currentId: version.id, updatedAt: Date.now() }
   await save(next, [version])
@@ -108,7 +109,7 @@ export const isProtected = (v: Version) => v.source === 'original' || v.source =
 export async function removeVersion(work: Work, versions: Version[], id: string): Promise<{ work: Work; versions: Version[] }> {
   const v = versions.find((x) => x.id === id)
   if (!v) return { work, versions }
-  if (isProtected(v)) throw new Error('원본과 구운 판은 지울 수 없음')
+  if (isProtected(v)) throw new Error(t('wks.protected'))
   const moved = versions.filter((x) => x.parentId === id).map((x) => ({ ...x, parentId: v.parentId }))
   const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? versions.find((x) => x.source === 'original')!.id) : work.currentId, updatedAt: Date.now() }
   await save(next, moved, [id])

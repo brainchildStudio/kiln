@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // 로컬 연결 프로그램(클레이 스튜디오의 server/)을 부르는 쪽. 꺼져 있으면 있는 그대로 알린다. 가짜 응답은 만들지 않는다.
 import type { SceneState } from './scene.ts'
 
@@ -18,7 +19,7 @@ export async function health(): Promise<Health | null> {
 async function post(path: string, body: unknown): Promise<string> {
   const res = await fetch(`${BRIDGE}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   const json = (await res.json()) as { id?: string; error?: string }
-  if (!res.ok || !json.id) throw new Error(json.error ?? `연결 프로그램 응답 ${res.status}`)
+  if (!res.ok || !json.id) throw new Error(json.error ?? t('b3.bridgeResp', { n: res.status }))
   return json.id
 }
 

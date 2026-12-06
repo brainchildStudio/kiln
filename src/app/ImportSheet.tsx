@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { t } from '../i18n'
 import type { Lang } from '../lint/analyze'
 import { Button } from './kit'
 import { Icon } from './icons'
@@ -42,34 +43,34 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
   const guess = lang && code ? guessName(lang, code) : ''
   return (
     <div className="k-scrim">
-      <section className="k-modal k-hm-import" role="dialog" aria-modal="true" aria-label="시안 가져오기">
-        <h2>시안 가져오기</h2>
-        <div className="k-pj-src" role="group" aria-label="가져오는 길">
+      <section className="k-modal k-hm-import" role="dialog" aria-modal="true" aria-label={t('pj.importDraft')}>
+        <h2>{t('pj.importDraft')}</h2>
+        <div className="k-pj-src" role="group" aria-label={t('im.ways')}>
           {IMPORT_SOURCES.map((o) => (
-            <button key={o.key} type="button" className={o.ready ? 'is-on' : 'is-soon'} disabled={!o.ready} aria-pressed={o.ready}>
+            <button key={o.key} type="button" className={o.ready ? 'is-on' : 'is-soon'} data-soon={t('c.soon')} disabled={!o.ready} aria-pressed={o.ready}>
               <Icon name={o.icon} />
               {o.label}
-              {!o.ready && <i>준비 중</i>}
+              {!o.ready && <i>{t('c.soon')}</i>}
             </button>
           ))}
         </div>
         <div className="k-label">
           <span className="k-hm-lab">
-            코드 붙여넣기
-            <small>{lines ? `${lines}줄` : 'React + Tailwind 또는 HTML'}</small>
+            {t('src.code')}
+            <small>{lines ? t('im.lines', { n: lines }) : t('im.kinds')}</small>
           </span>
           <div className={`k-hm-paste${code ? '' : ' is-empty'}`}>
             {!code && (
               <div className="k-hm-paste-hint">
-                <b>AI 가 만든 코드를 붙여 넣기</b>
-                v0, Lovable, Stitch, Claude 어느 쪽이든 가능
+                <b>{t('im.pasteHint')}</b>
+                {t('im.pasteSub')}
               </div>
             )}
-            <textarea className="k-input" aria-label="코드" spellCheck={false} value={code} onChange={(e) => set(e.target.value)} />
+            <textarea className="k-input" aria-label={t('hm.code')} spellCheck={false} value={code} onChange={(e) => set(e.target.value)} />
           </div>
         </div>
         <div className="k-hm-detect">
-          <div className={`k-seg${lang ? '' : ' is-off'}`} role="radiogroup" aria-label="코드 종류">
+          <div className={`k-seg${lang ? '' : ' is-off'}`} role="radiogroup" aria-label={t('im.kind')}>
             {LANGS.map(([k, label]) => (
               <button
                 key={k}
@@ -86,28 +87,28 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
               </button>
             ))}
           </div>
-          {!lang ? <span>붙여 넣으면 자동 감지</span> : <span>{manual ? '직접 고름' : '자동 감지'} · 틀리면 눌러서 변경</span>}
+          {!lang ? <span>{t('im.autoWhenPasted')}</span> : <span>{manual ? t('im.manual') : t('im.auto')} · {t('im.change')}</span>}
         </div>
         <div className="k-hm-two">
           <div className="k-label">
-            <span>파일</span>
+            <span>{t('im.file')}</span>
             <div className="k-hm-file">
               <Button small onClick={() => fileRef.current?.click()}>
-                파일 올리기
+                {t('im.upload')}
               </Button>
-              <input ref={fileRef} type="file" accept=".tsx,.jsx,.html" hidden aria-label="파일 올리기" onChange={(e) => onFile(e.target.files?.[0])} />
-              <small>.tsx .jsx .html 하나</small>
+              <input ref={fileRef} type="file" accept=".tsx,.jsx,.html" hidden aria-label={t('im.upload')} onChange={(e) => onFile(e.target.files?.[0])} />
+              <small>{t('im.fileKinds')}</small>
             </div>
           </div>
           <label className="k-label">
-            <span>이름</span>
-            <input className="k-input" aria-label="이름" value={name} placeholder={guess ? `비우면 「${guess}」으로 정함` : '비우면 첫 제목으로 정함'} onChange={(e) => setName(e.target.value)} />
+            <span>{t('c.name')}</span>
+            <input className="k-input" aria-label={t('c.name')} value={name} placeholder={guess ? t('im.blankGuess', { name: guess }) : t('im.blankTitle')} onChange={(e) => setName(e.target.value)} />
           </label>
         </div>
         <div className="k-modal-actions">
-          <Button onClick={onClose}>취소</Button>
-          <Button variant="primary" disabled={!code.trim() || !lang || busy} onClick={() => onImport({ code, lang: lang!, name: name.trim() || guess || '이름 없는 작업' })}>
-            {busy ? '점검 중' : '가져오기'}
+          <Button onClick={onClose}>{t('c.cancel')}</Button>
+          <Button variant="primary" disabled={!code.trim() || !lang || busy} onClick={() => onImport({ code, lang: lang!, name: name.trim() || guess || t('im.untitled') })}>
+            {busy ? t('wk.checking') : t('hm.step1')}
           </Button>
         </div>
       </section>
