@@ -642,6 +642,17 @@
   background: linear-gradient(var(--ink-25), var(--ink-25)) padding-box, linear-gradient(#565656, #1f1f1f) border-box;
   box-shadow: var(--raise-shadow), 0 4px 12px -2px #00000040;
   white-space: nowrap;
+  /* 좁은 화면: 캔버스 폭 안에 두고 가로로 밀어 본다(가운데 고정이면 양 끝이 잘림) */
+  max-width: calc(100% - 16px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.k-wk .k-pill::-webkit-scrollbar {
+  display: none;
+}
+.k-wk .k-pill > * {
+  flex: none;
 }
 .k-wk .k-pill .k-pb2 {
   display: flex;
