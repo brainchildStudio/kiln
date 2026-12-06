@@ -581,8 +581,8 @@
   flex: none;
 }
 
-/* 읽은 스타일 카드 */
-.kiln-app .k-sr {
+/* 읽은 스타일 카드 (.k-sr 은 화면 낭독기 전용 숨김이라 이름을 따로 씀) */
+.kiln-app .k-sread {
   display: grid;
   gap: 8px;
   padding: 10px 12px;

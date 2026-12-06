@@ -9,7 +9,7 @@ const UNIT: Record<ReadKey, string> = { hue: '°', radius: 'px', scale: '%', uni
 export function StyleReadCard({ read, source, busy, onApply, onDismiss }: { read: StyleRead; source: 'code' | 'image'; busy: boolean; onApply: () => void; onDismiss: () => void }) {
   const any = Object.keys(read.overrides).length > 0
   return (
-    <section className="k-sr" aria-label={t('sr.title')}>
+    <section className="k-sread" aria-label={t('sr.title')}>
       <div className="k-sr-head">
         <b>{t('sr.title')}</b>
         <small>{source === 'image' ? t('sr.subImage') : t('sr.subCode')}</small>
