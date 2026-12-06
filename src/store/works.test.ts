@@ -5,7 +5,7 @@ import { host } from '../lint/vendor/tools/ds-lint/host.ts'
 import { analyze, autofix } from '../lint/analyze'
 import example from '../lint/vendor/transfer-confirm.example.tsx?raw'
 import { getWork, listTasks, listVersions, listWorks, putTask, removeWork, save, type Version, type Work } from './db'
-import { addVersion, createWork, detectLang, guessName, isProtected, originOf, removeVersion, setCurrent } from './works'
+import { addVersion, createWork, detectLang, guessName, isProtected, latestFetchOf, originOf, removeVersion, setCurrent } from './works'
 import { newTask } from './tasks'
 
 host.parse = parseSync as never
@@ -63,6 +63,13 @@ describe('작업 지우기와 판 보호', () => {
     // 가져온 작업은 그대로 원본
     const imported = [ver('o', null, 'original', 1), ver('x', 'o', 'autofix', 2)]
     expect(originOf(imported)!.id).toBe('o')
+  })
+  test('다시 확인은 가장 최근에 받아 온 판과 견주고, 다시 가져온 판은 지울 수 있다', () => {
+    const vs = [ver('o', null, 'original', 1), ver('x', 'o', 'autofix', 2), ver('s', 'o', 'site', 3), ver('y', 's', 'manual', 4)]
+    expect(latestFetchOf(vs)!.id).toBe('s')
+    expect(originOf(vs)!.id).toBe('o')
+    expect(isProtected(vs[2], vs)).toBe(false)
+    expect(latestFetchOf([ver('a', null, 'lane:claude', 1)])!.id).toBe('a')
   })
 
   test('첫 판은 지울 수 없고, 마지막 하나 남은 판을 지우려 해도 던진다(undefined 접근 없음)', async () => {

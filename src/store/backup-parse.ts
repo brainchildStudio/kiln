@@ -55,7 +55,7 @@ const only = (o: Obj, keys: string[], label: string) => {
 }
 
 const BENCHES: Bench[] = ['screen', '3d', 'icon', 'studio']
-const SOURCES: Source[] = ['original', 'autofix', 'lane:claude', 'lane:gpt', 'manual', 'fired', 'image']
+const SOURCES: Source[] = ['original', 'autofix', 'lane:claude', 'lane:gpt', 'manual', 'fired', 'image', 'site']
 const TASK_STATUSES: TaskStatus[] = ['run', 'needs', 'ready', 'fired']
 const TASK_NOTES: TaskNote[] = ['below', 'interrupted', 'failed', 'stopped']
 const PROVIDER_IDS = ['anthropic', 'openai']

@@ -10,7 +10,7 @@ import { profileOf } from '../profile/model'
 import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
 import { carryNumbers } from '../lint/numbering'
 import { addExceptions, canFire, carryExceptions, exceptedFindings, openFindings, removeException, scoreWith } from '../store/exceptions'
-import { addVersion, fireVersion, forkVersion, isProtected, originOf, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
+import { addVersion, fireVersion, forkVersion, isProtected, latestFetchOf, originOf, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
 import './theme.css'
 import './kit.css'
 import './wk.css'
@@ -43,13 +43,10 @@ import { AgentsCard } from './Sy'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
-// 다시 확인으로 새 작업이 열릴 때 안내를 넘겨 주는 칸(화면이 새로 그려져도 남도록)
-let carriedNote: { id: string; text: string } | null = null
-
 const WIDTHS = [390, 768, 1280]
 const GAP = 40
 const STEPS = () => [t('hm.step1'), t('hm.step2'), t('hm.step3')]
-const ICON: Record<Version['source'], IconName> = { original: 'clip', autofix: 'wand', 'lane:claude': 'spark', 'lane:gpt': 'spark', manual: 'code', fired: 'flame', image: 'eye' }
+const ICON: Record<Version['source'], IconName> = { original: 'clip', autofix: 'wand', 'lane:claude': 'spark', 'lane:gpt': 'spark', manual: 'code', fired: 'flame', image: 'eye', site: 'search' }
 
 const depthOf = (v: Version, byId: Map<string, Version>) => {
   let d = 0
@@ -108,7 +105,7 @@ export function Wk({ id }: { id: string }) {
   const [site, setSite] = useState<{ key: string; samples: StyleSamples } | null>(null)
   const [remeasure, setRemeasure] = useState(0)
   const [rechecking, setRechecking] = useState(false)
-  const [cmpNote, setCmpNote] = useState<{ id: string; text: string } | null>(() => (carriedNote?.id === id ? carriedNote : null))
+  const [cmpNote, setCmpNote] = useState<{ id: string; text: string } | null>(null)
   const [parse, setParse] = useState<{ id: string; err: string | null } | null>(null)
   const [canvasRef, canvasW] = useCanvasWidth()
   const [tasks, setTasks] = useState<Task[]>([])
@@ -460,7 +457,8 @@ export function Wk({ id }: { id: string }) {
   }
   // 비교 탭의 동작: 읽은 값을 기준으로 가져오기는 읽은 스타일 적용과 같은 길
   const adoptSite = guard((o: StyleOverrides) => applyRead(o))
-  // 다시 확인: 같은 주소를 다시 받아 와, 같으면 지금 판을 다시 재고 달라졌으면 새 작업으로 연다(이전 확인이 그대로 남도록)
+  // 다시 확인: 같은 주소를 다시 받아 와 가장 최근에 받아 온 판과 견준다. 같으면 지금 판을 다시 재고,
+  // 달라졌으면 그 판 아래에 「다시 가져옴」 판으로 붙인다(작업은 하나, 이전 판은 그대로 남음)
   const recheck = guard(async () => {
     if (!work?.sourceUrl) return
     setRechecking(true)
@@ -468,16 +466,17 @@ export function Wk({ id }: { id: string }) {
     try {
       const r = await importFromUrl(work.sourceUrl)
       if (!r.ok) throw new Error(r.error)
-      if (original && original.code === r.input.code) {
+      const base = latestFetchOf(versions)
+      if (!base || base.code === r.input.code) {
         setSite(null)
         setRemeasure((n) => n + 1)
         setCmpNote({ id, text: t('cmp.recheckSame') })
         return
       }
-      const w = await importInto(work.projectId, r.input)
-      carriedNote = { id: w.id, text: t('cmp.recheckNew') }
-      setCmpNote(carriedNote)
-      navigate(`/w/${w.id}`)
+      const analysis = await analyzeCode(r.input.lang, r.input.code, style.lintConfig)
+      const a = await addVersion(work, base, 'site', r.input.code, analysis)
+      addAndShow(a.work, a.version)
+      setCmpNote({ id, text: t('cmp.recheckNew') })
     } finally {
       setRechecking(false)
     }

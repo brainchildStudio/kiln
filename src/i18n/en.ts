@@ -348,6 +348,7 @@ export const en: Record<keyof typeof ko, string> = {
   'src.v.manual': 'Manual edit',
   'src.v.image': 'From image',
   'src.v.fired': 'Fired',
+  'src.v.site': 'Re-fetched',
   'sh.exTitle': 'Exception reason',
   'sh.line': 'line {n}',
   'sh.reason': 'Reason',
@@ -729,7 +730,7 @@ export const en: Record<keyof typeof ko, string> = {
   'cmp.adoptGo': 'Change baseline',
   'cmp.adoptBusy': 'Changing',
   'cmp.recheckSame': 'The page is unchanged, so it was measured again',
-  'cmp.recheckNew': 'The page changed, so it opened as a new work. The earlier check stays',
+  'cmp.recheckNew': 'The page changed, so it was added as a new version. Earlier versions stay',
   'cmp.from': 'Imported from {host}',
   'cmp.jump': 'Show issue {n} in the preview',
 }

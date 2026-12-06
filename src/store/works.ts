@@ -112,6 +112,10 @@ export async function forkVersion(work: Work, from: Version): Promise<{ work: Wo
 export const originOf = (versions: Version[]): Version | undefined =>
   versions.find((v) => v.source === 'original') ?? versions.filter((v) => v.parentId === null).sort((a, b) => a.createdAt - b.createdAt)[0]
 
+/** 주소에서 받아 온 가장 최근 판(원본 또는 다시 가져온 판). 다시 확인은 이것과 견주고 그 아래에 붙인다 */
+export const latestFetchOf = (versions: Version[]): Version | undefined =>
+  versions.filter((v) => v.source === 'original' || v.source === 'site').sort((a, b) => b.createdAt - a.createdAt)[0] ?? originOf(versions)
+
 /** 지울 수 없는 판: 첫 판(원본 포함)과 구운 판 */
 export const isProtected = (v: Version, versions: Version[]) => v.source === 'original' || v.source === 'fired' || originOf(versions)?.id === v.id
 

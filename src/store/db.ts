@@ -5,7 +5,7 @@ import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
 import type { StyleOverrides } from '../profile/style'
 
-export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired' | 'image'
+export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired' | 'image' | 'site'
 
 export interface ExceptionRec {
   ruleId: string

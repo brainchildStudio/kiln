@@ -346,6 +346,7 @@ export const ko = {
   'src.v.manual': '직접 고침',
   'src.v.image': '이미지에서',
   'src.v.fired': '구운 판',
+  'src.v.site': '다시 가져옴',
   'sh.exTitle': '예외 사유',
   'sh.line': '{n}행',
   'sh.reason': '사유',
@@ -727,7 +728,7 @@ export const ko = {
   'cmp.adoptGo': '기준 바꾸기',
   'cmp.adoptBusy': '바꾸는 중',
   'cmp.recheckSame': '바뀐 곳이 없어 같은 판을 다시 쟀습니다',
-  'cmp.recheckNew': '내용이 바뀌어 새 작업으로 열었습니다. 이전 확인은 그대로 남습니다',
+  'cmp.recheckNew': '내용이 바뀌어 새 판으로 붙였습니다. 이전 판은 그대로 남습니다',
   'cmp.from': '{host}에서 가져옴',
   'cmp.jump': '{n}번 위치 보기',
 } as const
