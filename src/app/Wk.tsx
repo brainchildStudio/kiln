@@ -10,7 +10,7 @@ import { profileOf } from '../profile/model'
 import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
 import { carryNumbers } from '../lint/numbering'
 import { addExceptions, canFire, carryExceptions, exceptedFindings, openFindings, removeException, scoreWith } from '../store/exceptions'
-import { addVersion, fireVersion, forkVersion, isProtected, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
+import { addVersion, fireVersion, forkVersion, isProtected, originOf, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
 import './theme.css'
 import './kit.css'
 import './wk.css'
@@ -131,7 +131,8 @@ export function Wk({ id }: { id: string }) {
   const style = useMemo(() => styleOf(project ?? undefined), [project])
   const byId = useMemo(() => new Map(versions.map((v) => [v.id, v])), [versions])
   const cur = byId.get(view[0] ?? '') ?? byId.get(work?.currentId ?? '')
-  const original = versions.find((v) => v.source === 'original')
+  // 비교 기준: 원본, 없으면 일·이미지로 만든 첫 판(works.ts originOf)
+  const original = originOf(versions)
 
   // 스타일 탭: 저장 전 편집값은 이 화면에서만 쓴다(미리보기, 점검, 점수). 저장하면 프로젝트 기준이 된다
   const accent = profileOf(project ?? undefined).accent
@@ -453,7 +454,7 @@ export function Wk({ id }: { id: string }) {
   const fired = cur.source === 'fired'
   const parsed = parse?.id === cur.id
   const fireOk = canFire(cur) && parsed && !parse.err && !edited
-  const step = fired ? 3 : cur.source === 'original' ? 0 : fireOk ? 2 : 1
+  const step = fired ? 3 : cur.id === original?.id ? 0 : fireOk ? 2 : 1
   const count = (v: Version | undefined) => {
     const o = v ? openFindings(v) : []
     const must = o.filter((f) => f.severity === 'error').length
