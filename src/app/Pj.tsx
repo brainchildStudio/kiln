@@ -88,8 +88,8 @@ export function Pj({ id }: { id: string }) {
     return e
   })
   const [sheet, setSheet] = useState(!!draft || !!entry)
-  const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : entry?.kind === 'url' ? { url: entry.url, urlError: entry.error } : entry?.kind === 'image' ? { image: entry.image } : undefined)
-  const [sheetSrc, setSheetSrc] = useState<'code' | 'image' | 'url'>(entry?.kind === 'url' ? 'url' : entry?.kind === 'paste' || entry?.kind === 'image' ? 'image' : 'code')
+  const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : entry?.kind === 'url' ? { url: entry.url, urlError: entry.error } : entry?.kind === 'image' ? { image: entry.image } : entry?.kind === 'figma' && entry.url ? { figmaUrl: entry.url } : undefined)
+  const [sheetSrc, setSheetSrc] = useState<'code' | 'image' | 'url' | 'figma'>(entry?.kind === 'url' ? 'url' : entry?.kind === 'figma' ? 'figma' : entry?.kind === 'paste' || entry?.kind === 'image' ? 'image' : 'code')
   const [imgTask, setImgTask] = useState<string | null>(null)
   const [imgFail, setImgFail] = useState('')
   const [notice, setNotice] = useState('')
@@ -247,7 +247,7 @@ export function Pj({ id }: { id: string }) {
               <p>{b.blurb}</p>
               <div className="k-pj-imp" aria-label={t('pj.canImport')}>
                 <span className="k-pj-chip">{t('src.image')}</span>
-                <span className="k-pj-chip is-soon">{t('src.figma')}</span>
+                <span className="k-pj-chip">{t('src.figma')}</span>
                 <span className="k-pj-chip">{t('src.generator')}</span>
                 <span className="k-pj-chip">{t('src.code')}</span>
               </div>

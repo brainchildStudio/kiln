@@ -21,13 +21,14 @@ type Tab = 'all' | 'baked'
 const bytes = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 
 const START = [
-  { key: 'figma', get label() { return t('hm.start.figma') }, get hint() { return t('hm.start.figma.hint') }, icon: 'link', ready: false },
+  { key: 'figma', get label() { return t('hm.start.figma') }, get hint() { return t('hm.start.figma.hint') }, icon: 'link', ready: true },
   { key: 'image', get label() { return t('hm.start.image') }, get hint() { return t('hm.start.image.hint') }, icon: 'eye', ready: false },
   { key: 'default', get label() { return t('hm.start.default') }, get hint() { return t('hm.start.default.hint') }, icon: 'sliders', ready: true },
 ] as const
 
-function NewProjectSheet({ busy, onClose, onCreate }: { busy: boolean; onClose: () => void; onCreate: (name: string) => void }) {
+function NewProjectSheet({ busy, onClose, onCreate }: { busy: boolean; onClose: () => void; onCreate: (name: string, way: string) => void }) {
   const [name, setName] = useState('')
+  const [way, setWay] = useState('default')
   return (
     <div className="k-scrim">
       <form
@@ -37,7 +38,7 @@ function NewProjectSheet({ busy, onClose, onCreate }: { busy: boolean; onClose: 
         aria-label={t('hm.new')}
         onSubmit={(e) => {
           e.preventDefault()
-          onCreate(name)
+          onCreate(name, way)
         }}
       >
         <h2>{t('hm.new')}</h2>
@@ -50,7 +51,7 @@ function NewProjectSheet({ busy, onClose, onCreate }: { busy: boolean; onClose: 
           <ul className="k-pj-starts" aria-label={t('hm.startHow')}>
             {START.map((s) => (
               <li key={s.key}>
-                <button type="button" className={s.ready ? 'is-on' : 'is-soon'} disabled={!s.ready} aria-pressed={s.ready}>
+                <button type="button" className={!s.ready ? 'is-soon' : s.key === way ? 'is-on' : ''} disabled={!s.ready} aria-pressed={s.key === way} onClick={() => setWay(s.key)}>
                   <Icon name={s.icon} />
                   {s.label}
                   {s.ready ? <small>{s.hint}</small> : <i>{t('c.soon')}</i>}
@@ -121,10 +122,10 @@ export function Pl() {
       setBusy(false)
     }
   }
-  const make = (name: string) =>
+  const make = (name: string, way = 'default') =>
     guard(async () => {
       const p = await createProject(name)
-      navigate(`/p/${p.id}`)
+      navigate(`/p/${p.id}`, false, way === 'figma' ? { entry: { kind: 'figma' } } : {})
     })
   const startExample = () =>
     guard(async () => {
@@ -177,7 +178,7 @@ export function Pl() {
       <ul className="k-pj-starts" aria-label={t('hm.startHow')}>
         {START.map((s) => (
           <li key={s.key}>
-            <button type="button" className={s.ready ? '' : 'is-soon'} disabled={!s.ready || full} onClick={() => setSheet(true)}>
+            <button type="button" className={s.ready ? '' : 'is-soon'} disabled={!s.ready || full} onClick={() => (s.key === 'figma' ? make('', 'figma') : setSheet(true))}>
               <Icon name={s.icon} />
               {s.label}
               {s.ready ? <small>{s.hint}</small> : <i>{t('c.soon')}</i>}

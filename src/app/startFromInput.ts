@@ -4,6 +4,7 @@ import { guessName } from '../store/works'
 import type { DeepEntry } from './deeplink'
 import { importInto } from './example'
 import { importFromUrl } from './urlImport'
+import { parseFigmaUrl } from '../figma/rest'
 
 /** 입력 하나로 시작하는 길. 홈의 붙여넣기 상자와 주소줄 시작(deeplink)이 같이 쓴다 */
 export type StartInput =
@@ -24,6 +25,7 @@ const stripExt = (s: string) => s.replace(/\.[^.]+$/, '')
 /** 프로젝트 이름: 주소는 호스트, 파일은 파일 이름, 그 밖은 비움(만들 때 「이름 없는 프로젝트」) */
 export function projectNameFor(i: StartInput): string {
   if (i.kind === 'url') {
+    if (parseFigmaUrl(i.url)) return 'Figma'
     try {
       return new URL(i.url).hostname
     } catch {
@@ -45,6 +47,8 @@ export function routeFor(i: StartInput, projectId: string, result?: { workId?: s
     case 'image':
       return { to: home, entry: { kind: 'image', image: i.image } }
     case 'url':
+      // Figma 주소는 토큰이 필요해 Figma 가져오기 시트로 넘긴다
+      if (parseFigmaUrl(i.url)) return { to: home, entry: { kind: 'figma', url: i.url } }
       return result?.workId ? { to: `/w/${result.workId}` } : { to: home, entry: { kind: 'url', url: i.url, error: result?.urlError ?? '' } }
     case 'code':
       return { to: `/w/${result?.workId}` }
@@ -58,7 +62,7 @@ export async function startFromInput(i: StartInput): Promise<StartRoute> {
     const w = await importInto(p.id, { lang: i.lang, code: i.code, name: i.name ? stripExt(i.name) : guessName(i.lang, i.code) || t('im.untitled') })
     return routeFor(i, p.id, { workId: w.id })
   }
-  if (i.kind === 'url') {
+  if (i.kind === 'url' && !parseFigmaUrl(i.url)) {
     const r = await importFromUrl(i.url)
     if (!r.ok) return routeFor(i, p.id, { urlError: r.error })
     const w = await importInto(p.id, r.input)

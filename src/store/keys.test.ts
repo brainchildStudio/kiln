@@ -58,3 +58,15 @@ describe('v1 저장소 올리기', () => {
     expect((await listVersions(work.id)).find((v) => v.id === r.version.id)?.meta).toEqual({ model: 'm', ms: 1200, tokens: 9 })
   })
 })
+
+describe('Figma 토큰', () => {
+  test('AI 키 목록에 안 나오고 이 기기 데이터 지우기로 지워진다', async () => {
+    const { getFigmaToken, setFigmaToken } = await import('./db')
+    await clearAll()
+    await setFigmaToken('  figd_1 ')
+    expect(await getFigmaToken()).toBe('figd_1')
+    expect(await getKeys()).toEqual({})
+    await clearAll()
+    expect(await getFigmaToken()).toBe('')
+  })
+})

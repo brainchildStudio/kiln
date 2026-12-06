@@ -10,11 +10,13 @@ import { detectLang, guessName } from '../store/works'
 import { imageProblem, readDataUrl } from './image'
 import { whoOf } from './Tk'
 import { readImageStyle, readImageWithAi, visionProvider } from './readImage'
-import { getKeys } from '../store/db'
+import { getFigmaToken, getKeys, setFigmaToken } from '../store/db'
+import { fetchFigmaFrame, figmaHtml, parseFigmaUrl } from '../figma/rest'
+import { samplesFromNodes } from '../profile/figmaSamples'
 import { useDropImport, usePasteImport } from './paste'
 import { importFromUrl } from './urlImport'
 import { StyleReadCard } from './StyleReadCard'
-import type { StyleRead } from '../profile/read'
+import type { StyleRead, StyleSamples } from '../profile/read'
 import type { StyleOverrides } from '../profile/style'
 
 const LANGS: [Lang, string][] = [
@@ -28,6 +30,8 @@ export interface ImportInput {
   code: string
   /** 주소로 가져왔을 때 그 주소 */
   sourceUrl?: string
+  /** 측정값을 이미 아는 첫 판(Figma 프레임) */
+  samples?: StyleSamples
 }
 
 /** 그림으로 시안을 만들 때 넘기는 것 */
@@ -48,6 +52,8 @@ export interface Prefill {
   /** 주소 가져오기에 미리 채울 주소와, 앞서 실패한 안내 */
   url?: string
   urlError?: string
+  /** Figma 가져오기에 미리 채울 프레임 주소 */
+  figmaUrl?: string
 }
 
 type Pick = 'anthropic' | 'openai' | 'both'
@@ -55,7 +61,7 @@ const PICKS: Record<Pick, Provider[]> = { anthropic: ['anthropic'], openai: ['op
 const NAMES = { anthropic: 'Claude', openai: 'GPT', both: '' } as const
 const pickOf = (a?: Provider[]): Pick => (a && a.length > 1 ? 'both' : (a?.[0] ?? 'anthropic'))
 
-// SH-IM 시안 가져오기. 가져오는 길은 이미지, Figma 프레임, 생성기 결과, 코드 붙여넣기 순이고 이미지, 생성기 결과, 코드 붙여넣기가 동작한다.
+// SH-IM 시안 가져오기. 가져오는 길은 이미지, 주소, Figma 프레임, 생성기 결과, 코드 붙여넣기 순이고 모두 동작한다.
 //  붙여 넣기 또는 파일 하나(.tsx .jsx .html), 종류는 자동 감지하고 손으로 바꿀 수 있다
 export function ImportSheet({ onClose, onImport, onImage, busy, error, initial = 'code', prefill, has, onApplyStyle }: { onClose: () => void; onImport: (i: ImportInput) => void; onImage: (i: ImageInput) => void; busy: boolean; error?: string; initial?: ImportSource['key']; prefill?: Prefill; has: Record<Provider, boolean>; /** 그림에서 읽은 스타일을 키 없이 프로젝트에 적용한다 */ onApplyStyle?: (o: StyleOverrides) => Promise<void> }) {
   const [source, setSource] = useState<ImportSource['key']>(prefill?.image ? 'image' : prefill?.code ? 'code' : prefill?.url ? 'url' : initial)
@@ -123,6 +129,35 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
     setFetching(false)
     if (r.ok) onImport(r.input)
     else setUrlErr(r.error)
+  }
+  const fig = source === 'figma'
+  const [figUrl, setFigUrl] = useState(prefill?.figmaUrl ?? '')
+  const [figToken, setFigToken] = useState('')
+  const [savedToken, setSavedToken] = useState('')
+  const [changeToken, setChangeToken] = useState(false)
+  const [figErr, setFigErr] = useState('')
+  useEffect(() => {
+    getFigmaToken().then(setSavedToken).catch(() => {})
+  }, [])
+  const goFigma = async () => {
+    const ref = parseFigmaUrl(figUrl)
+    if (!ref) return setFigErr(t('im.figUrlBad'))
+    const token = (savedToken && !changeToken ? savedToken : figToken).trim()
+    setFetching(true)
+    setFigErr('')
+    const r = await fetchFigmaFrame(token, ref.fileKey, ref.nodeId)
+    if (!r.ok) {
+      setFetching(false)
+      return setFigErr(r.error)
+    }
+    if (token !== savedToken) {
+      await setFigmaToken(token).catch(() => {})
+      setSavedToken(token)
+      setChangeToken(false)
+    }
+    setFetching(false)
+    const nm = name.trim() || r.name
+    onImport({ lang: 'html', code: figmaHtml(nm, r.imageDataUrl ?? r.imageUrl ?? ''), sourceUrl: figUrl.trim(), name: nm, samples: samplesFromNodes([r.root]).samples })
   }
   const [code, setCode] = useState(prefill?.code ?? '')
   const [lang, setLang] = useState<Lang | null>(prefill?.lang ?? (prefill?.code ? detectLang(prefill.code) : null))
@@ -257,6 +292,42 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
           </p>
         )}
           </>
+        ) : fig ? (
+          <>
+        <label className="k-label">
+          <span className="k-hm-lab">
+            {t('src.figma')}
+            <small>{t('im.figSub')}</small>
+          </span>
+          <input className="k-input" type="url" inputMode="url" autoFocus spellCheck={false} aria-label={t('src.figma')} value={figUrl} placeholder="https://www.figma.com/design/..." onChange={(e) => setFigUrl(e.target.value)} />
+        </label>
+        {savedToken && !changeToken ? (
+          <div className="k-hm-detect">
+            <span>{t('im.figTokenSaved')}</span>
+            <Button small onClick={() => setChangeToken(true)}>
+              {t('im.figTokenChange')}
+            </Button>
+          </div>
+        ) : (
+          <label className="k-label">
+            <span className="k-hm-lab">
+              {t('im.figToken')}
+              <small>{t('im.figTokenHelp')}</small>
+            </span>
+            <input className="k-input" type="password" autoComplete="off" spellCheck={false} aria-label={t('im.figToken')} value={figToken} onChange={(e) => setFigToken(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && !fetching && goFigma()} />
+          </label>
+        )}
+        <label className="k-label">
+          <span>{t('c.name')}</span>
+          <input className="k-input" aria-label={t('c.name')} value={name} placeholder={t('im.figName')} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <p className="k-hm-zip">{t('im.figNote')}</p>
+        {figErr && (
+          <p className="k-hm-zip is-err" role="alert">
+            {figErr}
+          </p>
+        )}
+          </>
         ) : (
           <>
         <div className="k-label">
@@ -312,8 +383,8 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
         </div>
           </>
         )}
-        {!img && !web && note && <p className="k-hm-zip">{note}</p>}
-        {!img && !web && err && (
+        {!img && !web && !fig && note && <p className="k-hm-zip">{note}</p>}
+        {!img && !web && !fig && err && (
           <p className="k-hm-zip is-err" role="alert">
             {err}
           </p>
@@ -327,6 +398,10 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
           ) : web ? (
             <Button variant="primary" disabled={!url.trim() || busy || fetching} onClick={goUrl}>
               {fetching ? t('im.urlFetching') : busy ? t('wk.checking') : t('im.urlGo')}
+            </Button>
+          ) : fig ? (
+            <Button variant="primary" disabled={!figUrl.trim() || !(savedToken && !changeToken ? savedToken : figToken).trim() || busy || fetching} onClick={goFigma}>
+              {fetching ? t('im.urlFetching') : busy ? t('wk.checking') : t('im.figGo')}
             </Button>
           ) : (
             <Button variant="primary" disabled={!code.trim() || !lang || busy} onClick={() => onImport({ code: gen ? cleanSource(code) : code, lang: lang!, name: name.trim() || guess || t('im.untitled') })}>

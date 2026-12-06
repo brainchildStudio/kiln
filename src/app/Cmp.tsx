@@ -188,7 +188,7 @@ export function Cmp({ url, dials, accent, samples, audit, focusKey, onFocus, ado
               {audit ? `. ${t('cmp.issues', { n: items.length })}` : ''}
             </p>
           )}
-          <small>{t('cmp.from', { host })}</small>
+          <small>{host === 'figma.com' || host.endsWith('.figma.com') ? t('cmp.fromFigma') : t('cmp.from', { host })}</small>
         </div>
       </div>
       <ul className="k-cmp-tiles" aria-label={t('cmp.tiles')}>

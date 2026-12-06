@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
 import type { StyleOverrides } from '../profile/style'
+import type { StyleSamples } from '../profile/read'
 
 export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired' | 'image' | 'site'
 
@@ -27,6 +28,8 @@ export interface Version {
   createdAt: number
   /** AI 레인 판이면 모델, 걸린 시간(ms), 쓴 토큰 */
   meta?: LaneMeta
+  /** 측정값을 이미 아는 판(Figma 프레임). 있으면 미리보기에서 재지 않고 이 값으로 비교한다 */
+  samples?: StyleSamples
 }
 
 export interface LaneMeta {
@@ -353,7 +356,23 @@ export async function clearAll(): Promise<void> {
 export async function getKeys(): Promise<Partial<Record<Provider, string>>> {
   const db = await open()
   const all = await wrap<KeyRec[]>(db.transaction('keys').objectStore('keys').getAll())
-  return Object.fromEntries(all.map((k) => [k.provider, k.key]))
+  return Object.fromEntries(all.filter((k) => (k.provider as string) !== FIGMA_SLOT).map((k) => [k.provider, k.key]))
+}
+
+/** Figma 개인 토큰. AI 키와 같은 keys 칸에 따로 두고(getKeys 에는 안 나옴), 백업에는 담기지 않는다 */
+const FIGMA_SLOT = 'figma'
+
+export async function getFigmaToken(): Promise<string> {
+  const db = await open()
+  const r = await wrap<{ key?: string } | undefined>(db.transaction('keys').objectStore('keys').get(FIGMA_SLOT))
+  return r?.key ?? ''
+}
+
+export async function setFigmaToken(token: string): Promise<void> {
+  const db = await open()
+  const tx = db.transaction('keys', 'readwrite')
+  tx.objectStore('keys').put({ provider: FIGMA_SLOT, key: token.trim(), savedAt: Date.now() })
+  await done(tx)
 }
 
 export async function setKey(provider: Provider, key: string): Promise<void> {

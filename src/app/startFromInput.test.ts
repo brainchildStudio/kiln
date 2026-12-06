@@ -31,6 +31,10 @@ describe('routeFor', () => {
     expect(routeFor({ kind: 'code', lang: 'react', code: 'x' }, 'p1', { workId: 'w9' })).toEqual({ to: '/w/w9' })
     expect(routeFor({ kind: 'url', url: 'https://a.com/' }, 'p1', { workId: 'w9' })).toEqual({ to: '/w/w9' })
     expect(routeFor({ kind: 'url', url: 'https://a.com/' }, 'p1', { urlError: 'x' })).toEqual({ to: '/p/p1', entry: { kind: 'url', url: 'https://a.com/', error: 'x' } })
+    // Figma 프레임 주소는 토큰이 필요해 Figma 가져오기 시트로
+    const fig = 'https://www.figma.com/design/AbC123/Login?node-id=12-34'
+    expect(routeFor({ kind: 'url', url: fig }, 'p1')).toEqual({ to: '/p/p1', entry: { kind: 'figma', url: fig } })
+    expect(projectNameFor({ kind: 'url', url: fig })).toBe('Figma')
   })
 })
 

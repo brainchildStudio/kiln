@@ -2,6 +2,7 @@ import { getLang, t } from '../i18n'
 import { analyzeCode } from '../lint/client'
 import exampleEn from './examples/run-summary.en.tsx?raw'
 import exampleKo from './examples/run-summary.ko.tsx?raw'
+import type { StyleSamples } from '../profile/read'
 import { getProject, saveProject, type Work } from '../store/db'
 import { styleOf } from '../store/projects'
 import { createWork } from '../store/works'
@@ -21,7 +22,7 @@ export async function createExampleWork(projectId: string): Promise<Work> {
 }
 
 /** 붙여 넣은 코드를 프로젝트 안의 작업 하나로 만든다. 프로젝트도 방금 손댄 것으로 친다 */
-export async function importInto(projectId: string, i: { name: string; lang: 'react' | 'html'; code: string; sourceUrl?: string }): Promise<Work> {
+export async function importInto(projectId: string, i: { name: string; lang: 'react' | 'html'; code: string; sourceUrl?: string; samples?: StyleSamples }): Promise<Work> {
   const analysis = await analyzeCode(i.lang, i.code, await cfgOf(projectId))
   const { work } = await createWork({ projectId, ...i, analysis })
   const p = await getProject(projectId)

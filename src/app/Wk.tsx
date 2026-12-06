@@ -4,7 +4,7 @@ import { Link, navigate } from '../router'
 import { analyzeCode, autofixCode } from '../lint/client'
 import type { Finding } from '../lint/analyze'
 import { sourceName, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
-import { getProject, getWork, listVersions, type ExceptionRec, type Project, type Task, type Version, type Work } from '../store/db'
+import { getFigmaToken, getProject, getWork, listVersions, type ExceptionRec, type Project, type Task, type Version, type Work } from '../store/db'
 import { colorsOf, ensureDefaultProject, saveDials, styleOf } from '../store/projects'
 import { profileOf } from '../profile/model'
 import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
@@ -24,6 +24,8 @@ import { useDropImport, usePasteImport } from './paste'
 import { StyleReadCard } from './StyleReadCard'
 import { Cmp } from './Cmp'
 import { importFromUrl } from './urlImport'
+import { fetchFigmaFrame, figmaHtml, parseFigmaUrl } from '../figma/rest'
+import { samplesFromNodes } from '../profile/figmaSamples'
 import { readStyle, type StyleRead, type StyleSamples } from '../profile/read'
 import type { StyleOverrides } from '../profile/style'
 import { Right, type Tab } from './Panels'
@@ -464,6 +466,18 @@ export function Wk({ id }: { id: string }) {
     setRechecking(true)
     setCmpNote(null)
     try {
+      const ref = parseFigmaUrl(work.sourceUrl)
+      if (ref) {
+        const r = await fetchFigmaFrame(await getFigmaToken(), ref.fileKey, ref.nodeId)
+        if (!r.ok) return setCmpNote({ id, text: r.error })
+        const samples = samplesFromNodes([r.root]).samples
+        const base = latestFetchOf(versions)
+        if (!base || JSON.stringify(base.samples) === JSON.stringify(samples)) return setCmpNote({ id, text: t('cmp.recheckSameFigma') })
+        const code = figmaHtml(r.name, r.imageDataUrl ?? r.imageUrl ?? '')
+        const a = await addVersion(work, base, 'site', code, await analyzeCode('html', code, style.lintConfig), undefined, samples)
+        addAndShow(a.work, a.version)
+        return setCmpNote({ id, text: t('cmp.recheckNew') })
+      }
       const r = await importFromUrl(work.sourceUrl)
       if (!r.ok) throw new Error(r.error)
       const base = latestFetchOf(versions)
@@ -544,7 +558,7 @@ export function Wk({ id }: { id: string }) {
   const measure = cur ? measureViewOf(auditOf(cur.id, 'light'), auditOf(cur.id, 'dark'), theme, open) : null
   const isUrl = !!work.sourceUrl
   const shownTab: Tab = tab === 'compare' && !isUrl ? 'check' : tab
-  const siteNow = site && site.key === `${cur.id}:${remeasure}` ? site.samples : null
+  const siteNow = cur.samples ?? (site && site.key === `${cur.id}:${remeasure}` ? site.samples : null)
   const auditNow = auditOf(cur.id, theme) ?? auditOf(cur.id, 'light')
   // 비교 탭에서는 걸린 곳 전부를 미리보기 핀으로 보인다(점검 탭은 정적 점검과 겹치는 것을 뺀 것)
   const measuredPins = shownTab === 'compare' ? auditNow?.items : measure?.pins

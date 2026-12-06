@@ -2,6 +2,7 @@
 import type { Analysis, Lang } from '../lint/analyze'
 import { t } from '../i18n'
 import { carryNumbers } from '../lint/numbering'
+import type { StyleSamples } from '../profile/read'
 import { listVersions, newId, save, type Bench, type ExceptionRec, type LaneMeta, type Source, type Version, type Work } from './db'
 import { carryExceptions, scoreWith } from './exceptions'
 
@@ -23,20 +24,20 @@ export function versionFrom(work: Pick<Work, 'id'>, a: Analysis, o: { parentId: 
   }
 }
 
-export async function createWork(o: { projectId: string; bench?: Bench; name: string; lang: Lang; code: string; analysis: Analysis; example?: boolean; sourceUrl?: string }): Promise<{ work: Work; version: Version }> {
+export async function createWork(o: { projectId: string; bench?: Bench; name: string; lang: Lang; code: string; analysis: Analysis; example?: boolean; sourceUrl?: string; samples?: StyleSamples }): Promise<{ work: Work; version: Version }> {
   const now = Date.now()
   const work: Work = { id: newId(), projectId: o.projectId, bench: o.bench ?? 'screen', name: o.name, lang: o.lang, currentId: '', example: !!o.example, ...(o.sourceUrl ? { sourceUrl: o.sourceUrl } : {}), createdAt: now, updatedAt: now }
-  const version = versionFrom(work, o.analysis, { parentId: null, source: 'original', lang: o.lang, code: o.code })
+  const version = { ...versionFrom(work, o.analysis, { parentId: null, source: 'original', lang: o.lang, code: o.code }), ...(o.samples ? { samples: o.samples } : {}) }
   work.currentId = version.id
   await save(work, [version])
   return { work, version }
 }
 
 /** 지금 판에서 고친 새 판을 만든다. 번호는 부모 판과 같게 유지 */
-export async function addVersion(work: Work, parent: Version, source: Source, code: string, analysis: Analysis, meta?: LaneMeta): Promise<{ work: Work; version: Version }> {
+export async function addVersion(work: Work, parent: Version, source: Source, code: string, analysis: Analysis, meta?: LaneMeta, samples?: StyleSamples): Promise<{ work: Work; version: Version }> {
   const made = versionFrom(work, analysis, { parentId: parent.id, source, lang: parent.lang, code, parentFindings: parent.violations })
   const exceptions = carryExceptions(parent, made.violations)
-  const version = { ...made, exceptions, score: scoreWith({ violations: made.violations, exceptions }), ...(meta ? { meta } : {}) }
+  const version = { ...made, exceptions, score: scoreWith({ violations: made.violations, exceptions }), ...(meta ? { meta } : {}), ...(samples ? { samples } : {}) }
   const next = { ...work, currentId: version.id, updatedAt: Date.now() }
   await save(next, [version])
   return { work: next, version }

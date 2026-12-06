@@ -106,7 +106,7 @@ function readWork(o: Obj, i: number, projects: Set<string>): Work {
 
 function readVersion(o: Obj, i: number, works: Set<string>): Version {
   const L = nth(t('bk.ver'), i)
-  only(o, ['id', 'workId', 'parentId', 'source', 'lang', 'code', 'violations', 'score', 'exceptions', 'createdAt', 'meta'], L)
+  only(o, ['id', 'workId', 'parentId', 'source', 'lang', 'code', 'violations', 'score', 'exceptions', 'createdAt', 'meta', 'samples'], L)
   if (!works.has(o.workId as string)) fail(`${L}: ${t('bk.noWork')}`)
   if (!SOURCES.includes(o.source as Source)) fail(`${L}: ${t('bk.verKind')}`)
   if (o.lang !== 'react' && o.lang !== 'html') fail(`${L}: ${t('bk.codeKind')}`)
@@ -121,6 +121,17 @@ function readVersion(o: Obj, i: number, works: Set<string>): Version {
   if (o.meta !== undefined) {
     const m = o.meta
     if (!isObj(m) || !str(m.model) || !num(m.ms) || !num(m.tokens)) fail(`${L}: ${t('bk.ai')}`)
+  }
+  if (o.samples !== undefined) {
+    const m = o.samples
+    const arr = (k: string, ok: (r: unknown) => boolean) => isObj(m) && Array.isArray(m[k]) && (m[k] as unknown[]).every(ok)
+    const rec = (r: unknown) => isObj(r) && num(r.px) && num(r.weight)
+    const ok =
+      arr('colors', (r) => isObj(r) && Array.isArray(r.rgb) && r.rgb.length === 3 && r.rgb.every(num) && num(r.weight)) &&
+      arr('radii', num) &&
+      arr('fonts', rec) &&
+      arr('spacing', num)
+    if (!ok) fail(`${L}: ${t('bk.badValue')}`)
   }
   return o as unknown as Version
 }
