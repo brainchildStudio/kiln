@@ -15,4 +15,4 @@ export function parseDeepLink(search: string): DeepLink | null {
 }
 
 /** 프로젝트 첫 화면으로 넘기는 신호. 가져오기 시트를 어떻게 열지 */
-export type DeepEntry = { kind: 'paste' } | { kind: 'url'; url: string; error: string }
+export type DeepEntry = { kind: 'paste' } | { kind: 'image'; image: string } | { kind: 'url'; url: string; error: string }

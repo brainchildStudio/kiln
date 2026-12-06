@@ -7,7 +7,7 @@ import { renameProject, saveDials, stepsOf, styleOf } from '../store/projects'
 import { restyleProject } from './restyle'
 import { renameWork } from '../store/works'
 import { benchOf } from './benches'
-import { curOf, duplicateWork, firedOf, loadRows, type Row } from './Hm'
+import { curOf, duplicateWork, firedOf, loadRows, type Row } from './rows'
 import { importInto } from './example'
 import { ImportSheet, type ImageInput, type ImportInput, type Prefill } from './ImportSheet'
 import { analyzeCode } from '../lint/client'
@@ -88,8 +88,8 @@ export function Pj({ id }: { id: string }) {
     return e
   })
   const [sheet, setSheet] = useState(!!draft || !!entry)
-  const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : entry?.kind === 'url' ? { url: entry.url, urlError: entry.error } : undefined)
-  const [sheetSrc, setSheetSrc] = useState<'code' | 'image' | 'url'>(entry?.kind === 'url' ? 'url' : entry?.kind === 'paste' ? 'image' : 'code')
+  const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : entry?.kind === 'url' ? { url: entry.url, urlError: entry.error } : entry?.kind === 'image' ? { image: entry.image } : undefined)
+  const [sheetSrc, setSheetSrc] = useState<'code' | 'image' | 'url'>(entry?.kind === 'url' ? 'url' : entry?.kind === 'paste' || entry?.kind === 'image' ? 'image' : 'code')
   const [imgTask, setImgTask] = useState<string | null>(null)
   const [imgFail, setImgFail] = useState('')
   const [notice, setNotice] = useState('')

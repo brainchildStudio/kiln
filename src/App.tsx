@@ -2,13 +2,12 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLang } from './i18n'
 import { navigate, usePath } from './router'
 import { parseDeepLink, type DeepLink } from './app/deeplink'
-import { importFromUrl } from './app/urlImport'
-import { importInto } from './app/example'
-import { createProject } from './store/projects'
+import { startFromInput } from './app/startFromInput'
 import { t } from './i18n'
 import { getWork } from './store/db'
 import { Hm } from './app/Hm'
 import { Pj } from './app/Pj'
+import { Pl } from './app/Pl'
 import { Sb } from './app/Sb'
 import { StoreBanner } from './app/Stale'
 import { St } from './app/St'
@@ -40,6 +39,7 @@ function WorkRoute({ id }: { id: string }) {
 function Routes() {
   const path = usePath().replace(/\/+$/, '') || '/'
   if (path === '/') return <Hm />
+  if (path === '/projects') return <Pl />
   const project = path.match(/^\/p\/([\w-]+)$/)
   if (project) return <Pj key={project[1]} id={project[1]} />
   const style = path.match(/^\/p\/([\w-]+)\/style$/)
@@ -64,14 +64,8 @@ function DeepLinkRun({ link, onDone }: { link: DeepLink; onDone: () => void }) {
     ran.current = true
     ;(async () => {
       try {
-        if (link.kind === 'paste') {
-          const p = await createProject('')
-          return navigate(`/p/${p.id}`, true, { entry: { kind: 'paste' } })
-        }
-        const p = await createProject(new URL(link.url).hostname)
-        const r = await importFromUrl(link.url)
-        if (!r.ok) return navigate(`/p/${p.id}`, true, { entry: { kind: 'url', url: link.url, error: r.error } })
-        navigate(`/w/${(await importInto(p.id, r.input)).id}`, true)
+        const r = await startFromInput(link)
+        navigate(r.to, true, r.entry ? { entry: r.entry } : {})
       } catch {
         navigate('/', true)
       }
