@@ -114,7 +114,7 @@ export function createApiAgent(provider: Provider, key: string, f: Fetch = (...a
     if (provider === 'anthropic') await call(f, 'https://api.anthropic.com/v1/models?limit=1', { headers: anthropicHeaders(key), signal }, undefined, backoffMs)
     else await call(f, 'https://api.openai.com/v1/models', { headers: openaiHeaders(key), signal }, undefined, backoffMs)
   }
-  return { provider, model, fix, make, check }
+  return { provider, model, fix, make, ask: (system, prompt, images, input = {}) => ask(system, prompt, images, input), check }
 }
 
 /** 오류 종류를 사용자 한 줄로 */

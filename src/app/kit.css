@@ -664,3 +664,11 @@
     animation: none;
   }
 }
+.kiln-app .k-sr-ai {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kiln-app .k-sr-ai small {
+  color: var(--tx-80);
+}

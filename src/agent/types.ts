@@ -70,6 +70,8 @@ export interface Agent {
   fix(input: FixInput): Promise<FixOutput>
   /** 한 문장에서 새 화면 코드를 만든다(일 맡기기) */
   make(input: MakeInput): Promise<FixOutput>
+  /** 한 번 묻고 글만 받는다. images 는 data URL(선택). 그림에서 값을 읽는 데 쓴다 */
+  ask(system: string, prompt: string, images: string[], input?: { signal?: AbortSignal }): Promise<{ text: string; tokens: number }>
   /** 가장 싼 호출(모델 목록)로 키가 먹히는지 본다. 실패는 AgentError */
   check(signal?: AbortSignal): Promise<void>
 }

@@ -1,6 +1,8 @@
 // 캡처 그림에서 스타일을 읽는다. 그림에서는 색상각만 추정하고, 모서리·글자 크기·간격은 읽지 않는다(코드에서만 읽음).
+import { AgentError, createApiAgent, errorLine, type Provider } from '../agent'
+import { t } from '../i18n'
 import { clusterPixels } from '../profile/pixels'
-import { emptySamples, readStyle, type StyleRead } from '../profile/read'
+import { emptySamples, mergeVision, parseVision, readStyle, VISION_PROMPT, VISION_SYSTEM, type StyleRead } from '../profile/read'
 
 const SIDE = 96
 
@@ -30,4 +32,22 @@ export async function readImageStyle(dataUrl: string): Promise<StyleRead | null>
   } catch {
     return null
   }
+}
+
+/** 저장된 키 중 쓸 곳. Claude 를 먼저 본다 */
+export const visionProvider = (keys: Partial<Record<Provider, string>>): Provider | null => (keys.anthropic ? 'anthropic' : keys.openai ? 'openai' : null)
+
+/** 버튼을 눌렀을 때만 부른다. 그림을 AI 에 보내 모서리, 글자, 간격을 추정받아 base 에 합친다. 실패하면 사용자에게 보일 한 줄을 던진다 */
+export async function readImageWithAi(dataUrl: string, base: StyleRead, keys: Partial<Record<Provider, string>>, signal?: AbortSignal): Promise<StyleRead> {
+  const p = visionProvider(keys)
+  if (!p) throw new Error(t('err.badKey'))
+  let text: string
+  try {
+    text = (await createApiAgent(p, keys[p]!).ask(VISION_SYSTEM, VISION_PROMPT, [dataUrl], { signal })).text
+  } catch (e) {
+    throw new Error(e instanceof AgentError ? errorLine(e.kind) : t('err.network'))
+  }
+  const v = parseVision(text)
+  if (!v) throw new Error(t('sr.aiBad'))
+  return mergeVision(base, v)
 }

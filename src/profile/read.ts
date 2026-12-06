@@ -29,8 +29,10 @@ export const emptySamples = (): StyleSamples => ({ colors: [], radii: [], fonts:
 
 /** 근거. 화면 문구는 code 로 고르고 vars 를 채운다 */
 export interface Evidence {
-  code: 'hue.found' | 'hue.none' | 'radius.found' | 'radius.square' | 'radius.none' | 'radius.clamped' | 'scale.found' | 'scale.clamped' | 'scale.none' | 'unit.found' | 'unit.none'
+  code: 'hue.found' | 'hue.none' | 'radius.found' | 'radius.square' | 'radius.none' | 'radius.clamped' | 'scale.found' | 'scale.clamped' | 'scale.none' | 'unit.found' | 'unit.none' | 'hue.ai' | 'radius.ai' | 'scale.ai' | 'unit.ai'
   vars: Record<string, number>
+  /** AI 가 덧붙인 짧은 이유(AI 추정일 때만) */
+  note?: string
 }
 export interface StyleRead {
   /** 믿을 만한(높음, 보통) 값만 든다. validateOverrides 를 통과하는 꼴 */
@@ -174,6 +176,89 @@ export function readStyle(samples: StyleSamples, opts: ReadOptions = {}): StyleR
     out.evidence[k] = p.evidence
     out.confidence[k] = p.confidence
     if (p.value !== undefined && p.confidence !== 'low') out.overrides[k] = p.value
+  }
+  return out
+}
+
+/** AI 비전이 돌려준 추정. 범위를 벗어난 값은 parseVision 이 버린다 */
+export interface VisionEstimate {
+  radiusPx?: number
+  bodyFontPx?: number
+  spacingPx?: number[]
+  accentHex?: string
+  reasons: { radius?: string; font?: string; spacing?: string; accent?: string }
+}
+
+export const VISION_SYSTEM =
+  'You measure UI screenshots. Reply with one JSON object only, no prose, no code fence. Keys: radiusPx (most common corner radius of cards and buttons in px, 0 if square), bodyFontPx (body text size in px), spacingPx (array of 4 to 12 typical padding and gap values in px), accentHex (main accent color as #rrggbb, omit if there is none), reasons (object with optional short strings radius, font, spacing, accent, each under 60 characters). Estimate in CSS px at 1x scale. If unsure about a key, omit it.'
+export const VISION_PROMPT = 'Return the JSON for this screenshot.'
+
+const clean = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined)
+const reason = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, 80) : undefined)
+
+/** 모델 응답 글에서 JSON 을 꺼내 검사한다. 쓸 수 있는 값이 하나도 없으면 null */
+export function parseVision(text: string): VisionEstimate | null {
+  const a = text.indexOf('{')
+  const b = text.lastIndexOf('}')
+  if (a < 0 || b <= a) return null
+  let o: Record<string, unknown>
+  try {
+    const j: unknown = JSON.parse(text.slice(a, b + 1))
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return null
+    o = j as Record<string, unknown>
+  } catch {
+    return null
+  }
+  const r = (o.reasons && typeof o.reasons === 'object' ? o.reasons : {}) as Record<string, unknown>
+  const spacing = Array.isArray(o.spacingPx) ? o.spacingPx.slice(0, 16).map((n) => clean(n, 2, 64)).filter((n): n is number => n !== undefined) : []
+  const hex = typeof o.accentHex === 'string' && /^#[0-9a-f]{6}$/i.test(o.accentHex.trim()) ? o.accentHex.trim().toLowerCase() : undefined
+  const v: VisionEstimate = {
+    radiusPx: clean(o.radiusPx, 0, 200),
+    bodyFontPx: clean(o.bodyFontPx, 8, 40),
+    spacingPx: spacing.length ? spacing : undefined,
+    accentHex: hex,
+    reasons: { radius: reason(r.radius), font: reason(r.font), spacing: reason(r.spacing), accent: reason(r.accent) },
+  }
+  return v.radiusPx === undefined && v.bodyFontPx === undefined && !v.spacingPx && !hex ? null : v
+}
+
+const hexRgb = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+const hueGap = (a: number, b: number) => Math.abs((((a - b + 540) % 360) + 360) % 360 - 180)
+/** 픽셀 색상각과 AI 강조색이 이만큼(도) 넘게 다르면 AI 쪽이 맞다고 본다 */
+const HUE_DIFF = 40
+
+/** 픽셀에서 읽은 결과에 AI 추정을 합친다. 모서리, 글자, 간격은 AI 값(확신 보통), 색상각은 픽셀 값을 두고 AI 강조색이 뚜렷이 다를 때만 바꾼다 */
+export function mergeVision(base: StyleRead, v: VisionEstimate): StyleRead {
+  const out: StyleRead = { overrides: { ...base.overrides }, evidence: { ...base.evidence }, confidence: { ...base.confidence } }
+  // 값이 나오면 AI 근거(ai)를, 못 읽었으면 읽기 함수의 근거를 남긴다. AI 추정은 확신을 보통까지만
+  const put = (k: ReadKey, part: Part, ai: Evidence) => {
+    const conf = cap(part.confidence, 'medium')
+    out.evidence[k] = part.value === undefined ? part.evidence : ai
+    out.confidence[k] = conf
+    if (part.value !== undefined && conf !== 'low') out.overrides[k] = part.value
+    else delete out.overrides[k]
+  }
+  if (v.radiusPx !== undefined) {
+    const px = Math.round(v.radiusPx)
+    const part: Part = px === 0 ? { value: 0, evidence: { code: 'radius.none', vars: {} }, confidence: 'medium' } : readRadius([px])
+    put('radius', part, { code: 'radius.ai', vars: { px, value: part.value ?? px }, note: v.reasons.radius })
+  }
+  if (v.bodyFontPx !== undefined) {
+    const part = readScale([{ px: v.bodyFontPx, weight: 1 }])
+    put('scale', part, { code: 'scale.ai', vars: { px: Math.round(v.bodyFontPx), value: part.value ?? 0 }, note: v.reasons.font })
+  }
+  if (v.spacingPx) {
+    const part = readUnit(v.spacingPx)
+    put('unit', part, { code: 'unit.ai', vars: { unit: part.value ?? 0, n: v.spacingPx.length }, note: v.reasons.spacing })
+  }
+  if (v.accentHex) {
+    const [h, s, l] = toHsl(hexRgb(v.accentHex))
+    const have = out.overrides.hue
+    if (s >= SAT_MIN && l >= LIGHT_MIN && l <= LIGHT_MAX && (have === undefined || hueGap(h, have) > HUE_DIFF)) {
+      out.overrides.hue = h
+      out.evidence.hue = { code: 'hue.ai', vars: { hue: h }, note: v.reasons.accent }
+      out.confidence.hue = 'medium'
+    }
   }
   return out
 }
