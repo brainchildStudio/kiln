@@ -1,0 +1,424 @@
+/* 비교 탭(사이트 확인 비교). 색은 theme.css 토큰만 쓴다 */
+.k-wk .k-cmp {
+  gap: 10px;
+  padding-top: 2px;
+}
+.k-wk .k-cmp h3 {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* 위: 고리와 한 줄 요약 */
+.k-wk .k-cmp-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.k-wk .k-cmp-ring {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  color: var(--err);
+}
+.k-wk .k-cmp-ring.is-warn {
+  color: var(--warn);
+}
+.k-wk .k-cmp-ring.is-ok {
+  color: var(--ok);
+}
+.k-wk .k-cmp-ring.is-wait {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 8px var(--ink-2a);
+}
+.k-wk .k-cmp-ring svg {
+  width: 100%;
+  height: 100%;
+}
+.k-wk .k-cmp-track {
+  fill: none;
+  stroke: var(--ink-2a);
+  stroke-width: 9;
+}
+.k-wk .k-cmp-arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.k-wk .k-cmp-ring b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--tx-f0);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.k-wk .k-cmp-ring b small {
+  font-size: 11px;
+  color: var(--tx-98);
+  margin-left: 1px;
+}
+.k-wk .k-cmp-head {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.k-wk .k-cmp-head h3 {
+  font-size: var(--fs-lg);
+  line-height: 1.35;
+  color: var(--tx-f0);
+  text-wrap: balance;
+}
+.k-wk .k-cmp-head p {
+  margin: 0;
+  color: var(--tx-98);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.k-wk .k-cmp-head small {
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+/* 칸별 비율 */
+.k-wk .k-cmp-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-wk .k-cmp-tiles li {
+  display: grid;
+  gap: 3px;
+  padding: 8px 9px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-cmp-tiles li b {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--tx-f0);
+}
+.k-wk .k-cmp-tiles li.is-ok b {
+  color: var(--ok);
+}
+.k-wk .k-cmp-tiles li.is-warn b {
+  color: var(--warn);
+}
+.k-wk .k-cmp-tiles li.is-err b {
+  color: var(--err);
+}
+
+/* 동작 셋 */
+.k-wk .k-cmp-actions {
+  display: grid;
+  gap: 6px;
+}
+.k-wk .k-cmp-actions .k-btn {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
+}
+.k-wk .k-cmp-msg {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-m);
+  background: var(--ink-1f);
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/* 값 줄 */
+.k-wk .k-cmp-cols,
+.k-wk .k-cmp-sec li > .k-cmp-mine {
+  min-width: 0;
+}
+.k-wk .k-cmp-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 12px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.k-wk .k-cmp-sec {
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  overflow: hidden;
+}
+.k-wk .k-cmp-sec > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 10px 12px 8px;
+}
+.k-wk .k-cmp-sec > header h3 {
+  font-size: var(--fs-md);
+  color: var(--tx-f0);
+}
+.k-wk .k-cmp-note {
+  flex-basis: 100%;
+  order: 3;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+.k-wk .k-cmp-chips {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.k-wk .k-cmp-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--r-s);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.k-wk .k-cmp-chip.is-ok {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.k-wk .k-cmp-chip.is-warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.k-wk .k-cmp-sec > ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-wk .k-cmp-sec:not(.k-cmp-audit) > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--line-05);
+  font-size: var(--fs-sm);
+  color: var(--tx-f0);
+}
+.k-wk .k-cmp-sec li.is-off {
+  background: var(--warn-bg);
+}
+.k-wk .k-cmp-mine,
+.k-wk .k-cmp-site {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.k-wk .k-cmp-mine {
+  flex-wrap: wrap;
+}
+.k-wk .k-cmp-mine b {
+  font-weight: 600;
+}
+.k-wk .k-cmp-mine small {
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-cmp-txt {
+  display: grid;
+  min-width: 0;
+}
+.k-wk .k-cmp-txt b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.k-wk .k-cmp-site {
+  flex-wrap: wrap;
+}
+.k-wk .k-cmp-site b {
+  font-weight: 500;
+}
+.k-wk .k-cmp-sw {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+}
+.k-wk .k-cmp-share {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: auto;
+  min-width: 34px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+  text-align: right;
+}
+.k-wk .k-cmp-share i {
+  display: block;
+  height: 3px;
+  max-width: 100%;
+  min-width: 2px;
+  margin-left: auto;
+  border-radius: 2px;
+  background: var(--tx-98);
+}
+.k-wk li.is-off .k-cmp-share i {
+  background: var(--warn);
+}
+.k-wk .k-cmp-sign {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.k-wk .k-cmp-sign.is-ok {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.k-wk .k-cmp-sign.is-off {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
+/* 화면 점검 */
+.k-wk .k-cmp-audit > ul > li {
+  border-top: 1px solid var(--line-05);
+}
+.k-wk .k-cmp-audit button {
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--tx-f0);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.k-wk .k-cmp-audit button:hover,
+.k-wk .k-cmp-audit li.is-focus button {
+  background: var(--ink-1f);
+}
+.k-wk .k-cmp-audit li.is-focus button {
+  box-shadow: inset 2px 0 0 var(--tx-f0);
+}
+.k-wk .k-cmp-audit b {
+  font-weight: 600;
+}
+.k-wk .k-cmp-detail {
+  color: var(--tx-98);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.k-wk .k-cmp-tag {
+  grid-column: 3;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+  font-family: var(--mono);
+}
+.k-wk .k-cmp-empty {
+  margin: 0;
+  padding: 4px 12px 12px;
+  color: var(--tx-98);
+  font-size: var(--fs-sm);
+}
+.k-wk .k-cmp-changes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-wk .k-cmp-changes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-m);
+  background: var(--ink-14);
+  font-size: var(--fs-sm);
+}
+
+/* 비교 탭이 열리면 오른쪽 열을 넓힌다 */
+.k-wk .k-main.is-cmp {
+  grid-template-columns: 232px minmax(0, 1fr) 460px;
+}
+
+/* 좁은 화면: 주소로 가져온 작업은 미리보기 위, 비교 아래로 쌓는다(왼쪽 열은 접음) */
+@media (max-width: 820px) {
+  .kiln-app.k-wk.is-url {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .k-wk.is-url .k-main,
+  .k-wk.is-url .k-main.is-cmp {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 8px 8px;
+  }
+  .k-wk.is-url .k-left,
+  .k-wk.is-url .k-steps,
+  .k-wk.is-url .k-badge {
+    display: none;
+  }
+  .k-wk.is-url .k-canvas {
+    order: 1;
+    flex: none;
+    height: 62vh;
+    min-height: 360px;
+  }
+  .k-wk.is-url .k-right {
+    order: 2;
+    flex: none;
+    height: auto;
+    overflow: visible;
+  }
+  .k-wk.is-url .k-right .k-rbody {
+    overflow: visible;
+  }
+  .k-wk.is-url .k-top {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 6px;
+  }
+  .k-wk .k-cmp-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

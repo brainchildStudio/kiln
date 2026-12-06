@@ -7,7 +7,7 @@ import { lineDiff } from './diff'
 import { errorLine, LANE_OF, MODEL_OF, type Provider } from '../agent'
 import { PROVIDERS, useLanes, type Phase } from './useLanes'
 import { t } from '../i18n'
-import { Icon } from './icons'
+import { Icon, type IconName } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 import { StyleTab, type StyleTabProps } from './Sy'
 import { itemKey, type MeasureView } from './measureView'
@@ -20,7 +20,7 @@ const ruleTitleOf = (id: string) => {
   return r ? ruleTitle(r) : id
 }
 
-export type Tab = 'check' | 'style' | 'ai' | 'code'
+export type Tab = 'check' | 'style' | 'ai' | 'code' | 'compare'
 
 interface FixInfo {
   fixed: number
@@ -46,7 +46,7 @@ interface CheckProps {
   onMeasureFocus?: (key: string | null) => void
 }
 
-const measureText = (i: AuditItem, width: number) => {
+export const measureText = (i: AuditItem, width: number) => {
   if (i.kind === 'contrast') return t('pn.m.contrast', { ratio: (i.ratio ?? 0).toFixed(2), need: i.need ?? 4.5 })
   if (i.kind === 'target') return t('pn.m.target', { w: i.size?.[0] ?? 0, h: i.size?.[1] ?? 0 })
   if (i.tag === 'html') return t('pn.m.overflowRoot', { px: Math.max(0, (i.size?.[0] ?? 0) - (i.size?.[1] ?? 0)) })
@@ -477,26 +477,31 @@ interface RightProps extends CheckProps {
   saving: boolean
   onSave: () => void
   styleTab: StyleTabProps
+  /** 주소로 가져온 작업이면 비교 탭의 내용. 없으면 탭도 없다 */
+  compare?: ReactNode
 }
 
-const TABS: { value: Tab; label: string; icon: 'checks' | 'sliders' | 'spark' | 'code' }[] = [
+const TABS: { value: Tab; label: string; icon: IconName }[] = [
+  { value: 'compare', get label() { return t('cmp.tab') }, icon: 'layers' },
   { value: 'check', get label() { return t('pn.tabCheck') }, icon: 'checks' },
   { value: 'style', get label() { return t('sy.tab') }, icon: 'sliders' },
   { value: 'ai', label: 'AI', icon: 'spark' },
   { value: 'code', get label() { return t('hm.code') }, icon: 'code' },
 ]
 
-export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, note, ...c }: RightProps) {
+export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, note, compare, ...c }: RightProps) {
   const n = openFindings(c.cur).length
+  const tabs = TABS.filter((x) => x.value !== 'compare' || compare)
+  const now = tabs.find((x) => x.value === tab) ?? tabs[0]
   return (
     <Panel
-      title={TABS.find((x) => x.value === tab)!.label}
-      icon={TABS.find((x) => x.value === tab)!.icon}
+      title={now.label}
+      icon={now.icon}
       count={tab === 'check' ? n : undefined}
       className="k-right"
       right={
         <div className="k-seg" role="tablist" aria-label={t('pn.rightPanel')}>
-          {TABS.map((x) => (
+          {tabs.map((x) => (
             <button key={x.value} type="button" role="tab" aria-selected={tab === x.value} className={tab === x.value ? 'is-on' : ''} onClick={() => setTab(x.value)}>
               <Icon name={x.icon} />
               {x.label}
@@ -505,6 +510,7 @@ export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, 
         </div>
       }
     >
+      {tab === 'compare' && compare}
       {tab === 'check' && note && <div className="k-tk-side">{note}</div>}
       {tab === 'check' && <Check {...c} />}
       {tab === 'style' && <StyleTab {...styleTab} />}

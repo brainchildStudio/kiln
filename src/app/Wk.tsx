@@ -22,6 +22,8 @@ import { imageProblem, readDataUrl } from './image'
 import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import { StyleReadCard } from './StyleReadCard'
+import { Cmp } from './Cmp'
+import { importFromUrl } from './urlImport'
 import { readStyle, type StyleRead, type StyleSamples } from '../profile/read'
 import type { StyleOverrides } from '../profile/style'
 import { Right, type Tab } from './Panels'
@@ -40,6 +42,9 @@ import { restyleProject } from './restyle'
 import { AgentsCard } from './Sy'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
+
+// 다시 확인으로 새 작업이 열릴 때 안내를 넘겨 주는 칸(화면이 새로 그려져도 남도록)
+let carriedNote: { id: string; text: string } | null = null
 
 const WIDTHS = [390, 768, 1280]
 const GAP = 40
@@ -100,6 +105,10 @@ export function Wk({ id }: { id: string }) {
   const [draftDials, setDraftDials] = useState<StyleDials | null>(null)
   const [styleSaving, setStyleSaving] = useState(false)
   const [readCard, setReadCard] = useState<StyleRead | null>(null)
+  const [site, setSite] = useState<{ key: string; samples: StyleSamples } | null>(null)
+  const [remeasure, setRemeasure] = useState(0)
+  const [rechecking, setRechecking] = useState(false)
+  const [cmpNote, setCmpNote] = useState<{ id: string; text: string } | null>(() => (carriedNote?.id === id ? carriedNote : null))
   const [parse, setParse] = useState<{ id: string; err: string | null } | null>(null)
   const [canvasRef, canvasW] = useCanvasWidth()
   const [tasks, setTasks] = useState<Task[]>([])
@@ -125,6 +134,7 @@ export function Wk({ id }: { id: string }) {
       if (dead) return
       setProject(pj ?? null)
       setWork(w)
+      if (w.sourceUrl) setTab('compare')
       setVersions(vs)
       setView(readView(vs, w))
     })()
@@ -444,8 +454,34 @@ export function Wk({ id }: { id: string }) {
   // 방금 가져온 작업이 처음 그려지면 그 값에서 스타일을 읽는다
   useEffect(() => setReadCard(null), [id])
   const onStyleRead = (s: StyleSamples) => {
-    if (takeStyleRead(id)) setReadCard(readStyle(s))
+    if (cur) setSite({ key: `${cur.id}:${remeasure}`, samples: s })
+    // 주소로 가져온 작업은 비교 탭이 같은 값을 보여 주므로 카드를 따로 띄우지 않는다
+    if (takeStyleRead(id) && !work?.sourceUrl) setReadCard(readStyle(s))
   }
+  // 비교 탭의 동작: 읽은 값을 기준으로 가져오기는 읽은 스타일 적용과 같은 길
+  const adoptSite = guard((o: StyleOverrides) => applyRead(o))
+  // 다시 확인: 같은 주소를 다시 받아 와, 같으면 지금 판을 다시 재고 달라졌으면 새 작업으로 연다(이전 확인이 그대로 남도록)
+  const recheck = guard(async () => {
+    if (!work?.sourceUrl) return
+    setRechecking(true)
+    setCmpNote(null)
+    try {
+      const r = await importFromUrl(work.sourceUrl)
+      if (!r.ok) throw new Error(r.error)
+      if (original && original.code === r.input.code) {
+        setSite(null)
+        setRemeasure((n) => n + 1)
+        setCmpNote({ id, text: t('cmp.recheckSame') })
+        return
+      }
+      const w = await importInto(work.projectId, r.input)
+      carriedNote = { id: w.id, text: t('cmp.recheckNew') }
+      setCmpNote(carriedNote)
+      navigate(`/w/${w.id}`)
+    } finally {
+      setRechecking(false)
+    }
+  })
   const dropVersion = guard(async () => {
     if (!work || !delTarget) return
     const r = await removeVersion(work, versions, delTarget.id)
@@ -507,6 +543,12 @@ export function Wk({ id }: { id: string }) {
   const wOf = (vid: string) => widths[vid] ?? 390
   const auditOf = (vid: string, th: Theme) => audits[`${vid}|${th}|${wOf(vid)}`]
   const measure = cur ? measureViewOf(auditOf(cur.id, 'light'), auditOf(cur.id, 'dark'), theme, open) : null
+  const isUrl = !!work.sourceUrl
+  const shownTab: Tab = tab === 'compare' && !isUrl ? 'check' : tab
+  const siteNow = site && site.key === `${cur.id}:${remeasure}` ? site.samples : null
+  const auditNow = auditOf(cur.id, theme) ?? auditOf(cur.id, 'light')
+  // 비교 탭에서는 걸린 곳 전부를 미리보기 핀으로 보인다(점검 탭은 정적 점검과 겹치는 것을 뺀 것)
+  const measuredPins = shownTab === 'compare' ? auditNow?.items : measure?.pins
   const total = shown.reduce((s, v) => s + wOf(v.id), 0) + GAP * (shown.length - 1)
   const zoom = Math.min(1, (canvasW - 64) / total)
   const side = shown.length > 1
@@ -524,7 +566,7 @@ export function Wk({ id }: { id: string }) {
   )
 
   return (
-    <div className="kiln-app k-wk">
+    <div className={`kiln-app k-wk ${isUrl ? 'is-url' : ''}`}>
       <header className="k-top">
         <Link to="/" className="k-brand">
           <BrandLogo />
@@ -598,7 +640,7 @@ export function Wk({ id }: { id: string }) {
           {failMsg}
         </p>
       )}
-      <div className="k-main">
+      <div className={`k-main ${isUrl ? 'is-cmp' : ''}`}>
         {composer && <TaskComposer rules={RULES.length} has={hasKey} onStart={startTask} onClose={() => (clearTaskDraft(), setComposer(false))} />}
         <aside className="k-left">
           <TaskRail tasks={tasks} selId={selTask ?? taskOfWork?.id ?? null} onOpen={openTask} onNew={() => setComposer(!composer)} />
@@ -732,7 +774,7 @@ export function Wk({ id }: { id: string }) {
           <div className="k-scroll">
             <div className="k-frames" style={{ zoom, gap: GAP }}>
               {shown.map((v) => (
-                <section key={v.id} className="k-frame-wrap" style={{ width: wOf(v.id) }}>
+                <section key={v.id === cur.id ? `${v.id}:${remeasure}` : v.id} className="k-frame-wrap" style={{ width: wOf(v.id) }}>
                   <div className="k-fhead">
                     <Dot sev={sevOfScore(v.score)} />
                     <b>{sourceName(v.source)}</b>
@@ -760,7 +802,7 @@ export function Wk({ id }: { id: string }) {
                     )}
                   </div>
                   <div className="k-frame">
-                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} onStyleRead={v.id === cur.id ? onStyleRead : undefined} measured={v.id === cur.id ? measure?.pins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab('check'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
+                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} onStyleRead={v.id === cur.id ? onStyleRead : undefined} measured={v.id === cur.id ? measuredPins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab(shownTab === 'compare' ? 'compare' : 'check'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
                   </div>
                 </section>
               ))}
@@ -804,7 +846,7 @@ export function Wk({ id }: { id: string }) {
         {pendingTask ? (
           <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} onKeys={goKeys} />
         ) : (
-        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
       </div>
       <StatusBar
