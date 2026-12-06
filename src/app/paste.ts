@@ -50,3 +50,47 @@ export function usePasteImport(enabled: boolean, on: (p: Exclude<Pasted, null>, 
     return () => window.removeEventListener('paste', h)
   }, [enabled])
 }
+
+export const DROP_CODE_MAX_BYTES = 1024 * 1024
+const CODE_EXT = /\.(tsx|jsx|html?)$/i
+
+/** 끌어 놓은 파일 가르기. 그림이 있으면 그림, 없으면 코드 파일(.tsx .jsx .html) 첫 번째. big 은 용량 초과로 못 가져옴 */
+export function classifyDrop(files: { type: string; name: string; size: number }[]): { kind: 'image'; index: number } | { kind: 'code'; index: number; lang: Lang } | { kind: 'big' } | null {
+  const img = files.findIndex((f) => REF_IMAGE_TYPES.includes(f.type))
+  if (img >= 0) return { kind: 'image', index: img }
+  const code = files.findIndex((f) => CODE_EXT.test(f.name))
+  if (code < 0) return null
+  if (files[code].size > DROP_CODE_MAX_BYTES) return { kind: 'big' }
+  return { kind: 'code', index: code, lang: /\.html?$/i.test(files[code].name) ? 'html' : 'react' }
+}
+
+/** 그림이나 코드 파일을 창에 끌어 놓으면 붙여넣기와 같은 길로 알린다. onBig 은 코드 파일이 너무 클 때 */
+export function useDropImport(enabled: boolean, on: (p: Exclude<Pasted, null>, files: File[]) => void, onBig?: () => void) {
+  const cb = useRef(on)
+  cb.current = on
+  const big = useRef(onBig)
+  big.current = onBig
+  useEffect(() => {
+    if (!enabled) return
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
+    const over = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault()
+    }
+    const drop = async (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      const files = [...(e.dataTransfer?.files ?? [])]
+      const d = classifyDrop(files)
+      if (!d) return
+      if (d.kind === 'big') return big.current?.()
+      if (d.kind === 'image') return cb.current({ kind: 'image', index: d.index }, files)
+      cb.current({ kind: 'code', lang: d.lang, code: await files[d.index].text() }, files)
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('drop', drop)
+    }
+  }, [enabled])
+}

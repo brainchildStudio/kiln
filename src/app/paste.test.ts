@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyPaste, isEditable, looksLikeCode } from './paste'
+import { classifyDrop, classifyPaste, DROP_CODE_MAX_BYTES, isEditable, looksLikeCode } from './paste'
 import { imageProblem, IMAGE_MAX_BYTES } from './image'
 
 const REACT = `import { useState } from 'react'\nexport default function A() {\n  return <div className="p-4">hi</div>\n}\n`
@@ -33,6 +33,22 @@ describe('classifyPaste', () => {
   })
   it('코드도 그림도 아니면 null', () => {
     expect(classifyPaste([], 'just words')).toBeNull()
+  })
+})
+
+describe('classifyDrop', () => {
+  const f = (name: string, type = '', size = 100) => ({ name, type, size })
+  it('그림이 있으면 그림', () => {
+    expect(classifyDrop([f('a.tsx'), f('a.png', 'image/png')])).toEqual({ kind: 'image', index: 1 })
+  })
+  it('코드 파일은 확장자로 종류를 가른다', () => {
+    expect(classifyDrop([f('Card.tsx')])).toEqual({ kind: 'code', index: 0, lang: 'react' })
+    expect(classifyDrop([f('page.html')])).toEqual({ kind: 'code', index: 0, lang: 'html' })
+  })
+  it('너무 큰 코드와 모르는 파일', () => {
+    expect(classifyDrop([f('Big.tsx', '', DROP_CODE_MAX_BYTES + 1)])).toEqual({ kind: 'big' })
+    expect(classifyDrop([f('a.pdf', 'application/pdf')])).toBeNull()
+    expect(classifyDrop([f('a.svg', 'image/svg+xml')])).toBeNull()
   })
 })
 
