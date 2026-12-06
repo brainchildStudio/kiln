@@ -1,6 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLang } from './i18n'
 import { navigate, usePath } from './router'
+import { parseDeepLink, type DeepLink } from './app/deeplink'
+import { importFromUrl } from './app/urlImport'
+import { importInto } from './app/example'
+import { createProject } from './store/projects'
+import { t } from './i18n'
 import { getWork } from './store/db'
 import { Hm } from './app/Hm'
 import { Pj } from './app/Pj'
@@ -51,8 +56,38 @@ function Routes() {
   return <Hm />
 }
 
+/** 주소줄로 들어온 시작: 기본 스타일 프로젝트를 만들고 주소를 가져오거나 붙여넣기 시트를 연다. 끝나면 주소의 쿼리는 사라진다 */
+function DeepLinkRun({ link, onDone }: { link: DeepLink; onDone: () => void }) {
+  const ran = useRef(false)
+  useEffect(() => {
+    if (ran.current) return
+    ran.current = true
+    ;(async () => {
+      try {
+        if (link.kind === 'paste') {
+          const p = await createProject('')
+          return navigate(`/p/${p.id}`, true, { entry: { kind: 'paste' } })
+        }
+        const p = await createProject(new URL(link.url).hostname)
+        const r = await importFromUrl(link.url)
+        if (!r.ok) return navigate(`/p/${p.id}`, true, { entry: { kind: 'url', url: link.url, error: r.error } })
+        navigate(`/w/${(await importInto(p.id, r.input)).id}`, true)
+      } catch {
+        navigate('/', true)
+      }
+    })().finally(onDone)
+  }, [link, onDone])
+  return (
+    <div className="kiln-app" aria-busy="true" role="status">
+      {link.kind === 'url' && t('im.urlFetching')}
+    </div>
+  )
+}
+
 export function App() {
   useLang() // 언어가 바뀌면 아래 화면 전체를 다시 그린다
+  const [link, setLink] = useState(() => ((window.location.pathname.replace(/\/+$/, '') || '/') === '/' ? parseDeepLink(window.location.search) : null))
+  if (link) return <DeepLinkRun link={link} onDone={() => setLink(null)} />
   return (
     <>
       <StoreBanner />

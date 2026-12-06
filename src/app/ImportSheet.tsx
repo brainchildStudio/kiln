@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { REF_IMAGE_TYPES, type Provider } from '../agent'
-import { t, type Key } from '../i18n'
+import { t } from '../i18n'
 import type { Lang } from '../lint/analyze'
 import { Button } from './kit'
 import { Icon } from './icons'
@@ -11,6 +11,8 @@ import { imageProblem, readDataUrl } from './image'
 import { whoOf } from './Tk'
 import { readImageStyle, readImageWithAi, visionProvider } from './readImage'
 import { getKeys } from '../store/db'
+import { useDropImport, usePasteImport } from './paste'
+import { importFromUrl } from './urlImport'
 import { StyleReadCard } from './StyleReadCard'
 import type { StyleRead } from '../profile/read'
 import type { StyleOverrides } from '../profile/style'
@@ -41,9 +43,10 @@ export interface Prefill {
   image?: string
   name?: string
   agents?: Provider[]
+  /** 주소 가져오기에 미리 채울 주소와, 앞서 실패한 안내 */
+  url?: string
+  urlError?: string
 }
-
-const URL_ERRORS = ['bad-url', 'blocked', 'timeout', 'too-big', 'not-html', 'too-many-redirects', 'http-error', 'fetch-failed']
 
 type Pick = 'anthropic' | 'openai' | 'both'
 const PICKS: Record<Pick, Provider[]> = { anthropic: ['anthropic'], openai: ['openai'], both: ['anthropic', 'openai'] }
@@ -53,7 +56,7 @@ const pickOf = (a?: Provider[]): Pick => (a && a.length > 1 ? 'both' : (a?.[0] ?
 // SH-IM 시안 가져오기. 가져오는 길은 이미지, Figma 프레임, 생성기 결과, 코드 붙여넣기 순이고 이미지, 생성기 결과, 코드 붙여넣기가 동작한다.
 //  붙여 넣기 또는 파일 하나(.tsx .jsx .html), 종류는 자동 감지하고 손으로 바꿀 수 있다
 export function ImportSheet({ onClose, onImport, onImage, busy, error, initial = 'code', prefill, has, onApplyStyle }: { onClose: () => void; onImport: (i: ImportInput) => void; onImage: (i: ImageInput) => void; busy: boolean; error?: string; initial?: ImportSource['key']; prefill?: Prefill; has: Record<Provider, boolean>; /** 그림에서 읽은 스타일을 키 없이 프로젝트에 적용한다 */ onApplyStyle?: (o: StyleOverrides) => Promise<void> }) {
-  const [source, setSource] = useState<ImportSource['key']>(prefill?.image ? 'image' : prefill?.code ? 'code' : initial)
+  const [source, setSource] = useState<ImportSource['key']>(prefill?.image ? 'image' : prefill?.code ? 'code' : prefill?.url ? 'url' : initial)
   const [image, setImage] = useState(prefill?.image ?? '')
   const [imgErr, setImgErr] = useState<'type' | 'size' | 'apply' | ''>('')
   const [pick, setPick] = useState<Pick>(pickOf(prefill?.agents))
@@ -107,26 +110,17 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
   const [err, setErr] = useState('')
   const gen = source === 'generator'
   const web = source === 'url'
-  const [url, setUrl] = useState('')
-  const [urlErr, setUrlErr] = useState('')
+  const [url, setUrl] = useState(prefill?.url ?? '')
+  const [urlErr, setUrlErr] = useState(prefill?.urlError ?? '')
   const [fetching, setFetching] = useState(false)
-  // 주소의 페이지를 서버가 대신 받아 오면 HTML 작업으로 가져온다. 이름은 직접 쓴 것, 페이지 제목, 주소의 호스트 순
   const goUrl = async () => {
-    const raw = url.trim()
-    if (!raw) return
+    if (!url.trim()) return
     setFetching(true)
     setUrlErr('')
-    try {
-      const res = await fetch(`/api/page?url=${encodeURIComponent(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`)}`)
-      const j = (await res.json().catch(() => null)) as { html?: string; finalUrl?: string; title?: string; error?: string } | null
-      if (!res.ok || !j?.html) return setUrlErr(t(`im.urlErr.${j?.error && URL_ERRORS.includes(j.error) ? j.error : 'fetch-failed'}` as Key))
-      const host = new URL(j.finalUrl ?? raw).hostname
-      onImport({ lang: 'html', code: j.html, name: name.trim() || j.title || host })
-    } catch {
-      setUrlErr(t('im.urlErr.network'))
-    } finally {
-      setFetching(false)
-    }
+    const r = await importFromUrl(url, name)
+    setFetching(false)
+    if (r.ok) onImport(r.input)
+    else setUrlErr(r.error)
   }
   const [code, setCode] = useState(prefill?.code ?? '')
   const [lang, setLang] = useState<Lang | null>(prefill?.lang ?? (prefill?.code ? detectLang(prefill.code) : null))
@@ -170,6 +164,10 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
     setImage(await readDataUrl(f))
     if (!name) setName(f.name.replace(/\.[^.]+$/, ''))
   }
+  // 그림 길에서는 Cmd+V 와 끌어 놓기로도 그림을 받는다
+  const onDropped = (p: { kind: string; index?: number }, files: File[]) => p.kind === 'image' && p.index !== undefined && onPicture(files[p.index])
+  usePasteImport(img, onDropped)
+  useDropImport(img, onDropped)
   const agents = PICKS[pick]
   const missing = agents.filter((p) => !has[p])
   const lines = code ? code.split('\n').length : 0

@@ -15,6 +15,7 @@ import { DEFAULT_TARGET, newTask, onTasksChanged, runTask } from '../store/tasks
 import { fakeLanes, fixWith, makeWith } from './taskLanes'
 import { clearTaskDraft, loadTaskDraft, saveTaskDraft, type TaskDraft } from './Tk'
 import { imageProblem, readDataUrl } from './image'
+import type { DeepEntry } from './deeplink'
 import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import type { StyleOverrides } from '../profile/style'
@@ -80,9 +81,15 @@ export function Pj({ id }: { id: string }) {
   const [missing, setMissing] = useState(false)
   // 키 설정에서 돌아왔을 때 두고 간 그림이 있으면 그 그림으로 시트를 다시 연다
   const [draft] = useState(() => (loadTaskDraft()?.origin === 'image' ? loadTaskDraft() : null))
-  const [sheet, setSheet] = useState(!!draft)
-  const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : undefined)
-  const [sheetSrc, setSheetSrc] = useState<'code' | 'image'>('code')
+  // 주소줄 시작(deeplink)에서 넘어온 신호. 한 번 읽고 지운다
+  const [entry] = useState(() => {
+    const e = (window.history.state as { entry?: DeepEntry } | null)?.entry
+    if (e) window.history.replaceState({}, '')
+    return e
+  })
+  const [sheet, setSheet] = useState(!!draft || !!entry)
+  const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : entry?.kind === 'url' ? { url: entry.url, urlError: entry.error } : undefined)
+  const [sheetSrc, setSheetSrc] = useState<'code' | 'image' | 'url'>(entry?.kind === 'url' ? 'url' : entry?.kind === 'paste' ? 'image' : 'code')
   const [imgTask, setImgTask] = useState<string | null>(null)
   const [imgFail, setImgFail] = useState('')
   const [notice, setNotice] = useState('')
