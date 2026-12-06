@@ -464,6 +464,13 @@
   background: #0a0a0acc;
   backdrop-filter: blur(2px);
 }
+/* 가져오기 창은 입구 버튼이 많아 더 넓게 (공통 400px 보다 우선) */
+.kiln-app .k-modal.k-hm-import {
+  width: 560px;
+}
+.kiln-app .k-hm-import > * {
+  min-width: 0;
+}
 .kiln-app .k-modal {
   width: 400px;
   max-width: calc(100vw - 32px);

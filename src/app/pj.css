@@ -280,6 +280,7 @@
 }
 .k-pj-starts button,
 .k-pj-src button {
+  min-width: 0;
   width: 100%;
   display: flex;
   align-items: center;
@@ -338,7 +339,7 @@
 }
 .k-pj-src {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 6px;
 }
 .k-pj-src button {
