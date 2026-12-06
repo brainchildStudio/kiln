@@ -212,7 +212,7 @@ export function Pj({ id }: { id: string }) {
 
         <main className="k-panel k-hm-center">
           {notice && (
-            <p className="k-hm-zip is-err" role="alert">
+            <p className="k-hm-zip is-err k-pj-notice" role="alert">
               {notice}
             </p>
           )}

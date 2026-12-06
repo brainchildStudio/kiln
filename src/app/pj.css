@@ -747,3 +747,9 @@
 .k-pj-fold:hover {
   color: var(--tx-f0);
 }
+
+/* 끌어 놓기 알림(용량 초과 등) */
+.kiln-app .k-pj-notice {
+  margin: 0;
+  padding: 12px 20px 0;
+}

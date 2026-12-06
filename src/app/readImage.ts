@@ -1,6 +1,6 @@
 // 캡처 그림에서 스타일을 읽는다. 그림에서는 색상각만 추정하고, 모서리·글자 크기·간격은 읽지 않는다(코드에서만 읽음).
 import { AgentError, createApiAgent, errorLine, type Provider } from '../agent'
-import { t } from '../i18n'
+import { getLang, t } from '../i18n'
 import { clusterPixels } from '../profile/pixels'
 import { emptySamples, mergeVision, parseVision, readStyle, VISION_PROMPT, VISION_SYSTEM, type StyleRead } from '../profile/read'
 
@@ -43,7 +43,7 @@ export async function readImageWithAi(dataUrl: string, base: StyleRead, keys: Pa
   if (!p) throw new Error(t('err.badKey'))
   let text: string
   try {
-    text = (await createApiAgent(p, keys[p]!).ask(VISION_SYSTEM, VISION_PROMPT, [dataUrl], { signal })).text
+    text = (await createApiAgent(p, keys[p]!).ask(VISION_SYSTEM, `${VISION_PROMPT} Write the reasons in ${getLang() === 'ko' ? 'Korean' : 'English'}.`, [dataUrl], { signal })).text
   } catch (e) {
     throw new Error(e instanceof AgentError ? errorLine(e.kind) : t('err.network'))
   }
