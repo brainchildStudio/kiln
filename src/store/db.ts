@@ -2,6 +2,7 @@
 import { t } from '../i18n'
 import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
+import type { StyleOverrides } from '../profile/style'
 
 export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired'
 
@@ -54,6 +55,8 @@ export interface Project {
   style: StyleRef
   /** 프로젝트 프로필 한 벌(강조색이 스타일 기준에 반영된다). db 5 이전 프로젝트에는 없을 수 있어 읽을 때 profileOf 를 쓴다 */
   profile?: ProjectProfile
+  /** 살아 있는 토큰: 저장한 다이얼 값(기본값과 다른 칸만). 없으면 기본. db 7 에서 빈 값으로 붙는다 */
+  dials?: StyleOverrides
   createdAt: number
   updatedAt: number
 }
@@ -109,7 +112,7 @@ export interface Work {
 }
 
 const DB = 'kiln'
-const VER = 6
+const VER = 7
 export const DEFAULT_PROJECT_NAME = '내 첫 프로젝트'
 
 /** 저장소를 못 열 때의 오류. message 가 그대로 화면 안내가 된다 */
@@ -126,7 +129,7 @@ export function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB, VER)
     req.onupgradeneeded = (e) => {
       const db = req.result
-      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가, v5 에서 프로젝트에 profile 칸, v6 에서 스튜디오 문서 docs)
+      // 기존 데이터는 그대로 두고 없는 칸만 만든다(v1 은 works·versions, v2 에서 keys, v3 에서 projects, v4 에서 scenes·models 추가, v5 에서 프로젝트에 profile 칸, v6 에서 스튜디오 문서 docs, v7 에서 프로젝트에 dials 칸)
       if (e.oldVersion < 1) {
         db.createObjectStore('works', { keyPath: 'id' })
         db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
@@ -149,17 +152,18 @@ export function open(): Promise<IDBDatabase> {
             name: DEFAULT_PROJECT_NAME,
             style: { kind: 'default' },
             profile: defaultProfile(),
+            dials: {},
             createdAt: Math.min(...all.map((w) => w.createdAt)),
             updatedAt: Math.max(...all.map((w) => w.updatedAt)),
           }
           projects.put(project)
           for (const w of all) works.put({ ...w, projectId: project.id, bench: 'screen' })
         }
-      } else if (e.oldVersion < 5) {
-        // v3, v4 에서 올라오는 프로젝트에는 기본 프로필을 붙인다(v3 이전에서 올라오는 쪽은 위에서 이미 붙여 만든다)
+      } else if (e.oldVersion < 7) {
+        // v3 이상에서 올라오는 프로젝트에는 없는 칸만 붙인다: 프로필(v5), 빈 다이얼(v7). 있는 값은 그대로(v3 이전에서 올라오는 쪽은 위에서 이미 붙여 만든다)
         const projects = req.transaction!.objectStore('projects')
         projects.getAll().onsuccess = (ev) => {
-          for (const p of (ev.target as IDBRequest<Project[]>).result) if (!p.profile) projects.put({ ...p, profile: defaultProfile() })
+          for (const p of (ev.target as IDBRequest<Project[]>).result) if (!p.profile || !p.dials) projects.put({ ...p, profile: p.profile ?? defaultProfile(), dials: p.dials ?? {} })
         }
       }
     }

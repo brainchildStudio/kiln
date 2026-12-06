@@ -9,6 +9,7 @@ import { PROVIDERS, useLanes, type Phase } from './useLanes'
 import { t } from '../i18n'
 import { Icon } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
+import { StyleTab, type StyleTabProps } from './Sy'
 
 import { foundText, ruleTitle, ruleWhy } from './words'
 
@@ -17,7 +18,7 @@ const ruleTitleOf = (id: string) => {
   return r ? ruleTitle(r) : id
 }
 
-export type Tab = 'check' | 'ai' | 'code'
+export type Tab = 'check' | 'style' | 'ai' | 'code'
 
 interface FixInfo {
   fixed: number
@@ -418,20 +419,22 @@ interface RightProps extends CheckProps {
   setDraft: (d: string | null) => void
   saving: boolean
   onSave: () => void
+  styleTab: StyleTabProps
 }
 
-const TABS: { value: Tab; label: string; icon: 'checks' | 'spark' | 'code' }[] = [
+const TABS: { value: Tab; label: string; icon: 'checks' | 'sliders' | 'spark' | 'code' }[] = [
   { value: 'check', get label() { return t('pn.tabCheck') }, icon: 'checks' },
+  { value: 'style', get label() { return t('sy.tab') }, icon: 'sliders' },
   { value: 'ai', label: 'AI', icon: 'spark' },
   { value: 'code', get label() { return t('hm.code') }, icon: 'code' },
 ]
 
-export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, ...c }: RightProps) {
+export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, ...c }: RightProps) {
   const n = openFindings(c.cur).length
   return (
     <Panel
       title={TABS.find((x) => x.value === tab)!.label}
-      icon={tab === 'check' ? 'sliders' : tab === 'ai' ? 'spark' : 'code'}
+      icon={TABS.find((x) => x.value === tab)!.icon}
       count={tab === 'check' ? n : undefined}
       className="k-right"
       right={
@@ -446,6 +449,7 @@ export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, 
       }
     >
       {tab === 'check' && <Check {...c} />}
+      {tab === 'style' && <StyleTab {...styleTab} />}
       {tab === 'ai' && (
         <div className="k-rbody">
           <Ai cur={c.cur} versions={versions} lanes={lanes} onKeys={onKeys} />

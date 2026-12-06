@@ -2,6 +2,7 @@
 // 가져오기는 먼저 전부 검사한다. 하나라도 틀리면 던지고, 아무것도 쓰이지 않는다.
 import { validateIconBody } from '../icon/model'
 import { migrateProfile, validateProfile } from '../profile/model'
+import { validateOverrides } from '../profile/style'
 import { t } from '../i18n'
 import type { Bench, DocRec, Project, SceneRec, Source, Version, Work } from './db'
 
@@ -72,9 +73,13 @@ const items = (v: unknown, label: string): Obj[] => list(v, label).map((o, i) =>
 
 function readProject(o: Obj, i: number): Project {
   const L = nth(t('bk.proj'), i)
-  only(o, ['id', 'name', 'style', 'profile', 'createdAt', 'updatedAt'], L)
+  only(o, ['id', 'name', 'style', 'profile', 'dials', 'createdAt', 'updatedAt'], L)
   if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt)) fail(`${L}: ${t('bk.nameTime')}`)
   if (!isObj(o.style) || o.style.kind !== 'default') fail(`${L}: ${t('bk.style')}`)
+  if (o.dials !== undefined) {
+    const bad = validateOverrides(o.dials)
+    if (bad) fail(`${L}: ${bad}`)
+  }
   if (o.profile !== undefined) {
     // 형식 1 백업에는 1판 프로필이 들어 있다. 올린 뒤 검사한다
     const up = migrateProfile(o.profile)

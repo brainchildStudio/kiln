@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import type { Analysis, FixResult, Lang } from './analyze'
+import type { LintConfig } from './vendor/tools/ds-lint/types.ts'
 import type { Req, Res } from './lint.worker'
 
 let worker: Worker | null = null
@@ -31,5 +32,6 @@ function call(req: Omit<Req, 'id'>): Promise<Res & { ok: true }> {
   })
 }
 
-export const analyzeCode = async (lang: Lang, code: string): Promise<Analysis> => (await call({ op: 'analyze', lang, code })).analysis!
-export const autofixCode = async (lang: Lang, code: string): Promise<FixResult> => (await call({ op: 'autofix', lang, code })).fix!
+// cfg: 스타일 기준에서 만든 검사 설정(styleOf(project).lintConfig). 없으면 기본 검사
+export const analyzeCode = async (lang: Lang, code: string, cfg?: LintConfig): Promise<Analysis> => (await call({ op: 'analyze', lang, code, cfg })).analysis!
+export const autofixCode = async (lang: Lang, code: string, cfg?: LintConfig): Promise<FixResult> => (await call({ op: 'autofix', lang, code, cfg })).fix!

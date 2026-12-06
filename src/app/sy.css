@@ -1,0 +1,274 @@
+/* 스타일 탭, 왼쪽 에이전트 카드, 왼쪽 스타일 요약의 「고침」 표시. 색은 theme.css 토큰만 쓴다 */
+.k-wk .k-sy {
+  gap: 2px;
+}
+.k-wk .k-sy-sum {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 14px;
+  margin-bottom: 4px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-sy-big {
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--err);
+}
+.k-wk .k-sy-big.is-warn {
+  color: var(--warn);
+}
+.k-wk .k-sy-big.is-ok {
+  color: var(--ok);
+}
+.k-wk .k-sy-of {
+  color: var(--tx-80);
+}
+.k-wk .k-sy-sum dl {
+  margin: 0 0 0 auto;
+  display: grid;
+  gap: 3px;
+  text-align: right;
+}
+.k-wk .k-sy-sum dl > div {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.k-wk .k-sy-sum dd {
+  margin: 0;
+  display: inline-flex;
+  gap: 5px;
+  color: var(--tx-f0);
+}
+.k-wk .k-sy-d {
+  padding: 0 4px;
+  border-radius: var(--r-s);
+  color: var(--tx-80);
+  background: var(--ink-1f);
+}
+.k-wk .k-sy-d.is-up {
+  color: var(--err);
+  background: var(--err-bg);
+}
+.k-wk .k-sy-d.is-dn {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+.k-wk .k-sy-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line-12);
+  overflow: hidden;
+}
+.k-wk .k-sy-bar i {
+  display: block;
+  height: 100%;
+  background: var(--err);
+  transition: width var(--ease);
+}
+.k-wk .k-sy-bar i.is-warn {
+  background: var(--warn);
+}
+.k-wk .k-sy-bar i.is-ok {
+  background: var(--ok);
+}
+.k-wk .k-sy-dial {
+  padding: 9px 2px;
+  border-top: 1px solid var(--line-05);
+}
+.k-wk .k-sy-dh {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-bottom: 6px;
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  font-weight: 550;
+}
+.k-wk .k-sy-dh small {
+  color: var(--tx-56);
+  font-size: var(--fs-2xs);
+  font-weight: 400;
+}
+.k-wk .k-sy-v {
+  margin-left: auto;
+  color: var(--tx-98);
+  font-weight: 400;
+}
+.k-wk .k-sy-range {
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.k-wk .k-sy-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-18);
+}
+.k-wk .k-sy-range.is-hue::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, oklch(0.74 0.16 0), oklch(0.74 0.16 40), oklch(0.74 0.16 80), oklch(0.74 0.16 120), oklch(0.74 0.16 160), oklch(0.74 0.16 200), oklch(0.74 0.16 240), oklch(0.74 0.16 280), oklch(0.74 0.16 320), oklch(0.74 0.16 360));
+}
+.k-wk .k-sy-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-14);
+  background: var(--tx-f0);
+  box-shadow: 0 1px 3px #00000080;
+}
+.k-wk .k-sy-range:focus-visible {
+  outline: 2px solid var(--line-18);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.k-wk .k-sy-fix {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.k-wk .k-sy-fix > div {
+  flex: 1;
+}
+.k-wk .k-sy-fix .k-sy-dh {
+  margin: 0;
+}
+.k-wk .k-sy-note {
+  margin: 3px 0 0;
+  color: var(--tx-80);
+  font-size: var(--fs-2xs);
+}
+.k-wk .k-sy-sec {
+  margin-top: 6px;
+  border-top: 1px solid var(--line-05);
+  padding-top: 8px;
+  height: 30px;
+}
+.k-wk .k-sy-tabs {
+  display: flex;
+  gap: 2px;
+}
+.k-wk .k-sy-tabs button {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: none;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-sy-tabs button.is-on {
+  background: var(--ink-2a);
+  color: var(--tx-f0);
+}
+.k-wk .k-sy-code {
+  margin: 4px 0 0;
+  height: 132px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+  font-size: var(--fs-2xs);
+  line-height: 15px;
+  white-space: pre;
+  flex: none;
+}
+.k-wk .k-sy-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.k-wk .k-sy-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line-08);
+}
+.k-wk .k-sy-state {
+  color: var(--tx-80);
+  font-size: var(--fs-2xs);
+}
+/* 왼쪽: 에이전트 카드 */
+.k-wk .k-sy-agents {
+  display: grid;
+  gap: 6px;
+}
+.k-wk .k-sy-ag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+}
+.k-wk .k-sy-ag.is-soon {
+  color: var(--tx-80);
+}
+.k-wk .k-sy-ag > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.k-wk .k-sy-ag b {
+  font-weight: 550;
+  color: var(--tx-f0);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-sy-ag small {
+  font-size: var(--fs-2xs);
+  line-height: 13px;
+}
+.k-wk .k-sy-ag i {
+  font-style: normal;
+  font-size: var(--fs-2xs);
+  padding: 0 6px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: var(--r-s);
+  box-shadow: inset 0 0 0 1px var(--line-12);
+}
+.k-wk .k-sy-same {
+  margin: 2px 2px 0;
+  color: var(--tx-56);
+  font-size: var(--fs-2xs);
+  line-height: 14px;
+}
+/* 왼쪽: 스타일 요약 */
+.k-wk .k-sy-strip {
+  display: flex;
+  height: 10px;
+  margin: 2px 0 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.k-wk .k-sy-strip i {
+  flex: 1;
+}
+.k-wk .k-chip.is-edited {
+  color: var(--warn);
+  background: var(--warn-bg);
+  box-shadow: inset 0 0 0 1px #d6b84f40;
+}

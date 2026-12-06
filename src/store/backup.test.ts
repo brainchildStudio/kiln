@@ -119,6 +119,8 @@ describe('백업 내보내기와 가져오기', () => {
     await rejects((b) => (b.models[0].blob.base64 = '!!!'), /파일을 읽지 못함/)
     await rejects((b) => (b.models[0].blob.base64 = btoa('PNG....')), /3D 파일\(glb\)이 아님/)
     await rejects((b) => (b.projects[0].id = '../x'), /번호 꼴/)
+    await rejects((b) => (b.projects[0].dials = { hue: 400 }), /hue/)
+    await rejects((b) => (b.projects[0].dials = { zoom: 1 }), /zoom/)
     await rejects((b) => (b.docs[1].workId = 'nope'), /속한 studio 작업/)
     await rejects((b) => (b.docs[0].body.mark = 'A B'), /마크 값/)
     await rejects((b) => (b.docs[0].body.sizes = [7]), /PNG 크기/)

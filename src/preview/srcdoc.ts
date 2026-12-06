@@ -2,7 +2,7 @@
 // React: sucrase 로 TSX 를 JS 로 바꿔 번들한 React 로 렌더, Tailwind 는 번들한 브라우저 빌드. HTML 은 그대로 두고 핀 보고 코드만 붙인다.
 import { t } from '../i18n'
 import type { Analysis, Lang } from '../lint/analyze'
-import tokensCss from '../lint/vendor/default-tokens.css?raw'
+import defaultTokens from '../lint/vendor/default-tokens.css?raw'
 
 export type Built = { ok: true; srcdoc: string } | { ok: false; message: string; line?: number }
 
@@ -13,7 +13,8 @@ const safeJson = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c').repla
 
 const runtimeTag = (origin: string) => `<script src="${origin}/preview/runtime.js"></script>`
 
-export async function buildPreview(lang: Lang, a: Analysis, origin = window.location.origin): Promise<Built> {
+/** tokensCss: 프로젝트 스타일 기준의 토큰 CSS(React 판의 미리보기에 들어간다). 없으면 앱 기본 묶음 */
+export async function buildPreview(lang: Lang, a: Analysis, origin = window.location.origin, tokensCss = defaultTokens): Promise<Built> {
   if (lang === 'html') {
     const html = a.instrumented
     const tag = runtimeTag(origin)
@@ -33,6 +34,6 @@ export async function buildPreview(lang: Lang, a: Analysis, origin = window.loca
     const line = Number(/\((\d+):\d+\)/.exec(m)?.[1]) || undefined
     return { ok: false, message: t('pv.parse', { why: m.replace(/\s*\(\d+:\d+\)$/, '') }), line }
   }
-  const srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${tokensCss}</style><style>${BASE_CSS}</style><script src="${origin}/preview/tailwind.js"></script></head><body><div id="root"></div><script>window.__KILN_JS=${safeJson(js)}</script>${runtimeTag(origin)}</body></html>`
+  const srcdoc = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style id="kiln-tokens">${tokensCss}</style><style>${BASE_CSS}</style><script src="${origin}/preview/tailwind.js"></script></head><body><div id="root"></div><script>window.__KILN_JS=${safeJson(js)}</script>${runtimeTag(origin)}</body></html>`
   return { ok: true, srcdoc }
 }

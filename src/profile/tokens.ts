@@ -8,13 +8,16 @@ export const dialsFor = (accent: string): Dials => ({ ...DEFAULT_DIALS, hue: hue
 
 const LINE = /^(\s*)(--[\w-]+):\s*([^;]+);/gm
 
-/** 기본 CSS 의 변수 줄 값을 새 다이얼에서 나온 값으로 바꾼다. 밝은 블록은 밝은 값, 어두운 블록은 어두운 값 */
-export function tokensCssFor(accent: string, base: string = defaultTokens): string {
-  if (!accent) return base
-  const dials = dialsFor(accent)
-  const light = buildTokens({ ...dials, theme: 'light' }).vars
-  const dark = buildTokens({ ...dials, theme: 'dark' }).vars
+/** 기본 CSS 의 변수 줄 값을 주어진 변수 맵으로 바꾼다. 밝은 블록은 밝은 값, 어두운 블록은 어두운 값 */
+export function swapCss(base: string, light: Record<string, string>, dark: Record<string, string>): string {
   const at = base.indexOf(':root[data-theme="dark"]')
   const swap = (css: string, vars: Record<string, string>) => css.replace(LINE, (m, ind: string, k: string) => (vars[k] === undefined ? m : `${ind}${k}: ${vars[k]};`))
   return at < 0 ? swap(base, light) : swap(base.slice(0, at), light) + swap(base.slice(at), dark)
+}
+
+/** 프로필 강조색으로 기본 CSS 를 갈아 끼운다 */
+export function tokensCssFor(accent: string, base: string = defaultTokens): string {
+  if (!accent) return base
+  const dials = dialsFor(accent)
+  return swapCss(base, buildTokens({ ...dials, theme: 'light' }).vars, buildTokens({ ...dials, theme: 'dark' }).vars)
 }

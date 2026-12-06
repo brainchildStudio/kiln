@@ -1,6 +1,6 @@
 // 검사 한 번의 결과를 화면이 쓰기 좋은 모양으로 만든다. 파서는 host 에 꽂혀 있어야 한다
 // (브라우저는 worker 가 browser.ts 로, Node 테스트는 oxc-parser 네이티브로 꽂는다).
-import { DEFAULT_CONFIG, designScore, fixSource, lintSource, type Violation } from './vendor/tools/ds-lint/core.ts'
+import { DEFAULT_CONFIG, designScore, fixSource, lintSource, type LintConfig, type Violation } from './vendor/tools/ds-lint/core.ts'
 import { parseSource } from './vendor/tools/ds-lint/host.ts'
 
 export type Lang = 'react' | 'html'
@@ -136,9 +136,10 @@ const toFinding = (v: Violation, n: number, el: number | null): Finding => ({
   el,
 })
 
-export function analyze(lang: Lang, code: string): Analysis {
+/** cfg 는 스타일 기준에서 만든 검사 설정. 없으면 앱의 기본 검사 */
+export function analyze(lang: Lang, code: string, cfg: LintConfig = DEFAULT_CONFIG): Analysis {
   const file = fileOf(lang)
-  const vs = lintSource(file, code, DEFAULT_CONFIG).filter((v) => !v.suppressed)
+  const vs = lintSource(file, code, cfg).filter((v) => !v.suppressed)
   const starts = lineStarts(code)
   let els: El[] = []
   const badImports: Analysis['badImports'] = []
@@ -169,10 +170,10 @@ export interface FixResult {
   remaining: number
 }
 
-export function autofix(lang: Lang, code: string): FixResult {
+export function autofix(lang: Lang, code: string, cfg: LintConfig = DEFAULT_CONFIG): FixResult {
   const file = fileOf(lang)
-  const before = lintSource(file, code, DEFAULT_CONFIG).filter((v) => !v.suppressed).length
-  const r = fixSource(file, code, DEFAULT_CONFIG)
+  const before = lintSource(file, code, cfg).filter((v) => !v.suppressed).length
+  const r = fixSource(file, code, cfg)
   const remaining = r.remaining.filter((v) => !v.suppressed).length
   return { text: r.text, fixed: before - remaining, remaining }
 }

@@ -208,3 +208,44 @@ describe('v5 에서 v6 로 올리기', () => {
     expect((await getDoc('s1'))!.kind).toBe('sns')
   })
 })
+
+describe('v6 에서 v7 로 올리기', () => {
+  test('기존 프로젝트는 그대로, 스타일 다이얼 칸만 비어 있는 채로 붙고 이미 있는 값은 건드리지 않는다', async () => {
+    ;(await open()).close()
+    resetConnection()
+    await new Promise<void>((r) => {
+      const d = indexedDB.deleteDatabase('kiln')
+      d.onsuccess = () => r()
+    })
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('kiln', 6)
+      req.onupgradeneeded = () => {
+        const db = req.result
+        db.createObjectStore('works', { keyPath: 'id' })
+        db.createObjectStore('versions', { keyPath: 'id' }).createIndex('workId', 'workId')
+        db.createObjectStore('keys', { keyPath: 'provider' })
+        db.createObjectStore('projects', { keyPath: 'id' })
+        db.createObjectStore('scenes', { keyPath: 'workId' })
+        db.createObjectStore('models', { keyPath: 'id' }).createIndex('projectId', 'projectId')
+        db.createObjectStore('docs', { keyPath: 'workId' })
+      }
+      req.onsuccess = () => {
+        const db = req.result
+        const tx = db.transaction(['projects'], 'readwrite')
+        tx.objectStore('projects').put({ id: 'a', name: 'A', style: { kind: 'default' }, profile: { ...defaultProfile(), accent: '#2563eb' }, createdAt: 1, updatedAt: 2 })
+        tx.objectStore('projects').put({ id: 'b', name: 'B', style: { kind: 'default' }, profile: defaultProfile(), dials: { radius: 12 }, createdAt: 1, updatedAt: 2 })
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => reject(tx.error)
+      }
+    })
+    resetConnection()
+    const a = (await getProject('a'))!
+    expect(a.name).toBe('A')
+    expect(a.profile!.accent).toBe('#2563eb')
+    expect(a.dials).toEqual({})
+    expect((await getProject('b'))!.dials).toEqual({ radius: 12 })
+  })
+})

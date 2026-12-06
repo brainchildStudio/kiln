@@ -17,6 +17,8 @@ const FILES = [
   "rules/rules.ts",
   "src/tokens/color.ts",
   "src/tokens/engine.ts",
+  "src/tokens/export.ts",
+  "rules/render.ts",
 ];
 
 const git = (...a) => execFileSync("git", ["-C", harness, ...a], { encoding: "utf8" }).trim();

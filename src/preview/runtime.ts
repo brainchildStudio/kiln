@@ -57,6 +57,13 @@ function report() {
   })
 }
 
+// 부모가 스타일 기준을 바꾸면 토큰 CSS 만 갈아 끼운다(다시 그리지 않고 토큰만 따라 움직임)
+window.addEventListener('message', (e) => {
+  if (e.source !== parent || e.data?.kiln !== 'tokens' || typeof e.data.css !== 'string') return
+  const el = document.getElementById('kiln-tokens')
+  if (el) el.textContent = e.data.css
+})
+
 window.addEventListener('error', (e) => send({ type: 'error', message: e.message }))
 window.addEventListener('unhandledrejection', (e) => send({ type: 'error', message: String(e.reason?.message ?? e.reason) }))
 

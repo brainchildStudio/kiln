@@ -1,6 +1,7 @@
 // 프로젝트를 만들고 고치는 규칙. 프로젝트 하나가 스타일 기준 한 벌을 가진다.
 import { STORY_LISTS, defaultProfile, profileOf, validateProfile, type ProjectProfile } from '../profile/model'
-import { tokensCssFor } from '../profile/tokens'
+import { dialsOf, lintConfigOf, overridesOf, sameDials, defaultDials, tokensCssOf, validateOverrides, type StyleDials } from '../profile/style'
+import type { LintConfig } from '../lint/vendor/tools/ds-lint/types.ts'
 import { RULES, type Rule } from '../lint/vendor/rules/rules.ts'
 import { t } from '../i18n'
 import { listProjects, newId, saveProject, type Project } from './db'
@@ -11,12 +12,27 @@ export interface ResolvedStyle {
   tokensCss: string
   rules: Rule[]
   colors: string[]
+  /** 저장된 다이얼 값(기본값 위에 얹은 전체) */
+  dials: StyleDials
+  /** 검사 설정. 기본 스타일이면 없다(앱의 기본 검사) */
+  lintConfig?: LintConfig
 }
 
-export function styleOf(project: Pick<Project, 'style' | 'profile'> | undefined): ResolvedStyle {
+export function styleOf(project: Pick<Project, 'style' | 'profile' | 'dials'> | undefined): ResolvedStyle {
   const { accent, name } = profileOf(project)
-  const tokensCss = tokensCssFor(accent)
-  return { name: accent ? t('style.named', { name: name.trim() || t('pj.kind') }) : t('style.default'), tokensCss, rules: RULES, colors: colorsOf(tokensCss) }
+  const dials = dialsOf(project, accent)
+  const tokensCss = tokensCssOf(dials, accent)
+  const custom = !!accent || !sameDials(dials, defaultDials(accent))
+  return { name: custom ? t('style.named', { name: name.trim() || t('pj.kind') }) : t('style.default'), tokensCss, rules: RULES, colors: colorsOf(tokensCss), dials, lintConfig: lintConfigOf(dials, accent) }
+}
+
+/** 다이얼 값을 프로젝트에 저장한다(기본값과 다른 칸만). 꼴이 틀리면 던지고 아무것도 쓰지 않는다 */
+export async function saveDials(project: Project, dials: StyleDials): Promise<Project> {
+  const next = { ...project, dials: overridesOf(dials, profileOf(project).accent), updatedAt: Date.now() }
+  const bad = validateOverrides(next.dials)
+  if (bad) throw new Error(bad)
+  await saveProject(next)
+  return next
 }
 
 const SWATCHES = ['accent-500', 'accent-default', 'text-default', 'text-muted', 'surface-sunken', 'line-default', 'status-positive', 'status-negative', 'status-warning', 'series-2', 'series-3', 'series-4']

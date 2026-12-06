@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AgentError, createApiAgent, type AgentErrorKind, type Provider } from '../agent'
 import { analyzeCode } from '../lint/client'
+import type { LintConfig } from '../lint/vendor/tools/ds-lint/types.ts'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import { getKeys, type Version, type Work } from '../store/db'
 import { openFindings } from '../store/exceptions'
@@ -21,11 +22,13 @@ const IDLE: Lanes = { anthropic: { s: 'idle' }, openai: { s: 'idle' } }
 interface Opts {
   work: Work | null
   cur: Version | undefined
+  /** 프로젝트 스타일 기준의 검사 설정. 없으면 기본 검사 */
+  lintConfig?: LintConfig
   /** 새 판이 생겼을 때. 나란히 볼 판 id 를 함께 넘긴다 */
   onMade: (work: Work, made: Version[], view: string[]) => void
 }
 
-export function useLanes({ work, cur, onMade }: Opts) {
+export function useLanes({ work, cur, lintConfig, onMade }: Opts) {
   const [keys, setKeys] = useState<Partial<Record<Provider, string>>>({})
   const [loaded, setLoaded] = useState(false)
   const [lanes, setLanes] = useState<Lanes>(IDLE)
@@ -71,7 +74,7 @@ export function useLanes({ work, cur, onMade }: Opts) {
             onReceiving: () => set(p, { s: 'run', phase: 'receiving' }),
           })
           set(p, { s: 'run', phase: 'checking' })
-          const analysis = await analyzeCode(from.lang, out.code)
+          const analysis = await analyzeCode(from.lang, out.code, lintConfig)
           if (analysis.parseError) throw new AgentError('not-code', t('pv.parseShort'))
           if (ac.signal.aborted) throw new AgentError('aborted')
           const job = queue.current.then(async () => {

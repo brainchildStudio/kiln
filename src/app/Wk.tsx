@@ -5,8 +5,11 @@ import { analyzeCode, autofixCode } from '../lint/client'
 import type { Finding } from '../lint/analyze'
 import { sourceName, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
 import { getProject, getWork, listVersions, type ExceptionRec, type Project, type Version, type Work } from '../store/db'
-import { ensureDefaultProject, styleOf } from '../store/projects'
-import { addExceptions, canFire, exceptedFindings, openFindings, removeException } from '../store/exceptions'
+import { colorsOf, ensureDefaultProject, saveDials, styleOf } from '../store/projects'
+import { profileOf } from '../profile/model'
+import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
+import { carryNumbers } from '../lint/numbering'
+import { addExceptions, canFire, carryExceptions, exceptedFindings, openFindings, removeException, scoreWith } from '../store/exceptions'
 import { addVersion, fireVersion, forkVersion, isProtected, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
 import './theme.css'
 import './kit.css'
@@ -21,6 +24,9 @@ import { Icon, type IconName } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScore } from './kit'
 import { ago } from './time'
 import { useLanes } from './useLanes'
+import { useAnalysis } from './useLive'
+import { restyleProject } from './restyle'
+import { AgentsCard } from './Sy'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
 const WIDTHS = [390, 768, 1280]
@@ -74,6 +80,8 @@ export function Wk({ id }: { id: string }) {
   const [exTarget, setExTarget] = useState<Finding | null>(null)
   const [fireOpen, setFireOpen] = useState(false)
   const [delTarget, setDelTarget] = useState<Version | null>(null)
+  const [draftDials, setDraftDials] = useState<StyleDials | null>(null)
+  const [styleSaving, setStyleSaving] = useState(false)
   const [parse, setParse] = useState<{ id: string; err: string | null } | null>(null)
   const [canvasRef, canvasW] = useCanvasWidth()
 
@@ -106,9 +114,26 @@ export function Wk({ id }: { id: string }) {
   const cur = byId.get(view[0] ?? '') ?? byId.get(work?.currentId ?? '')
   const original = versions.find((v) => v.source === 'original')
 
+  // 스타일 탭: 저장 전 편집값은 이 화면에서만 쓴다(미리보기, 점검, 점수). 저장하면 프로젝트 기준이 된다
+  const accent = profileOf(project ?? undefined).accent
+  const dials = draftDials ?? style.dials
+  const edited = !sameDials(dials, style.dials)
+  const previewCss = edited ? tokensCssOf(dials, accent) : style.tokensCss
+  const dialKey = JSON.stringify(dials)
+  const liveA = useAnalysis(cur, lintConfigOf(dials, accent), dialKey, edited)
+  const baseA = useAnalysis(cur, lintConfigOf(style.dials, accent, true), JSON.stringify(style.dials), edited)
+  const asVersion = (v: Version, a: { findings: Finding[] }): Version => {
+    const violations = carryNumbers(v.violations, a.findings)
+    const exceptions = carryExceptions(v, violations)
+    return { ...v, violations, exceptions, score: scoreWith({ violations, exceptions }) }
+  }
+  const liveCur = cur && edited && liveA ? asVersion(cur, liveA) : cur
+  const baseCur = cur && edited && baseA ? asVersion(cur, baseA) : cur
+
   const lanes = useLanes({
     work,
     cur,
+    lintConfig: style.lintConfig,
     onMade: (w, made, ids) => {
       setWork(w)
       setVersions((vs) => [...vs, ...made])
@@ -134,11 +159,11 @@ export function Wk({ id }: { id: string }) {
     if (!cur) return
     let dead = false
     setFix({ fixed: 0, text: '', busy: true })
-    autofixCode(cur.lang, cur.code).then((r) => !dead && setFix({ fixed: r.fixed, text: r.text, busy: false }))
+    autofixCode(cur.lang, cur.code, style.lintConfig).then((r) => !dead && setFix({ fixed: r.fixed, text: r.text, busy: false }))
     return () => {
       dead = true
     }
-  }, [cur])
+  }, [cur, style.lintConfig])
 
   // 코드를 읽지 못하면 위반이 0 으로 보여도 굽지 않는다
   useEffect(() => {
@@ -181,7 +206,7 @@ export function Wk({ id }: { id: string }) {
   const runFix = async () => {
     if (!work || !cur) return
     setFix((f) => ({ ...f, busy: true }))
-    const analysis = await analyzeCode(cur.lang, fix.text)
+    const analysis = await analyzeCode(cur.lang, fix.text, style.lintConfig)
     const r = await addVersion(work, cur, 'autofix', fix.text, analysis)
     setWork(r.work)
     setVersions((vs) => [...vs, r.version])
@@ -205,7 +230,7 @@ export function Wk({ id }: { id: string }) {
     if (!work || !cur || draft === null) return
     setSaving(true)
     try {
-      const analysis = await analyzeCode(cur.lang, draft)
+      const analysis = await analyzeCode(cur.lang, draft, style.lintConfig)
       const r = await addVersion(work, cur, 'manual', draft, analysis)
       addAndShow(r.work, r.version)
       setDraft(null)
@@ -251,6 +276,19 @@ export function Wk({ id }: { id: string }) {
     addAndShow(r.work, r.version)
     setTab('code')
   }
+  const saveStyle = async () => {
+    if (!project || !draftDials) return
+    setStyleSaving(true)
+    try {
+      const next = await saveDials(project, draftDials)
+      await restyleProject(next)
+      setProject(next)
+      setVersions(await listVersions(id))
+      setDraftDials(null)
+    } finally {
+      setStyleSaving(false)
+    }
+  }
   const dropVersion = async () => {
     if (!work || !delTarget) return
     const r = await removeVersion(work, versions, delTarget.id)
@@ -282,13 +320,32 @@ export function Wk({ id }: { id: string }) {
   }
   if (!work || !cur) return <div className="kiln-app k-wk" aria-busy="true" />
 
-  const shown = view.map((v) => byId.get(v)).filter((v): v is Version => !!v)
-  const open = openFindings(cur)
+  const shown = view.map((v) => (v === cur.id ? liveCur : byId.get(v))).filter((v): v is Version => !!v)
+  const open = openFindings(liveCur ?? cur)
   const errors = open.filter((v) => v.severity === 'error').length
   const fired = cur.source === 'fired'
   const parsed = parse?.id === cur.id
-  const fireOk = canFire(cur) && parsed && !parse.err
+  const fireOk = canFire(cur) && parsed && !parse.err && !edited
   const step = fired ? 3 : cur.source === 'original' ? 0 : fireOk ? 2 : 1
+  const count = (v: Version | undefined) => {
+    const o = v ? openFindings(v) : []
+    const must = o.filter((f) => f.severity === 'error').length
+    return { must, review: o.length - must }
+  }
+  const nowC = count(liveCur)
+  const baseC = count(baseCur)
+  const ready = !edited || (!!liveA && !!baseA)
+  const styleTab = {
+    dials,
+    onChange: setDraftDials,
+    accent,
+    edited,
+    saving: styleSaving,
+    onReset: () => setDraftDials(null),
+    onSave: saveStyle,
+    score: ready && liveCur ? { score: liveCur.score, ...nowC, dMust: nowC.must - baseC.must, dReview: nowC.review - baseC.review } : null,
+    fixed: fixedCount(dials, accent),
+  }
   const wOf = (vid: string) => widths[vid] ?? 390
   const total = shown.reduce((s, v) => s + wOf(v.id), 0) + GAP * (shown.length - 1)
   const zoom = Math.min(1, (canvasW - 64) / total)
@@ -357,7 +414,7 @@ export function Wk({ id }: { id: string }) {
         <div className="k-right-tools">
           <div className="k-badge">
             <span>
-              {t('wk.score')} <b className={`k-m is-${sevOfScore(cur.score)}`}>{cur.score}</b>
+              {t('wk.score')} <b className={`k-m is-${sevOfScore((liveCur ?? cur).score)}`}>{(liveCur ?? cur).score}</b>
             </span>
             <span>
               {t('wk.issues')} <b className="k-m">{open.length}</b>
@@ -373,7 +430,7 @@ export function Wk({ id }: { id: string }) {
             <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)}>
               {fired ? t('wk.fired') : t('hm.step3')}
             </Button>
-            {tip && !fireOk && !fired && <span className="k-tip">{open.length > 0 ? t('wk.left', { n: open.length }) : parse?.err ? t('wk.parseFail') : t('wk.checking')}</span>}
+            {tip && !fireOk && !fired && <span className="k-tip">{edited ? t('sy.fireHold') : open.length > 0 ? t('wk.left', { n: open.length }) : parse?.err ? t('wk.parseFail') : t('wk.checking')}</span>}
           </span>
         </div>
       </header>
@@ -462,8 +519,13 @@ export function Wk({ id }: { id: string }) {
               ))}
             </ul>
           </Panel>
-          <Panel title={t('pj.style')} icon="sliders" className="k-base" right={<span className="k-chip">{style.name}</span>}>
+          <Panel title={t('pj.style')} icon="sliders" className="k-base" right={<span className={`k-chip ${edited ? 'is-edited' : ''}`}>{edited ? t('sy.pill') : style.name}</span>}>
             <div className="k-pb">
+              <div className="k-sy-strip" aria-hidden="true">
+                {colorsOf(previewCss).map((c, i) => (
+                  <i key={i} style={{ background: c }} />
+                ))}
+              </div>
               <div className="k-field">
                 {t('pj.color')}
                 <span className="k-val k-m">{style.colors.length}</span>
@@ -484,6 +546,9 @@ export function Wk({ id }: { id: string }) {
                 </span>
               </div>
             </div>
+          </Panel>
+          <Panel title={t('sy.agents')} icon="link">
+            <AgentsCard dials={dials} />
           </Panel>
         </aside>
         <main className="k-canvas" aria-label={t('wk.canvas')} ref={canvasRef}>
@@ -518,7 +583,7 @@ export function Wk({ id }: { id: string }) {
                     )}
                   </div>
                   <div className="k-frame">
-                    <Frame version={v} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} onPin={onPin} onShowCode={() => setTab('code')} />
+                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} onPin={onPin} onShowCode={() => setTab('code')} />
                   </div>
                 </section>
               ))}
@@ -550,7 +615,7 @@ export function Wk({ id }: { id: string }) {
             </span>
           </div>
         </main>
-        <Right versions={versions} lanes={lanes} onKeys={goKeys} cur={cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} />
+        <Right versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
       </div>
       <StatusBar
         right={

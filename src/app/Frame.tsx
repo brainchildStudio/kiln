@@ -29,16 +29,21 @@ interface Props {
   focus: number | null
   /** 오른쪽 검사 목록에서 펼친 규칙. 그 규칙의 핀만 번호로 보이고 나머지는 점 */
   openRule?: string
+  /** 프로젝트 스타일 기준의 토큰 CSS. 바뀌면 미리보기는 다시 그리지 않고 토큰만 갈아 끼운다 */
+  tokensCss?: string
   onPin: (n: number) => void
   onShowCode: () => void
 }
 
 // 샌드박스 iframe(allow-scripts 만, 부모 origin 접근 없음). 핀은 iframe 위에 겹친 층에 그린다
-export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode }: Props) {
+export function Frame({ version, width, pins, focus, openRule, tokensCss, onPin, onShowCode }: Props) {
   const [built, setBuilt] = useState<Built | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
   const ref = useRef<HTMLIFrameElement>(null)
+  const cssRef = useRef(tokensCss)
+  cssRef.current = tokensCss
+  const appliedRef = useRef(tokensCss)
 
   useEffect(() => {
     let dead = false
@@ -46,7 +51,10 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
     setReport(null)
     setRunError(null)
     analysisOf(version)
-      .then((a) => buildPreview(version.lang, a))
+      .then((a) => {
+        appliedRef.current = cssRef.current
+        return buildPreview(version.lang, a, undefined, cssRef.current)
+      })
       .then((b) => !dead && setBuilt(b))
       .catch((e) => !dead && setBuilt({ ok: false, message: String(e) }))
     return () => {
@@ -54,9 +62,17 @@ export function Frame({ version, width, pins, focus, openRule, onPin, onShowCode
     }
   }, [version.id])  // 예외만 바뀌면 미리보기는 다시 그리지 않는다
 
+  const sendTokens = () => {
+    if (cssRef.current === undefined || cssRef.current === appliedRef.current) return
+    appliedRef.current = cssRef.current
+    ref.current?.contentWindow?.postMessage({ kiln: 'tokens', css: cssRef.current }, '*')
+  }
+  useEffect(sendTokens, [tokensCss])
+
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== ref.current?.contentWindow || !e.data?.kiln) return
+      if (e.data.type === 'rects') sendTokens()
       if (e.data.type === 'rects') setReport({ rects: e.data.rects, height: e.data.height })
       else if (e.data.type === 'error') setRunError(e.data.message)
     }
