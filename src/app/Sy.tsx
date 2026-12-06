@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { strToU8, zipSync } from 'fflate'
 import { t } from '../i18n'
 import { DIAL_RANGE, EXPORT_FILES, exportsOf, type ExportKind, type StyleDials } from '../profile/style'
+import { encodeStyle } from '../profile/styleCode'
 import { Icon } from './icons'
 import { Button, Seg, Switch, sevOfScore } from './kit'
 import './sy.css'
@@ -45,16 +46,19 @@ export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onS
   const R = DIAL_RANGE
   const motionLabel = { off: t('sy.off'), calm: t('sy.calm'), lively: t('sy.lively') }
 
-  const copy = async () => {
+  const styleCode = encodeStyle(dials, accent)
+  const [codeCopied, setCodeCopied] = useState(false)
+  const copyText = async (text: string, done: (v: boolean) => void) => {
     try {
-      await navigator.clipboard.writeText(files[kind])
+      await navigator.clipboard.writeText(text)
     } catch {
       /* 클립보드 권한이 없으면 표시만 */
     }
-    setCopied(true)
+    done(true)
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setCopied(false), 1200)
+    timer.current = window.setTimeout(() => done(false), 1200)
   }
+  const copy = () => copyText(files[kind], setCopied)
   const downloadAll = () => {
     const zip = zipSync(Object.fromEntries((Object.keys(EXPORT_FILES) as ExportKind[]).map((k) => [EXPORT_FILES[k], strToU8(files[k])])))
     const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }))
@@ -139,6 +143,16 @@ export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onS
             {t('sy.all')}
           </Button>
         </div>
+        <div className="k-sec k-sy-sec">{t('sy.figma')}</div>
+        <div className="k-sy-fcode">
+          <code className="k-m" data-testid="sy-style-code">
+            {styleCode}
+          </code>
+          <Button small icon={codeCopied ? 'check' : 'copy'} onClick={() => copyText(styleCode, setCodeCopied)}>
+            {codeCopied ? t('pn.copied') : t('pn.copy')}
+          </Button>
+        </div>
+        <p className="k-m k-sy-note">{t('sy.figmaHint')}</p>
       </div>
       <div className="k-sy-foot">
         <span className="k-m k-sy-state">{edited ? t('sy.edited') : t('sy.saved')}</span>

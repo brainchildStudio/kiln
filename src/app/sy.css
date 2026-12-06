@@ -198,6 +198,25 @@
   gap: 6px;
   margin-top: 6px;
 }
+.k-wk .k-sy-fcode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.k-wk .k-sy-fcode code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--ink-12);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-f0);
+  font-size: var(--fs-xs);
+  user-select: all;
+}
 .k-wk .k-sy-foot {
   display: flex;
   align-items: center;

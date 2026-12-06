@@ -19,7 +19,8 @@ function read(): Lang {
   return 'en'
 }
 
-let lang: Lang = typeof localStorage === 'undefined' ? 'en' : read()
+// 저장소가 없거나(시험) 막힌 곳(Figma 플러그인 패널)에서는 typeof 만으로도 던지므로 read 의 try 에 맡긴다
+let lang: Lang = read()
 if (typeof document !== 'undefined') document.documentElement.lang = lang
 
 export const getLang = () => lang
