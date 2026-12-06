@@ -1,17 +1,16 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useLang } from './i18n'
 import { navigate, usePath } from './router'
 import { getWork } from './store/db'
-import { Home } from './Home'
 import { Hm } from './app/Hm'
 import { Pj } from './app/Pj'
 import { Sb } from './app/Sb'
 import { StoreBanner } from './app/Stale'
 import { St } from './app/St'
 import { Wk } from './app/Wk'
-import { IaBoard } from './design/IaBoard'
-import { FlowBoard } from './design/FlowBoard'
-import { WIRES } from './wire/registry'
+
+// 설계 판(/design)과 와이어(/wire)는 개발 서버에서만 연다. 운영 번들에는 들어가지 않는다
+const DevRoutes = import.meta.env.DEV ? lazy(() => import('./DevRoutes')) : null
 
 /** 화면 작업만 연다. 뺀 작업대의 옛 작업 주소는 프로젝트 첫 화면으로 보낸다 */
 function WorkRoute({ id }: { id: string }) {
@@ -43,18 +42,13 @@ function Routes() {
   const work = path.match(/^\/w\/([\w-]+)$/)
   if (work) return <WorkRoute key={work[1]} id={work[1]} />
   if (path === '/settings') return <St />
-  if (path === '/design') return <Home />
-  if (path === '/design/ia') return <IaBoard />
-  if (path === '/design/flow') return <FlowBoard />
-  const wire = path.match(/^\/wire\/([\w-]+)$/)
-  if (wire) {
-    const s = WIRES.find((w) => w.id === wire[1])
-    if (s) {
-      const state = new URLSearchParams(window.location.search).get('state') ?? s.states[0]?.key ?? ''
-      return <s.Page state={state} />
-    }
-  }
-  return <Home />
+  if (DevRoutes && /^\/(design|wire)(\/|$)/.test(path))
+    return (
+      <Suspense fallback={null}>
+        <DevRoutes path={path} />
+      </Suspense>
+    )
+  return <Hm />
 }
 
 export function App() {

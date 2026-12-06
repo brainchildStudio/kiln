@@ -2,15 +2,6 @@
 import type { ReactNode } from 'react'
 
 const P: Record<string, ReactNode> = {
-  // 브랜드 심볼(감김). 정본 시안 .omc/samples/brand-v2/favicon.svg, 선 굵기와 끝은 아이콘 기본값을 덮어씀
-  kiln: (
-    <svg viewBox="0 0 64 64" width="16" height="16">
-      <g transform="translate(-4.57 -4.57) scale(1.1428)" strokeWidth="8" strokeLinecap="butt" strokeLinejoin="miter">
-        <path d="M8 60V32A24 24 0 0 1 56 32V56H40" />
-        <path d="M40 60V32A8 8 0 0 0 24 32V60" stroke="var(--accent)" />
-      </g>
-    </svg>
-  ),
   check: <path d="M3.5 8.5l3 3 6-7" />,
   flame: <path d="M8 14c2.4 0 4.2-1.7 4.2-4 0-2-1.3-3-2-4.6-.3 1-.9 1.5-1.5 1.7.2-1.8-.4-3.8-2.1-5.1.2 2-2.8 3.7-2.8 7.2C3.8 12 5.6 14 8 14z" />,
   wand: <path d="M3 13l6.5-6.5M11.5 2v3M10 3.5h3M13 8.5v2M12 9.5h2M5.5 3v1.5" />,
@@ -78,12 +69,6 @@ const P: Record<string, ReactNode> = {
       <path d="M10 10l3 3" />
     </>
   ),
-  hand: (
-    <>
-      <path d="M5.5 8V3.8a1 1 0 0 1 2 0V7M7.5 7V2.8a1 1 0 0 1 2 0V7M9.5 7V3.8a1 1 0 0 1 2 0V9M5.5 8L4.4 6.6a1 1 0 0 0-1.6 1.2L5 11.6c.8 1.5 2 2.4 3.6 2.4h.6c2 0 3.3-1.5 3.3-3.6V9" />
-    </>
-  ),
-  filter: <path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" />,
   grid: (
     <>
       <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
@@ -103,18 +88,6 @@ const P: Record<string, ReactNode> = {
     <>
       <rect x="4.5" y="2" width="7" height="12" rx="1.6" />
       <path d="M7 11.8h2" />
-    </>
-  ),
-  cube: (
-    <>
-      <path d="M8 2l5 2.8v6.4L8 14l-5-2.8V4.8z" />
-      <path d="M3 4.8l5 2.8 5-2.8M8 7.6V14" />
-    </>
-  ),
-  shapes: (
-    <>
-      <circle cx="5.2" cy="5.2" r="2.7" />
-      <rect x="8.6" y="8.6" width="5" height="5" rx="1.2" />
     </>
   ),
   layout: (
@@ -143,8 +116,6 @@ const P: Record<string, ReactNode> = {
       <path d="M8 5v3.2l2 1.3" />
     </>
   ),
-  undo: <path d="M5.5 3.5L2.5 6.5l3 3M3 6.5h5.5a3.5 3.5 0 0 1 0 7H6" />,
-  redo: <path d="M10.5 3.5l3 3-3 3M13 6.5H7.5a3.5 3.5 0 0 0 0 7H10" />,
   alert: (
     <>
       <path d="M8 2.5l6 10.5H2z" />
