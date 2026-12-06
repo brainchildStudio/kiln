@@ -3,13 +3,13 @@
 import { migrateProfile, validateProfile } from '../profile/model'
 import { validateOverrides } from '../profile/style'
 import { t } from '../i18n'
-import type { Bench, DocRec, Project, SceneRec, Source, Version, Work } from './db'
+import type { Bench, DocRec, Project, SceneRec, Source, Task, TaskNote, TaskStatus, Version, Work } from './db'
 
 export const BACKUP_FORMAT = 'kiln-backup'
 /** 형식 버전. 읽지 못하는 판은 거절한다 */
-export const BACKUP_VERSION = 3
-/** 읽을 수 있는 옛 형식. 1 은 문서(docs) 칸이 없고, 2 는 문서가 스튜디오 것뿐이다(아이콘 문서는 3 부터) */
-export const BACKUP_READABLE = [1, 2, 3]
+export const BACKUP_VERSION = 4
+/** 읽을 수 있는 옛 형식. 1 은 문서(docs) 칸이 없고, 2 는 문서가 스튜디오 것뿐이다(아이콘 문서는 3 부터), 3 까지는 맡긴 일(tasks) 칸이 없다(4 부터. 없으면 빈 목록으로 읽는다) */
+export const BACKUP_READABLE = [1, 2, 3, 4]
 export const ID_RE = /^[A-Za-z0-9_-]{1,80}$/
 
 /** 3D 파일 한 개. 파일은 base64 글로 담는다 */
@@ -34,6 +34,7 @@ export interface Backup {
   scenes: SceneRec[]
   models: ModelBackup[]
   docs: DocRec[]
+  tasks: Task[]
 }
 
 export class BackupError extends Error {}
@@ -54,7 +55,10 @@ const only = (o: Obj, keys: string[], label: string) => {
 }
 
 const BENCHES: Bench[] = ['screen', '3d', 'icon', 'studio']
-const SOURCES: Source[] = ['original', 'autofix', 'lane:claude', 'lane:gpt', 'manual', 'fired']
+const SOURCES: Source[] = ['original', 'autofix', 'lane:claude', 'lane:gpt', 'manual', 'fired', 'image']
+const TASK_STATUSES: TaskStatus[] = ['run', 'needs', 'ready', 'fired']
+const TASK_NOTES: TaskNote[] = ['below', 'interrupted', 'failed', 'stopped']
+const PROVIDER_IDS = ['anthropic', 'openai']
 const B64 = /^[A-Za-z0-9+/]*={0,2}$/
 
 const ids = (label: string, items: Obj[], key: string): Set<string> => {
@@ -143,6 +147,26 @@ function readDoc(o: Obj, i: number, works: Work[], version: number): DocRec {
   return o as unknown as DocRec
 }
 
+/** 맡긴 일 한 건. 연결된 작업과 대표 판이 백업 안에 있어야 한다 */
+function readTask(o: Obj, i: number, projects: Set<string>, works: Set<string>, versions: Map<string, Version>): Task {
+  const L = nth(t('bk.task'), i)
+  only(o, ['id', 'projectId', 'name', 'prompt', 'refs', 'agents', 'origin', 'target', 'status', 'note', 'errorKind', 'workId', 'repId', 'score', 'left', 'laneScores', 'rounds', 'fixes', 'startedAt', 'createdAt', 'updatedAt'], L)
+  if (!projects.has(o.projectId as string)) fail(`${L}: ${t('bk.noProject')}`)
+  if (!str(o.name) || !str(o.prompt) || !num(o.target) || !num(o.score) || (o.left !== undefined && !num(o.left)) || !num(o.startedAt) || !num(o.createdAt) || !num(o.updatedAt)) fail(`${L}: ${t('bk.badValue')}`)
+  if (!TASK_STATUSES.includes(o.status as TaskStatus) || (o.note !== undefined && !TASK_NOTES.includes(o.note as TaskNote)) || (o.errorKind !== undefined && !str(o.errorKind)) || (o.origin !== undefined && o.origin !== 'image')) fail(`${L}: ${t('bk.taskVal')}`)
+  if (!list(o.refs, `${L} ${t('bk.refs')}`).every(str)) fail(`${L}: ${t('bk.taskVal')}`)
+  const agents = list(o.agents, `${L} ${t('bk.agents')}`)
+  if (!agents.length || !agents.every((a) => PROVIDER_IDS.includes(a as string))) fail(`${L}: ${t('bk.taskVal')}`)
+  for (const k of ['laneScores', 'rounds', 'fixes'] as const) {
+    const m = o[k]
+    if (m === undefined && k !== 'laneScores') continue
+    if (!isObj(m) || Object.entries(m).some(([p, n]) => !PROVIDER_IDS.includes(p) || !num(n))) fail(`${L}: ${t('bk.taskVal')}`)
+  }
+  if (o.workId !== null && !(str(o.workId) && works.has(o.workId as string))) fail(`${L}: ${t('bk.noWork')}`)
+  if (o.repId !== null && !(str(o.repId) && o.workId !== null && versions.get(o.repId as string)?.workId === o.workId)) fail(`${L}: ${t('bk.taskRep')}`)
+  return o as unknown as Task
+}
+
 const readBlob = (v: unknown, L: string): { type: string; base64: string } => {
   if (!isObj(v) || !str(v.type) || !str(v.base64) || !B64.test(v.base64 as string) || (v.base64 as string).length % 4 !== 0) fail(`${L}: ${t('bk.file')}`)
   return v as unknown as { type: string; base64: string }
@@ -179,8 +203,9 @@ export function parseBackup(text: string): Backup {
   if (!isObj(raw) || raw.format !== BACKUP_FORMAT) return fail(t('bk.notKiln'))
   if (typeof raw.version !== 'number' || !BACKUP_READABLE.includes(raw.version)) return fail(t('bk.version', { v: String(raw.version) }))
   if ('keys' in raw) return fail(t('bk.noKeys'))
-  only(raw, ['format', 'version', 'exportedAt', 'projects', 'works', 'versions', 'scenes', 'models', 'docs'], t('bk.backup'))
+  only(raw, ['format', 'version', 'exportedAt', 'projects', 'works', 'versions', 'scenes', 'models', 'docs', 'tasks'], t('bk.backup'))
   if (raw.version === 1 && 'docs' in raw) return fail(t('bk.v1docs'))
+  if (raw.version < 4 && 'tasks' in raw) return fail(t('bk.tasksOld', { v: raw.version }))
 
   const pObjs = items(raw.projects, t('bk.proj'))
   const projectIds = ids(t('bk.proj'), pObjs, 'id')
@@ -209,5 +234,9 @@ export function parseBackup(text: string): Backup {
   const dObjs = raw.version === 1 ? [] : items(raw.docs, t('bk.doc'))
   ids(t('bk.doc'), dObjs, 'workId')
   const docs = dObjs.map((o, i) => readDoc(o, i, works, raw.version as number))
-  return { format: BACKUP_FORMAT, version: raw.version as number, exportedAt: str(raw.exportedAt) ? (raw.exportedAt as string) : '', projects, works, versions, scenes, models, docs }
+  // 형식 3 까지는 맡긴 일 칸이 없다
+  const tObjs = raw.version < 4 ? [] : items(raw.tasks, t('bk.task'))
+  ids(t('bk.task'), tObjs, 'id')
+  const tasks = tObjs.map((o, i) => readTask(o, i, projectIds, workIds, byId))
+  return { format: BACKUP_FORMAT, version: raw.version as number, exportedAt: str(raw.exportedAt) ? (raw.exportedAt as string) : '', projects, works, versions, scenes, models, docs, tasks }
 }

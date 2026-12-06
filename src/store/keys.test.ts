@@ -1,17 +1,17 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, test } from 'vitest'
 import { analyze } from '../lint/analyze'
-import { clearAll, getKey, getKeys, getWork, listVersions, open, removeKey, setKey } from './db'
+import { clearAll, getKeys, getWork, listVersions, open, removeKey, setKey } from './db'
 import { addVersion, createWork } from './works'
 
 describe('키 저장', () => {
   test('넣기, 읽기, 덮어쓰기, 지우기', async () => {
-    expect(await getKey('anthropic')).toBeUndefined()
+    expect(await getKeys()).toEqual({})
     await setKey('anthropic', '  sk-ant-1 ')
     await setKey('openai', 'sk-2')
     expect(await getKeys()).toEqual({ anthropic: 'sk-ant-1', openai: 'sk-2' })
     await setKey('openai', 'sk-3')
-    expect(await getKey('openai')).toBe('sk-3')
+    expect((await getKeys()).openai).toBe('sk-3')
     await removeKey('anthropic')
     expect(await getKeys()).toEqual({ openai: 'sk-3' })
   })
@@ -52,7 +52,7 @@ describe('v1 저장소 올리기', () => {
     resetConnection()
     expect((await getWork('old'))?.name).toBe('옛 작업')
     await setKey('openai', 'sk-x')
-    expect(await getKey('openai')).toBe('sk-x')
+    expect((await getKeys()).openai).toBe('sk-x')
     const { work, version } = await createWork({ projectId: 'p1', name: 'n', lang: 'html', code, analysis: analyze('html', code) })
     const r = await addVersion(work, version, 'lane:claude', code, analyze('html', code), { model: 'm', ms: 1200, tokens: 9 })
     expect((await listVersions(work.id)).find((v) => v.id === r.version.id)?.meta).toEqual({ model: 'm', ms: 1200, tokens: 9 })

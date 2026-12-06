@@ -1,10 +1,11 @@
-// 기기 안 저장소(IndexedDB). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오와 아이콘 문서(docs), 작업 목록(tasks) 여덟 칸.
+// 기기 안 저장소(IndexedDB, 판 8). 로그인 없음. 프로젝트(projects), 작업(works), 판(versions), 키(keys), 3D 장면(scenes), 3D 파일(models), 스튜디오와 아이콘 문서(docs), 맡긴 일(tasks) 여덟 칸.
+// 장면, 3D 파일, 문서는 옛 작업대가 쓰던 칸이라 읽고 쓰는 함수는 없고, 백업(readAll, writeAll)과 지우기만 이 칸들을 다룬다.
 import { t } from '../i18n'
 import type { Finding, Lang } from '../lint/analyze'
 import { defaultProfile, type ProjectProfile } from '../profile/model'
 import type { StyleOverrides } from '../profile/style'
 
-export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired'
+export type Source = 'original' | 'autofix' | 'lane:claude' | 'lane:gpt' | 'manual' | 'fired' | 'image'
 
 export interface ExceptionRec {
   ruleId: string
@@ -85,8 +86,8 @@ export interface DocRec {
 }
 
 export type TaskStatus = 'run' | 'needs' | 'ready' | 'fired'
-/** needs 가 된 까닭: 목표에 못 미침, 중단됨, 모든 레인 실패 */
-export type TaskNote = 'below' | 'interrupted' | 'failed'
+/** needs 가 된 까닭: 남은 어긋남이 있음, 창이 닫혀 중단됨, 모든 레인 실패, 사용자가 멈춤 */
+export type TaskNote = 'below' | 'interrupted' | 'failed' | 'stopped'
 
 /** 일 맡기기의 작업 한 건. 시안은 workId 의 작업 안에 판으로 쌓인다(첫 결과가 나오기 전에는 workId 가 없다) */
 export interface Task {
@@ -98,6 +99,8 @@ export interface Task {
   /** 참고 이미지(data URL) */
   refs: string[]
   agents: Provider[]
+  /** 이미지로 시작한 일(「이 그림대로 재현」). 맨 처음 만든 판의 출처가 'image' 가 된다 */
+  origin?: 'image'
   target: number
   status: TaskStatus
   note?: TaskNote
@@ -107,6 +110,8 @@ export interface Task {
   /** 대표 판 id */
   repId: string | null
   score: number
+  /** 대표 판에 남은 어긋남 수(사유 있는 예외는 뺌). 없으면 아직 모름. 이게 0 일 때만 ready 다 */
+  left?: number
   /** 레인별 점수(Both 일 때 비교용) */
   laneScores: Partial<Record<Provider, number>>
   /** 실행 중 레인별 되먹임 차례(1 부터). 끝나면 비운다 */
@@ -313,10 +318,14 @@ export async function save(work: Work, versions: Version[] = [], drop: string[] 
   await done(tx)
 }
 
+/** 작업과 판, 그 작업에 묶인 맡긴 일(tasks)을 한 번에 지운다 */
 export async function removeWork(id: string): Promise<void> {
   const db = await open()
   const versions = await listVersions(id)
-  const tx = db.transaction(['works', 'versions', 'scenes', 'docs'], 'readwrite')
+  const work = await getWork(id)
+  const tasks = work ? (await listTasks(work.projectId)).filter((k) => k.workId === id) : []
+  const tx = db.transaction(['works', 'versions', 'scenes', 'docs', 'tasks'], 'readwrite')
+  for (const k of tasks) tx.objectStore('tasks').delete(k.id)
   tx.objectStore('works').delete(id)
   tx.objectStore('scenes').delete(id)
   tx.objectStore('docs').delete(id)
@@ -339,11 +348,6 @@ export async function clearAll(): Promise<void> {
   await done(tx)
 }
 
-export async function getKey(provider: Provider): Promise<string | undefined> {
-  const db = await open()
-  return (await wrap<KeyRec | undefined>(db.transaction('keys').objectStore('keys').get(provider)))?.key
-}
-
 export async function getKeys(): Promise<Partial<Record<Provider, string>>> {
   const db = await open()
   const all = await wrap<KeyRec[]>(db.transaction('keys').objectStore('keys').getAll())
@@ -361,30 +365,6 @@ export async function removeKey(provider: Provider): Promise<void> {
   const db = await open()
   const tx = db.transaction('keys', 'readwrite')
   tx.objectStore('keys').delete(provider)
-  await done(tx)
-}
-
-export async function getScene(workId: string): Promise<SceneRec | undefined> {
-  const db = await open()
-  return wrap<SceneRec | undefined>(db.transaction('scenes').objectStore('scenes').get(workId))
-}
-
-export async function putScene(rec: SceneRec): Promise<void> {
-  const db = await open()
-  const tx = db.transaction('scenes', 'readwrite')
-  tx.objectStore('scenes').put(rec)
-  await done(tx)
-}
-
-export async function getDoc(workId: string): Promise<DocRec | undefined> {
-  const db = await open()
-  return wrap<DocRec | undefined>(db.transaction('docs').objectStore('docs').get(workId))
-}
-
-export async function putDoc(rec: DocRec): Promise<void> {
-  const db = await open()
-  const tx = db.transaction('docs', 'readwrite')
-  tx.objectStore('docs').put(rec)
   await done(tx)
 }
 
@@ -407,20 +387,6 @@ export async function listModels(projectId: string): Promise<ModelRec[]> {
   return all.sort((a, b) => a.createdAt - b.createdAt)
 }
 
-export async function putModel(rec: ModelRec): Promise<void> {
-  const db = await open()
-  const tx = db.transaction('models', 'readwrite')
-  tx.objectStore('models').put(rec)
-  await done(tx)
-}
-
-export async function removeModel(id: string): Promise<void> {
-  const db = await open()
-  const tx = db.transaction('models', 'readwrite')
-  tx.objectStore('models').delete(id)
-  await done(tx)
-}
-
 export interface AllData {
   projects: Project[]
   works: Work[]
@@ -428,24 +394,27 @@ export interface AllData {
   scenes: SceneRec[]
   models: ModelRec[]
   docs: DocRec[]
+  tasks: Task[]
 }
 
-/** 백업용: 여섯 칸을 한 번에 읽는다(키는 읽지 않는다). 한 읽기 트랜잭션이라 중간에 바뀌지 않은 모습이다 */
+const DATA_STORES = ['projects', 'works', 'versions', 'scenes', 'models', 'docs', 'tasks']
+
+/** 백업용: 일곱 칸을 한 번에 읽는다(키는 읽지 않는다). 한 읽기 트랜잭션이라 중간에 바뀌지 않은 모습이다 */
 export async function readAll(): Promise<AllData> {
   const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models', 'docs'])
+  const tx = db.transaction(DATA_STORES)
   const all = <T>(name: string) => wrap<T[]>(tx.objectStore(name).getAll())
-  const [projects, works, versions, scenes, models, docs] = await Promise.all([all<Project>('projects'), all<Work>('works'), all<Version>('versions'), all<SceneRec>('scenes'), all<ModelRec>('models'), all<DocRec>('docs')])
-  return { projects, works: works.map(benchOf), versions, scenes, models, docs }
+  const [projects, works, versions, scenes, models, docs, tasks] = await Promise.all([all<Project>('projects'), all<Work>('works'), all<Version>('versions'), all<SceneRec>('scenes'), all<ModelRec>('models'), all<DocRec>('docs'), all<Task>('tasks')])
+  return { projects, works: works.map(benchOf), versions, scenes, models, docs, tasks }
 }
 
-/** 백업 가져오기: 여섯 칸에 한 트랜잭션으로 쓴다. 같은 번호는 덮어쓰고 나머지는 그대로 둔다. 하나라도 실패하면 아무것도 쓰이지 않는다. 키는 건드리지 않는다 */
-export async function writeAll(data: AllData): Promise<void> {
+/** 백업 가져오기: 일곱 칸에 한 트랜잭션으로 쓴다. 같은 번호는 덮어쓰고 나머지는 그대로 둔다. 하나라도 실패하면 아무것도 쓰이지 않는다. 키는 건드리지 않는다. 없는 칸은 건너뛴다 */
+export async function writeAll(data: Partial<AllData>): Promise<void> {
   const db = await open()
-  const tx = db.transaction(['projects', 'works', 'versions', 'scenes', 'models', 'docs'], 'readwrite')
+  const tx = db.transaction(DATA_STORES, 'readwrite')
   const finished = done(tx)
   try {
-    for (const [name, rows] of Object.entries(data)) for (const r of rows) tx.objectStore(name).put(r)
+    for (const [name, rows] of Object.entries(data)) for (const r of rows ?? []) tx.objectStore(name).put(r)
   } catch (e) {
     tx.abort()
     await finished.catch(() => {})

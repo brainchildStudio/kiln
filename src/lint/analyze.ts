@@ -2,6 +2,7 @@
 // (브라우저는 worker 가 browser.ts 로, Node 테스트는 oxc-parser 네이티브로 꽂는다).
 import { DEFAULT_CONFIG, designScore, fixSource, lintSource, type LintConfig, type Violation } from './vendor/tools/ds-lint/core.ts'
 import { parseSource } from './vendor/tools/ds-lint/host.ts'
+import { isAllowedImport } from '../preview/allow'
 
 export type Lang = 'react' | 'html'
 
@@ -28,7 +29,7 @@ export interface Analysis {
   score: number
   /** 미리보기용: 요소마다 data-kiln-el 을 심은 코드 */
   instrumented: string
-  /** react 밖의 import. 미리보기 오류 상태가 된다 */
+  /** 허용 목록(src/preview/allow.ts) 밖의 import. 미리보기 오류 상태가 된다. import type 은 지워지므로 세지 않는다 */
   badImports: { source: string; line: number }[]
   /** 코드를 읽지 못했을 때 */
   parseError?: { message: string; line: number }
@@ -152,7 +153,7 @@ export function analyze(lang: Lang, code: string, cfg: LintConfig = DEFAULT_CONF
       els = jsxElements(res.program)
       for (const st of res.program.body as N[]) {
         const src = st.source?.value
-        if (typeof src === 'string' && src !== 'react') badImports.push({ source: src, line: lineOf(starts, st.start) })
+        if (typeof src === 'string' && st.importKind !== 'type' && st.exportKind !== 'type' && !isAllowedImport(src)) badImports.push({ source: src, line: lineOf(starts, st.start) })
       }
     }
   } else els = htmlElements(code)

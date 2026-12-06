@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { t } from '../i18n'
 import { Link, navigate } from '../router'
-import { getKeys, getWork, removeWork, type Project, type Provider, type Work } from '../store/db'
+import { getKeys, getWork, listTasks, removeWork, type Project, type Provider, type Work } from '../store/db'
 import { openFindings } from '../store/exceptions'
 import { renameProject, stepsOf, styleOf } from '../store/projects'
 import { renameWork } from '../store/works'
 import { benchOf } from './benches'
 import { curOf, duplicateWork, firedOf, loadRows, type Row } from './Hm'
 import { importInto } from './example'
-import { ImportSheet, type ImportInput } from './ImportSheet'
+import { ImportSheet, type ImageInput, type ImportInput, type Prefill } from './ImportSheet'
+import { analyzeCode } from '../lint/client'
+import { DEFAULT_TARGET, newTask, onTasksChanged, runTask } from '../store/tasks'
+import { fakeLanes, fixWith, makeWith } from './taskLanes'
+import { clearTaskDraft, loadTaskDraft, saveTaskDraft, type TaskDraft } from './Tk'
+import { imageProblem, readDataUrl } from './image'
+import { usePasteImport } from './paste'
 import { Icon } from './icons'
 import { BrandLogo } from './BrandLogo'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
@@ -69,7 +75,13 @@ export function PjRail({ p, active }: { p: Pick<Project, 'id' | 'name'>; active:
 export function Pj({ id }: { id: string }) {
   const [row, setRow] = useState<Row | null>(null)
   const [missing, setMissing] = useState(false)
-  const [sheet, setSheet] = useState(false)
+  // 키 설정에서 돌아왔을 때 두고 간 그림이 있으면 그 그림으로 시트를 다시 연다
+  const [draft] = useState(() => (loadTaskDraft()?.origin === 'image' ? loadTaskDraft() : null))
+  const [sheet, setSheet] = useState(!!draft)
+  const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : undefined)
+  const [sheetSrc, setSheetSrc] = useState<'code' | 'image'>('code')
+  const [imgTask, setImgTask] = useState<string | null>(null)
+  const [imgFail, setImgFail] = useState('')
   const [busy, setBusy] = useState(false)
   const [menu, setMenu] = useState<string | null>(null)
   const [renP, setRenP] = useState(false)
@@ -95,6 +107,37 @@ export function Pj({ id }: { id: string }) {
   }, [menu])
 
   const style = useMemo(() => styleOf(row?.project), [row?.project])
+  const hasKey = { anthropic: fakeLanes() || !!keys.anthropic, openai: fakeLanes() || !!keys.openai }
+  // 어디서든 붙여넣기: 그림은 이미지 길로, 코드는 가져오기 시트로(확인 뒤에 저장)
+  usePasteImport(!sheet && !renP && !renW && !delW, async (pasted, files) => {
+    setImgFail('')
+    if (pasted.kind === 'code') {
+      setPrefill({ code: pasted.code, lang: pasted.lang })
+      setSheetSrc('code')
+      return setSheet(true)
+    }
+    const f = files[pasted.index]
+    if (imageProblem(f)) return
+    setPrefill({ image: await readDataUrl(f) })
+    setSheetSrc('image')
+    setSheet(true)
+  })
+  // 그림으로 시작한 일의 첫 시안이 나오면 그 작업으로 옮겨 간다. 못 만들었으면 시트에 알린다
+  useEffect(() => {
+    if (!imgTask) return
+    const check = async () => {
+      const k = (await listTasks(id)).find((x) => x.id === imgTask)
+      if (!k) return
+      if (k.workId) return navigate(`/w/${k.workId}`)
+      if (k.status !== 'run') {
+        setImgTask(null)
+        setBusy(false)
+        setImgFail(t('im.imgFail'))
+      }
+    }
+    check()
+    return onTasksChanged(check)
+  }, [imgTask, id])
   const steps = useMemo(() => stepsOf(style.tokensCss), [style])
 
   if (missing) {
@@ -125,6 +168,24 @@ export function Pj({ id }: { id: string }) {
     } finally {
       setBusy(false)
     }
+  }
+  // 그림으로 시안 만들기: 일 맡기기의 만들기 길. 키가 없으면 그림을 둔 채 키 설정으로 가고, 돌아오면 같은 그림으로 시트가 열린다
+  const startImage = (i: ImageInput) => {
+    const o: TaskDraft = { prompt: t('im.imgPrompt'), refs: [i.ref], agents: i.agents, target: DEFAULT_TARGET, origin: 'image', name: i.name }
+    if (i.agents.some((a) => !hasKey[a])) {
+      saveTaskDraft(o)
+      return navigate('/settings#keys', false, { from: `/p/${id}` })
+    }
+    clearTaskDraft()
+    setImgFail('')
+    setBusy(true)
+    const k = newTask({ projectId: p.id, ...o, fallbackName: t('im.untitled') })
+    setImgTask(k.id)
+    runTask(k, { make: makeWith(keys, style), fix: fixWith(keys, style), analyze: (l, c) => analyzeCode(l, c, style.lintConfig) }).catch(() => {
+      setImgTask(null)
+      setBusy(false)
+      setImgFail(t('im.imgFail'))
+    })
   }
   const recent = [...works].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8)
   const rules = moreRules ? style.rules : style.rules.slice(0, SHOW_RULES)
@@ -158,9 +219,9 @@ export function Pj({ id }: { id: string }) {
               </div>
               <p>{b.blurb}</p>
               <div className="k-pj-imp" aria-label={t('pj.canImport')}>
-                <span className="k-pj-chip is-soon">{t('src.image')}</span>
+                <span className="k-pj-chip">{t('src.image')}</span>
                 <span className="k-pj-chip is-soon">{t('src.figma')}</span>
-                <span className="k-pj-chip is-soon">{t('src.generator')}</span>
+                <span className="k-pj-chip">{t('src.generator')}</span>
                 <span className="k-pj-chip">{t('src.code')}</span>
               </div>
               <div className="k-pj-mini" aria-hidden>
@@ -180,7 +241,7 @@ export function Pj({ id }: { id: string }) {
                 <span className="k-pj-stat">
                   <b className="k-m">{bakedWorks.length}</b>{t('hm.baked')}
                 </span>
-                <Button small onClick={() => setSheet(true)}>
+                <Button small onClick={() => (setSheetSrc('code'), setPrefill(undefined), setSheet(true))}>
                   {t('pj.importDraft')}
                 </Button>
                 <Button small variant="primary" disabled={!latest} onClick={() => latest && navigate(`/w/${latest.id}`)}>
@@ -331,7 +392,7 @@ export function Pj({ id }: { id: string }) {
         <StatusItem icon="folder">{p.name}</StatusItem>
       </StatusBar>
 
-      {sheet && <ImportSheet busy={busy} onClose={() => setSheet(false)} onImport={doImport} />}
+      {sheet && <ImportSheet initial={sheetSrc} prefill={prefill} has={hasKey} busy={busy} error={imgFail} onClose={() => (clearTaskDraft(), setSheet(false), setPrefill(undefined), setImgFail(''))} onImport={doImport} onImage={startImage} />}
       {renP && (
         <div className="k-scrim">
           <form

@@ -294,12 +294,15 @@
   min-height: 0;
 }
 .k-wk .k-left .k-boards {
-  flex: 0 1 auto;
+  /* 왼쪽 열이 스크롤하므로 칸은 줄지 않고, 판 목록은 max-height 안에서 스크롤 */
+  flex: none;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 .k-wk .k-left .k-boards .k-pb {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
 }
 .k-wk .k-left .k-base {
@@ -1167,7 +1170,74 @@
   margin: 0 0 0 4px;
   padding: 0 6px;
 }
-/* 열 수 있는 다른 작업대는 올리면 글자가 밝아짐 */
-.k-wk .k-benchseg > button:not(.is-on):not(.is-soon):hover {
-  color: var(--tx-f0);
+
+/* 렌더 실측 핀: 속이 빈 동그라미. 정적 점검의 번호 핀(채운 알약)과 모양으로 가른다 */
+.k-wk .k-pin.is-measure {
+  display: block;
+}
+.k-wk .k-pin.is-measure::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--err);
+  background: #ffffffb3;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px #11111466;
+  transition: transform var(--ease);
+}
+.k-wk .k-pin.is-measure:hover::before {
+  transform: scale(1.15);
+}
+.k-wk .k-pin.is-measure.is-focus::before {
+  border-color: var(--sel);
+  box-shadow: 0 0 0 1.5px #fff, 0 0 0 4px #14141466;
+}
+.k-wk .k-outline.is-measure {
+  border-style: dashed;
+}
+.k-wk .k-meas {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.k-wk .k-meas h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-s, 12px);
+  font-weight: 600;
+}
+.k-wk .k-meas h3 .k-m {
+  color: var(--tx-80);
+  font-weight: 500;
+}
+.k-wk .k-meas > p {
+  margin: 0;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+.k-wk .k-meas ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-wk .k-num.is-measure {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--err);
+}
+.k-wk .k-vrow.is-focus .k-num.is-measure {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--on);
+}
+.k-wk .k-vrow .k-tag {
+  flex: none;
+  color: var(--tx-80);
+  font: 500 10px / 1 var(--mono);
+}
+.k-wk .k-modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }

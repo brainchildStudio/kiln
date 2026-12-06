@@ -25,11 +25,11 @@ export interface ImportSource {
   ready: boolean
 }
 
-/** 시안 가져오기 순서: 이미지, Figma, 생성기 결과가 앞, 코드 붙여넣기가 뒤. 지금은 코드 붙여넣기만 동작 */
+/** 시안 가져오기 순서: 이미지, Figma, 생성기 결과가 앞, 코드 붙여넣기가 뒤. 지금은 생성기 결과와 코드 붙여넣기가 동작 */
 export const IMPORT_SOURCES: ImportSource[] = [
-  { key: 'image', get label() { return t('src.image') }, icon: 'eye', ready: false },
+  { key: 'image', get label() { return t('src.image') }, icon: 'eye', ready: true },
   { key: 'figma', get label() { return t('src.figma') }, icon: 'link', ready: false },
-  { key: 'generator', get label() { return t('src.generator') }, icon: 'stack', ready: false },
+  { key: 'generator', get label() { return t('src.generator') }, icon: 'stack', ready: true },
   { key: 'code', get label() { return t('src.code') }, icon: 'download', ready: true },
 ]
 

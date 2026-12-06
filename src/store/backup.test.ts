@@ -2,7 +2,10 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { defaultProfile } from '../profile/model'
 import { BackupError, backupText, exportAll, importAll, parseBackup } from './backup'
-import { clearAll, getKeys, listModels, listProjects, listVersions, listWorks, getDoc, getScene, putDoc, putModel, putScene, saveProject, save, setKey, writeAll, type Project, type Version, type Work } from './db'
+import { clearAll, getKeys, listModels, listProjects, listTasks, listVersions, listWorks, putTask, readAll, saveProject, save, setKey, writeAll, type Project, type Task, type Version, type Work } from './db'
+
+const getDoc = async (id: string) => (await readAll()).docs.find((d) => d.workId === id)
+const getScene = async (id: string) => (await readAll()).scenes.find((d) => d.workId === id)
 
 const project: Project = { id: 'p1', name: '프로젝트', style: { kind: 'default' }, profile: { ...defaultProfile(), name: '달빛', accent: '#2563eb' }, createdAt: 1, updatedAt: 2 }
 const work: Work = { id: 'w1', projectId: 'p1', bench: 'screen', name: '시안', lang: 'react', currentId: 'v2', example: false, createdAt: 1, updatedAt: 2 }
@@ -29,14 +32,19 @@ async function seed() {
   await saveProject(project)
   await save(work, [ver('v1', null), ver('v2', 'v1')])
   await save(work3d)
-  await putScene({ workId: 'w3', state: { assetId: 'm1' }, size: 1024, angles: ['front', 'side'], firedSig: 'sig', updatedAt: 9 })
-  await putModel({ id: 'm1', projectId: 'p1', name: '몽이', kind: 'character', blob: new Blob([GLB], { type: 'model/gltf-binary' }), thumb: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }), createdAt: 3 })
+  await writeAll({
+    scenes: [{ workId: 'w3', state: { assetId: 'm1' }, size: 1024, angles: ['front', 'side'], firedSig: 'sig', updatedAt: 9 }],
+    models: [{ id: 'm1', projectId: 'p1', name: '몽이', kind: 'character', blob: new Blob([GLB], { type: 'model/gltf-binary' }), thumb: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }), createdAt: 3 }],
+  })
   await save(workStudio)
-  await putDoc({ workId: 'ws', kind: 'print', body: studioBody, firedSig: 's', updatedAt: 4 })
+  await writeAll({ docs: [{ workId: 'ws', kind: 'print', body: studioBody, firedSig: 's', updatedAt: 4 }] })
   await save(workIcon)
-  await putDoc({ workId: 'wi', kind: 'brand', body: iconBody, firedSig: 'i', updatedAt: 6 })
+  await writeAll({ docs: [{ workId: 'wi', kind: 'brand', body: iconBody, firedSig: 'i', updatedAt: 6 }] })
+  await putTask(task)
   await setKey('anthropic', 'sk-secret-value')
 }
+
+const task: Task = { id: 'k1', projectId: 'p1', name: '러닝', prompt: '러닝 요약', refs: [], agents: ['anthropic'], target: 85, status: 'ready', workId: 'w1', repId: 'v2', score: 93, laneScores: { anthropic: 93 }, startedAt: 1, createdAt: 1, updatedAt: 2 }
 
 const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer())
 
@@ -55,7 +63,9 @@ describe('백업 내보내기와 가져오기', () => {
     expect(await listProjects()).toEqual([])
 
     const count = await importAll(parseBackup(text))
-    expect(count).toEqual({ projects: 1, works: 4, versions: 2, models: 1, docs: 2 })
+    expect(count).toEqual({ projects: 1, works: 4, versions: 2, models: 1, docs: 2, tasks: 1 })
+    const [k] = await listTasks('p1')
+    expect([k.id, k.workId, k.repId, k.status]).toEqual(['k1', 'w1', 'v2', 'ready'])
     const [p] = await listProjects()
     expect(p.profile).toEqual(project.profile)
     expect((await listWorks()).map((w) => w.id).sort()).toEqual(['w1', 'w3', 'wi', 'ws'])
@@ -123,7 +133,36 @@ describe('백업 내보내기와 가져오기', () => {
     await rejects((b) => (b.projects[0].dials = { zoom: 1 }), /zoom/)
     await rejects((b) => (b.docs[1].workId = 'nope'), /속한 studio 작업/)
     await rejects((b) => (b.docs[0].workId = 'w3'), /속한 icon 작업/)
-    await rejects((b) => (b.version = 2), /아이콘 문서가 들어갈 수 없음/)
+    await rejects((b) => (delete b.tasks, (b.version = 2)), /아이콘 문서가 들어갈 수 없음/)
+    await rejects((b) => (b.version = 3), /맡긴 일이 들어갈 수 없음/)
+    await rejects((b) => (b.tasks[0].projectId = 'nope'), /프로젝트가 백업에 없음/)
+    await rejects((b) => (b.tasks[0].workId = 'nope'), /속한 작업/)
+    await rejects((b) => (b.tasks[0].repId = 'nope'), /대표 판/)
+    await rejects((b) => (b.tasks[0].status = 'weird'), /맡긴 일의 값/)
+    await rejects((b) => (b.tasks[0].agents = ['x']), /맡긴 일의 값/)
+    await rejects((b) => (b.tasks[0].origin = 'figma'), /맡긴 일의 값/)
+    await rejects((b) => (b.tasks[0].laneScores = { anthropic: 'x' }), /맡긴 일의 값/)
+    await rejects((b) => b.tasks.push({ ...b.tasks[0] }), /겹침/)
+  })
+
+  test('이미지에서 시작한 판(source image)과 일(origin image)은 백업으로 오간다', async () => {
+    const b = await base()
+    b.versions[0].source = 'image'
+    b.tasks[0].origin = 'image'
+    const p = parseBackup(JSON.stringify(b))
+    expect(p.versions.some((v) => v.source === 'image')).toBe(true)
+    expect(p.tasks[0].origin).toBe('image')
+  })
+
+  test('형식 3 이하 백업은 맡긴 일 칸이 없어도 읽고 빈 목록으로 가져온다', async () => {
+    const b = await base()
+    b.version = 3
+    delete b.tasks
+    await clearAll()
+    const count = await importAll(parseBackup(JSON.stringify(b)))
+    expect(count.tasks).toBe(0)
+    expect(await listTasks('p1')).toEqual([])
+    expect(parseBackup(JSON.stringify(b)).tasks).toEqual([])
   })
 
   test('형식 1 백업(스튜디오 문서 칸이 없는 것)도 읽고, 옛 판 프로필은 올려서 담는다', async () => {
@@ -133,6 +172,7 @@ describe('백업 내보내기와 가져오기', () => {
     })()
     b.version = 1
     delete b.docs
+    delete b.tasks
     b.works = b.works.filter((w: Work) => w.bench !== 'studio' && w.bench !== 'icon')
     const { version: _v, ...old } = b.projects[0].profile
     b.projects[0].profile = { version: 1, name: old.name, industry: old.industry, tagline: old.tagline, accent: old.accent, story: { oneLiner: '', problem: [], solution: [], traction: [], roadmap: [] } }
@@ -147,7 +187,7 @@ describe('백업 내보내기와 가져오기', () => {
     await seed()
     const before = (await listWorks()).length
     const bad = { ...work, id: undefined } as unknown as Work
-    await expect(writeAll({ projects: [{ ...project, name: '새 이름' }], works: [bad], versions: [], scenes: [], models: [], docs: [] })).rejects.toThrow()
+    await expect(writeAll({ projects: [{ ...project, name: '새 이름' }], works: [bad], versions: [], scenes: [], models: [], docs: [], tasks: [] })).rejects.toThrow()
     expect((await listProjects())[0].name).toBe('프로젝트')
     expect((await listWorks()).length).toBe(before)
   })

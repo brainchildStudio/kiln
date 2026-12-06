@@ -1,6 +1,6 @@
 // 일 맡기기 화면 부품: 왼쪽 작업 목록 레일, 새 작업 카드, 진행 표시, 점검 칸 안내.
 import { useEffect, useRef, useState } from 'react'
-import { errorLine, type AgentErrorKind, type Provider } from '../agent'
+import { REF_IMAGE_TYPES, errorLine, type AgentErrorKind, type Provider } from '../agent'
 import { t } from '../i18n'
 import type { Task, TaskStatus } from '../store/db'
 import { DEFAULT_TARGET, FIX_ROUNDS, groupTasks, stepTarget } from '../store/tasks'
@@ -8,6 +8,57 @@ import { Icon } from './icons'
 import { Button, Dot, Panel } from './kit'
 import { ago } from './time'
 import './tk.css'
+
+/** 실행 중인 일이 있을 때만 1초마다 시계를 돌린다. 시계를 쓰는 부품 안에서만 다시 그린다 */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!active) return
+    setNow(Date.now())
+    const h = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(h)
+  }, [active])
+  return now
+}
+
+/** 키가 없어 키 설정으로 가기 전에 쓰던 글을 두고 가는 곳(돌아오면 그대로 열린다) */
+export interface TaskDraft {
+  prompt: string
+  refs: string[]
+  agents: Provider[]
+  target: number
+  /** 이미지로 시작한 일이면 'image'(「이 그림대로 재현」), 이때 name 은 작업 이름 */
+  origin?: 'image'
+  name?: string
+}
+const DRAFT_KEY = 'kiln:task-draft'
+export function saveTaskDraft(d: TaskDraft): void {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+  } catch {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, refs: [] }))
+    } catch {
+      // 저장 공간이 없으면 글만이라도 못 남기는 것이라 그대로 둔다
+    }
+  }
+}
+export function loadTaskDraft(): TaskDraft | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') as TaskDraft | null
+    return d && typeof d.prompt === 'string' && Array.isArray(d.agents) && d.agents.length ? { ...d, refs: Array.isArray(d.refs) ? d.refs : [], origin: d.origin === 'image' ? 'image' : undefined } : null
+  } catch {
+    return null
+  }
+}
+export const hasTaskDraft = () => loadTaskDraft() !== null
+export function clearTaskDraft(): void {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY)
+  } catch {
+    // 접근할 수 없으면 지울 것도 없다
+  }
+}
 
 const BADGE = { anthropic: 'C', openai: 'G' } as const
 const NAME = { anthropic: 'Claude', openai: 'GPT' } as const
@@ -38,7 +89,7 @@ const mmss = (ms: number) => {
 const roundOf = (k: Task) => Math.max(0, ...Object.values(k.rounds ?? {}).map((n) => n ?? 0))
 const fixCount = (k: Task) => Math.max(0, ...Object.values(k.fixes ?? {}).map((n) => n ?? 0))
 const timeOf = (k: Task, now: number) => (k.status === 'run' ? mmss(now - k.startedAt) : ago(k.updatedAt, now))
-const whyOf = (k: Task) => (k.status === 'run' ? (roundOf(k) ? t('tk.sFixing', { n: roundOf(k), max: FIX_ROUNDS }) : '') : k.status !== 'needs' ? '' : k.note === 'interrupted' ? t('tk.sInterrupted') : k.note === 'failed' ? t('tk.sFailed') : t('tk.needs'))
+const whyOf = (k: Task) => (k.status === 'run' ? (roundOf(k) ? t('tk.sFixing', { n: roundOf(k), max: FIX_ROUNDS }) : '') : k.status !== 'needs' ? '' : k.note === 'interrupted' ? t('tk.sInterrupted') : k.note === 'failed' ? t('tk.sFailed') : k.note === 'stopped' ? t('tk.sStopped') : t('tk.needs'))
 
 const StatusIcon = ({ s }: { s: TaskStatus }) =>
   s === 'run' ? <i className="k-tk-spin" /> : s === 'needs' ? <i className="k-tk-q">!</i> : <Icon name={s === 'ready' ? 'check' : 'flame'} />
@@ -46,13 +97,13 @@ const StatusIcon = ({ s }: { s: TaskStatus }) =>
 interface RailProps {
   tasks: Task[]
   selId: string | null
-  now: number
   onOpen: (k: Task) => void
   onNew: () => void
 }
 
-export function TaskRail({ tasks, selId, now, onOpen, onNew }: RailProps) {
+export function TaskRail({ tasks, selId, onOpen, onNew }: RailProps) {
   const [firedOpen, setFiredOpen] = useState(false)
+  const now = useNow(tasks.some((k) => k.status === 'run'))
   const g = groupTasks(tasks)
   return (
     <Panel title={t('tk.title')} icon="checks" className="k-tk" right={<Button small icon="plus" onClick={onNew}>{t('tk.new')}</Button>}>
@@ -119,21 +170,25 @@ interface ComposerProps {
   rules: number
   /** 키 있음 여부. 없는 레인으로 시작하면 키 설정으로 보낸다 */
   has: Record<Provider, boolean>
-  onStart: (o: { prompt: string; refs: string[]; agents: Provider[]; target: number }) => void
+  onStart: (o: TaskDraft) => void
   onClose: () => void
 }
 
 export function TaskComposer({ rules, has, onStart, onClose }: ComposerProps) {
-  const [prompt, setPrompt] = useState('')
-  const [refs, setRefs] = useState<{ name: string; url: string }[]>([])
-  const [pick, setPick] = useState<Pick>('anthropic')
-  const [target, setTarget] = useState(DEFAULT_TARGET)
+  const [saved] = useState(loadTaskDraft)
+  const [prompt, setPrompt] = useState(saved?.prompt ?? '')
+  const [refs, setRefs] = useState<{ name: string; url: string }[]>(() => (saved?.refs ?? []).map((url, i) => ({ name: `ref ${i + 1}`, url })))
+  const [pick, setPick] = useState<Pick>(() => (saved ? (saved.agents.length > 1 ? 'both' : (saved.agents[0] as Exclude<Pick, 'both'>)) : 'anthropic'))
+  const [target, setTarget] = useState(saved?.target ?? DEFAULT_TARGET)
+  const [refErr, setRefErr] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const agents = AGENTS_OF[pick]
   const missing = agents.filter((p) => !has[p])
-  const go = () => prompt.trim() && onStart({ prompt, refs: refs.map((r) => r.url), agents, target })
+  const go = () => prompt.trim() && onStart({ prompt, refs: refs.map((r) => r.url), agents, target, ...(saved?.origin && refs.length ? { origin: saved.origin, name: saved.name } : {}) })
   const add = async (list: FileList | null) => {
-    const ok = [...(list ?? [])].filter((f) => f.type.startsWith('image/') && f.size <= MAX_BYTES).slice(0, MAX_REFS - refs.length)
+    const files = [...(list ?? [])]
+    setRefErr(files.some((f) => !REF_IMAGE_TYPES.includes(f.type)))
+    const ok = files.filter((f) => REF_IMAGE_TYPES.includes(f.type) && f.size <= MAX_BYTES).slice(0, MAX_REFS - refs.length)
     const next = await Promise.all(ok.map(async (f) => ({ name: f.name, url: await readUrl(f) })))
     setRefs((r) => [...r, ...next])
   }
@@ -164,7 +219,7 @@ export function TaskComposer({ rules, has, onStart, onClose }: ComposerProps) {
             {t('tk.addRef')}
           </Button>
         )}
-        <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
+        <input ref={file} type="file" accept={REF_IMAGE_TYPES.join(",")} multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
       </div>
       <div className="k-tk-crow">
         <span className="k-tk-lbl">{t('tk.agent')}</span>
@@ -190,44 +245,66 @@ export function TaskComposer({ rules, has, onStart, onClose }: ComposerProps) {
           {t('tk.start')}
         </Button>
       </div>
+      {refErr && <p className="k-tk-warn">{t('tk.refType')}</p>}
       {missing.length > 0 && <p className="k-tk-warn">{t('tk.keyMissing', { who: whoOf(missing) })}</p>}
     </section>
   )
 }
 
 /** 시안 위에 덮는 진행 표시 */
-export function TaskRunning({ task, again }: { task: Task; again?: boolean }) {
+export function TaskRunning({ task, again, onStop }: { task: Task; again?: boolean; onStop?: () => void }) {
+  const now = useNow(task.status === 'run')
   return (
     <div className="k-tk-run" role="status">
       <i className="k-tk-spin is-lg" />
       <span>{roundOf(task) ? t('tk.fixing', { who: whoOf(task.agents), n: roundOf(task), max: FIX_ROUNDS }) : t(again ? 'tk.workingAgain' : 'tk.working', { who: whoOf(task.agents) })}</span>
+      <span className="k-m">{mmss(now - task.startedAt)}</span>
+      {onStop && (
+        <Button small onClick={onStop}>
+          {t('tk.stop')}
+        </Button>
+      )}
     </div>
   )
 }
 
-/** 첫 시안이 나오기 전의 가운데 칸 */
-export function TaskPending({ task, now }: { task: Task; now: number }) {
+/** 첫 시안이 나오기 전의 가운데 칸. 실행 중이 아니면 왜 멈췄는지를 보인다 */
+export function TaskPending({ task, onStop, onKeys }: { task: Task; onStop?: () => void; onKeys?: () => void }) {
+  const run = task.status === 'run'
   return (
     <div className="k-tk-pend">
       <div className="k-tk-cap">
         <b>{task.name}</b>
-        <span className="k-chip">{t('tk.run')}</span>
+        <span className="k-chip">{run ? t('tk.run') : t('tk.needs')}</span>
         <Badges agents={task.agents} />
-        <span className="k-m">{mmss(now - task.startedAt)}</span>
       </div>
-      {task.status === 'run' ? <TaskRunning task={task} /> : <p className="k-tk-warn">{t('tk.pendingName')}</p>}
+      {run ? (
+        <TaskRunning task={task} onStop={onStop} />
+      ) : (
+        <>
+          <p className="k-tk-warn">{noteText(task)}</p>
+          {task.note === 'failed' && task.errorKind === 'bad-key' && onKeys && (
+            <Button onClick={onKeys}>{t('tk.checkKey')}</Button>
+          )}
+        </>
+      )}
     </div>
   )
 }
 
 const noteText = (k: Task) =>
-  k.note === 'interrupted' ? t('tk.noteInterrupted') : k.note === 'failed' ? t('tk.noteFailed', { why: errorLine((k.errorKind ?? 'network') as AgentErrorKind) }) : fixCount(k)
-      ? t('tk.noteBelowFixed', { n: Math.max(0, k.target - k.score), r: fixCount(k) })
-      : t('tk.noteBelow', { n: Math.max(0, k.target - k.score) })
+  k.note === 'interrupted'
+    ? t('tk.noteInterrupted')
+    : k.note === 'stopped'
+      ? t('tk.noteStopped')
+      : k.note === 'failed'
+        ? t('tk.noteFailed', { why: errorLine((k.errorKind ?? 'network') as AgentErrorKind) })
+        : fixCount(k)
+          ? t('tk.noteBelowFixed', { n: k.left ?? 1, r: fixCount(k) })
+          : t('tk.noteBelow', { n: k.left ?? 1 })
 
-/** 점검 칸 위에 붙는 일의 상태. 점수와 목표, Needs you 안내, Ask again */
-/** inFoot 이면 Ask again 은 점검 칸 하단에 따로 있다 */
-export function TaskNote({ task, onAsk, inFoot }: { task: Task; onAsk: () => void; inFoot?: boolean }) {
+/** 점검 칸 위에 붙는 일의 상태. 점수와 목표, 확인 필요 안내, 다시 요청. inFoot 이면 다시 요청은 점검 칸 하단에 따로 있다 */
+export function TaskNote({ task, onAsk, onKeys, inFoot }: { task: Task; onAsk: () => void; onKeys?: () => void; inFoot?: boolean }) {
   const need = task.status === 'needs'
   const both = task.agents.length > 1 && task.laneScores.anthropic !== undefined && task.laneScores.openai !== undefined
   return (
@@ -250,6 +327,11 @@ export function TaskNote({ task, onAsk, inFoot }: { task: Task; onAsk: () => voi
             {t('tk.needs')}
           </b>
           <span>{noteText(task)}</span>
+          {task.note === 'failed' && task.errorKind === 'bad-key' && onKeys && (
+            <Button small onClick={onKeys}>
+              {t('tk.checkKey')}
+            </Button>
+          )}
         </div>
       ) : (
         task.status === 'ready' && <p className="k-tk-sub">{fixCount(task) ? t('tk.readyNoteFixed', { n: task.score, r: fixCount(task) }) : t('tk.readyNote', { n: task.score })}</p>
@@ -264,11 +346,11 @@ export function TaskNote({ task, onAsk, inFoot }: { task: Task; onAsk: () => voi
 }
 
 /** 첫 시안이 없는 일의 오른쪽 칸 */
-export function TaskSide({ task, onAsk }: { task: Task; onAsk: () => void }) {
+export function TaskSide({ task, onAsk, onKeys }: { task: Task; onAsk: () => void; onKeys?: () => void }) {
   return (
     <Panel title={t('tk.checkTitle')} icon="checks" className="k-right">
       <div className="k-rbody">
-        <TaskNote task={task} onAsk={onAsk} />
+        <TaskNote task={task} onAsk={onAsk} onKeys={onKeys} />
       </div>
     </Panel>
   )

@@ -8,6 +8,8 @@ import { t } from '../i18n'
 import { Icon } from './icons'
 import { Button } from './kit'
 import { clusterPins, placePins } from './pins'
+import type { AuditItem, AuditReport } from '../preview/measure'
+import { itemKey, type Theme } from './measureView'
 
 interface Report {
   rects: Record<string, [number, number, number, number]>
@@ -31,12 +33,20 @@ interface Props {
   openRule?: string
   /** 프로젝트 스타일 기준의 토큰 CSS. 바뀌면 미리보기는 다시 그리지 않고 토큰만 갈아 끼운다 */
   tokensCss?: string
+  /** 미리보기 안 화면 모드 */
+  theme?: Theme
+  /** 렌더 실측이 끝나면 알린다 */
+  onAudit?: (r: AuditReport) => void
+  /** 캔버스에 속이 빈 핀으로 그릴 실측 항목과 점검 목록에서 고른 항목 */
+  measured?: AuditItem[]
+  measuredFocus?: string | null
+  onMeasuredPin?: (key: string) => void
   onPin: (n: number) => void
   onShowCode: () => void
 }
 
 // 샌드박스 iframe(allow-scripts 만, 부모 origin 접근 없음). 핀은 iframe 위에 겹친 층에 그린다
-export function Frame({ version, width, pins, focus, openRule, tokensCss, onPin, onShowCode }: Props) {
+export function Frame({ version, width, pins, focus, openRule, tokensCss, theme = 'light', onAudit, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
   const [built, setBuilt] = useState<Built | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
@@ -68,11 +78,24 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, onPin,
     ref.current?.contentWindow?.postMessage({ kiln: 'tokens', css: cssRef.current }, '*')
   }
   useEffect(sendTokens, [tokensCss])
+  const themeRef = useRef(theme)
+  themeRef.current = theme
+  const sendTheme = () => ref.current?.contentWindow?.postMessage({ kiln: 'theme', theme: themeRef.current }, '*')
+  useEffect(sendTheme, [theme])
+  const onAuditRef = useRef(onAudit)
+  onAuditRef.current = onAudit
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source !== ref.current?.contentWindow || !e.data?.kiln) return
-      if (e.data.type === 'rects') sendTokens()
+      if (e.data.type === 'rects') {
+        sendTokens()
+        if (themeRef.current === 'dark') sendTheme()
+      }
+      if (e.data.type === 'audit') {
+        const { type: _t, kiln: _k, ...r } = e.data
+        onAuditRef.current?.(r as AuditReport)
+      }
       if (e.data.type === 'rects') setReport({ rects: e.data.rects, height: e.data.height })
       else if (e.data.type === 'error') setRunError(e.data.message)
     }
@@ -120,6 +143,26 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, onPin,
               </div>
             </>
           )}
+          {measured.map((m, i) => {
+            const key = itemKey(m)
+            const r = m.rect
+            const on = measuredFocus === key
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-label={t('frame.measurePin', { n: i + 1 })}
+                className={`k-pin is-measure ${on ? 'is-focus' : ''}`}
+                style={{ left: Math.min(Math.max(r[0] + r[2] - 8, 0), Math.max(width - 20, 0)), top: Math.max(r[1] - 8, 0), width: 16, height: 16 }}
+                data-measure={key}
+                onClick={() => onMeasuredPin?.(key)}
+              />
+            )
+          })}
+          {measuredFocus && measured.find((m) => itemKey(m) === measuredFocus) && (() => {
+            const m = measured.find((x) => itemKey(x) === measuredFocus)!
+            return <div className="k-outline is-measure" style={{ left: m.rect[0] - 3, top: m.rect[1] - 3, width: m.rect[2] + 6, height: m.rect[3] + 6 }} />
+          })()}
           {placed.map((c) => {
             const f = c.rep
             const extra = c.members.length - 1

@@ -16,17 +16,21 @@ import './kit.css'
 import './wk.css'
 import { Frame, analysisOf } from './Frame'
 import { createExampleWork, importInto } from './example'
-import { IMPORT_SOURCES } from './benches'
-import { ImportSheet, type ImportInput } from './ImportSheet'
+import { IMPORT_SOURCES, type ImportSource } from './benches'
+import { ImportSheet, type ImageInput, type ImportInput, type Prefill } from './ImportSheet'
+import { imageProblem, readDataUrl } from './image'
+import { usePasteImport } from './paste'
 import { Right, type Tab } from './Panels'
+import { measureViewOf, type Theme } from './measureView'
+import type { AuditReport } from '../preview/measure'
 import { Icon, type IconName } from './icons'
 import { BrandLogo } from './BrandLogo'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScore } from './kit'
 import { ago } from './time'
 import { useLanes } from './useLanes'
-import { TaskComposer, TaskNote, TaskPending, TaskRail, TaskRunning, TaskSide } from './Tk'
+import { TaskComposer, TaskNote, TaskPending, TaskRail, TaskRunning, TaskSide, clearTaskDraft, hasTaskDraft, saveTaskDraft, type TaskDraft } from './Tk'
 import { fakeLanes, fixWith, makeWith } from './taskLanes'
-import { loadTasks, markFiredByWork, newTask, onTasksChanged, runTask } from '../store/tasks'
+import { DEFAULT_TARGET, loadTasks, markFiredByWork, newTask, onTasksChanged, runTask, stopTask, syncTaskWithWork } from '../store/tasks'
 import { useAnalysis } from './useLive'
 import { restyleProject } from './restyle'
 import { AgentsCard } from './Sy'
@@ -36,7 +40,7 @@ import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './She
 const WIDTHS = [390, 768, 1280]
 const GAP = 40
 const STEPS = () => [t('hm.step1'), t('hm.step2'), t('hm.step3')]
-const ICON: Record<Version['source'], IconName> = { original: 'clip', autofix: 'wand', 'lane:claude': 'spark', 'lane:gpt': 'spark', manual: 'code', fired: 'flame' }
+const ICON: Record<Version['source'], IconName> = { original: 'clip', autofix: 'wand', 'lane:claude': 'spark', 'lane:gpt': 'spark', manual: 'code', fired: 'flame', image: 'eye' }
 
 const depthOf = (v: Version, byId: Map<string, Version>) => {
   let d = 0
@@ -67,6 +71,8 @@ export function Wk({ id }: { id: string }) {
   const [work, setWork] = useState<Work | null>(null)
   const [project, setProject] = useState<Project | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [prefill, setPrefill] = useState<Prefill | undefined>()
+  const [importSrc, setImportSrc] = useState<ImportSource['key']>('code')
   const [importing, setImporting] = useState(false)
   const [versions, setVersions] = useState<Version[]>([])
   const [missing, setMissing] = useState(false)
@@ -76,6 +82,9 @@ export function Wk({ id }: { id: string }) {
   const [focus, setFocus] = useState<number | null>(null)
   const [openRule, setOpenRule] = useState<string | undefined>()
   const [widths, setWidths] = useState<Record<string, number>>({})
+  const [theme, setTheme] = useState<Theme>('light')
+  const [audits, setAudits] = useState<Record<string, AuditReport>>({})
+  const [measureFocus, setMeasureFocus] = useState<string | null>(null)
   const [fix, setFix] = useState<{ fixed: number; text: string; busy: boolean }>({ fixed: 0, text: '', busy: true })
   const [editing, setEditing] = useState(false)
   const [tip, setTip] = useState(false)
@@ -89,9 +98,9 @@ export function Wk({ id }: { id: string }) {
   const [parse, setParse] = useState<{ id: string; err: string | null } | null>(null)
   const [canvasRef, canvasW] = useCanvasWidth()
   const [tasks, setTasks] = useState<Task[]>([])
-  const [composer, setComposer] = useState(false)
+  const [composer, setComposer] = useState(hasTaskDraft)
   const [selTask, setSelTask] = useState<string | null>(null)
-  const [now, setNow] = useState(Date.now())
+  const [failMsg, setFailMsg] = useState<string | null>(null)
   const versionsRef = useRef<Version[]>([])
   versionsRef.current = versions
 
@@ -140,19 +149,34 @@ export function Wk({ id }: { id: string }) {
   const liveCur = cur && edited && liveA ? asVersion(cur, liveA) : cur
   const baseCur = cur && edited && baseA ? asVersion(cur, baseA) : cur
 
+  // 화면 동작은 실패해도 멈추지 않고 한 줄로 알린다
+  const guard =
+    <A extends unknown[]>(f: (...a: A) => Promise<void>) =>
+    async (...a: A) => {
+      setFailMsg(null)
+      try {
+        await f(...a)
+      } catch (e) {
+        setFailMsg(e instanceof Error && e.message ? e.message : t('wk.actionFail'))
+      }
+    }
+  // 사용자가 판을 바꾼 뒤 이 작업에 연결된 일의 점수와 상태를 다시 계산한다
+  const syncTask = (w: Work, vs: Version[]) => syncTaskWithWork(w, vs).catch(() => {})
   const lanes = useLanes({
     work,
     cur,
+    versions,
     lintConfig: style.lintConfig,
     onMade: (w, made, ids) => {
       setWork(w)
       setVersions((vs) => [...vs, ...made])
+      void syncTask(w, [...versionsRef.current, ...made])
       setView(ids)
       window.history.replaceState({}, '', `/w/${id}${ids.length > 1 ? `?v=${ids.join(',')}` : ''}`)
       setFocus(null)
     },
   })
-  const doImport = async (i: ImportInput) => {
+  const doImport = guard(async (i: ImportInput) => {
     if (!work) return
     setImporting(true)
     try {
@@ -161,7 +185,7 @@ export function Wk({ id }: { id: string }) {
     } finally {
       setImporting(false)
     }
-  }
+  })
   const goKeys = () => navigate('/settings#keys', false, { from: `/w/${id}` })
 
   // 작업 목록: 프로젝트의 일을 읽고, 일이 바뀌면 다시 읽는다. 다른 방문에서 돌던 일은 중단으로 돌린다
@@ -199,27 +223,45 @@ export function Wk({ id }: { id: string }) {
       navigate(`/w/${k.workId}`)
     }
   }, [tasks, selTask])
-  const running = tasks.some((k) => k.status === 'run')
-  useEffect(() => {
-    if (!running) return
-    const h = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(h)
-  }, [running])
   const taskOfWork = tasks.find((k) => k.workId === id)
   const pendingTask = tasks.find((k) => k.id === selTask)
   const hasKey = { anthropic: fakeLanes() || !!lanes.keys.anthropic, openai: fakeLanes() || !!lanes.keys.openai }
   const launch = (k: Task) => {
     setTasks((ts) => [k, ...ts.filter((x) => x.id !== k.id)])
-    runTask(k, { make: makeWith(lanes.keys), fix: fixWith(lanes.keys), analyze: (l, c) => analyzeCode(l, c, style.lintConfig) })
+    runTask(k, { make: makeWith(lanes.keys, style), fix: fixWith(lanes.keys, style), analyze: (l, c) => analyzeCode(l, c, style.lintConfig) }).catch(() => setFailMsg(t('wk.actionFail')))
   }
-  const startTask = (o: { prompt: string; refs: string[]; agents: Task['agents']; target: number }) => {
+  // 키가 없어 키 설정으로 갈 때는 쓰던 글을 두고 가서, 돌아오면 그대로 다시 열린다
+  const startTask = (o: TaskDraft) => {
     if (!work) return
-    if (o.agents.some((p) => !hasKey[p])) return goKeys()
+    if (o.agents.some((p) => !hasKey[p])) {
+      saveTaskDraft(o)
+      return goKeys()
+    }
+    clearTaskDraft()
     const k = newTask({ projectId: work.projectId, ...o, fallbackName: t('im.untitled') })
     setComposer(false)
     setSelTask(k.id)
     launch(k)
   }
+  // 그림으로 시안 만들기: 일 맡기기의 만들기 길로, 첫 판이 이미지 출처가 된다. 키가 없으면 그림을 둔 채 키 설정으로 간다
+  const startImage = (i: ImageInput) => {
+    setImportOpen(false)
+    setPrefill(undefined)
+    startTask({ prompt: t('im.imgPrompt'), refs: [i.ref], agents: i.agents, target: DEFAULT_TARGET, origin: 'image', name: i.name })
+  }
+  // 어디서든 붙여넣기: 입력칸에 초점이 없을 때 그림은 이미지 길로, 코드는 가져오기 시트로(확인 뒤에 저장)
+  usePasteImport(!importOpen && !composer && !exTarget && !fireOpen && !delTarget, async (p, files) => {
+    if (p.kind === 'code') {
+      setPrefill({ code: p.code, lang: p.lang })
+      setImportSrc('code')
+      return setImportOpen(true)
+    }
+    const f = files[p.index]
+    if (imageProblem(f)) return setFailMsg(t('im.imgBig'))
+    setPrefill({ image: await readDataUrl(f) })
+    setImportSrc('image')
+    setImportOpen(true)
+  })
   const askAgain = (k: Task) => {
     if (k.agents.some((p) => !hasKey[p])) return goKeys()
     launch(k)
@@ -271,39 +313,45 @@ export function Wk({ id }: { id: string }) {
     window.history.replaceState({}, '', `/w/${id}${q}`)
     setFocus(null)
   }
-  const pick = async (v: Version, multi: boolean) => {
+  const pick = guard(async (v: Version, multi: boolean) => {
     if (multi) {
       const next = view.includes(v.id) ? view.filter((x) => x !== v.id) : [...view, v.id].slice(-3)
       if (next.length) show(next)
       return
     }
-    if (work && work.currentId !== v.id) setWork(await setCurrent(work, v.id))
+    if (work && work.currentId !== v.id) {
+      const w = await setCurrent(work, v.id)
+      setWork(w)
+      await syncTask(w, versions)
+    }
     show([v.id])
-  }
-  const runFix = async () => {
+  })
+  const runFix = guard(async () => {
     if (!work || !cur) return
     setFix((f) => ({ ...f, busy: true }))
-    const analysis = await analyzeCode(cur.lang, fix.text, style.lintConfig)
-    const r = await addVersion(work, cur, 'autofix', fix.text, analysis)
-    setWork(r.work)
-    setVersions((vs) => [...vs, r.version])
-    setView([r.version.id])
-    window.history.replaceState({}, '', `/w/${id}`)
-    setFocus(null)
-  }
+    try {
+      const analysis = await analyzeCode(cur.lang, fix.text, style.lintConfig)
+      const r = await addVersion(work, cur, 'autofix', fix.text, analysis)
+      addAndShow(r.work, r.version)
+    } finally {
+      setFix((f) => ({ ...f, busy: false }))
+    }
+  })
 
   const replaceVersion = (v: Version, w: Work) => {
     setWork(w)
     setVersions((vs) => vs.map((x) => (x.id === v.id ? v : x)))
+    void syncTask(w, versions.map((x) => (x.id === v.id ? v : x)))
   }
   const addAndShow = (w: Work, v: Version) => {
     setWork(w)
     setVersions((vs) => [...vs, v])
+    void syncTask(w, [...versions, v])
     setView([v.id])
     window.history.replaceState({}, '', `/w/${id}`)
     setFocus(null)
   }
-  const saveDraft = async () => {
+  const saveDraft = guard(async () => {
     if (!work || !cur || draft === null) return
     setSaving(true)
     try {
@@ -314,8 +362,8 @@ export function Wk({ id }: { id: string }) {
     } finally {
       setSaving(false)
     }
-  }
-  const except = async (reason: string, whole: boolean) => {
+  })
+  const except = guard(async (reason: string, whole: boolean) => {
     if (!work || !cur || !exTarget) return
     const next = addExceptions(cur, exTarget, reason, whole)
     if (!next) return
@@ -323,13 +371,13 @@ export function Wk({ id }: { id: string }) {
     replaceVersion(r.version, r.work)
     setExTarget(null)
     setFocus(null)
-  }
-  const unexcept = async (rec: ExceptionRec) => {
+  })
+  const unexcept = guard(async (rec: ExceptionRec) => {
     if (!work || !cur) return
     const r = await setExceptions(work, cur, removeException(cur, rec))
     replaceVersion(r.version, r.work)
-  }
-  const fire = async (parts: Parts) => {
+  })
+  const fire = guard(async (parts: Parts) => {
     if (!work || !cur) return
     setSaving(true)
     try {
@@ -347,14 +395,14 @@ export function Wk({ id }: { id: string }) {
     } finally {
       setSaving(false)
     }
-  }
-  const fork = async () => {
+  })
+  const fork = guard(async () => {
     if (!work || !cur) return
     const r = await forkVersion(work, cur)
     addAndShow(r.work, r.version)
     setTab('code')
-  }
-  const saveStyle = async () => {
+  })
+  const saveStyle = guard(async () => {
     if (!project || !draftDials) return
     setStyleSaving(true)
     try {
@@ -366,19 +414,20 @@ export function Wk({ id }: { id: string }) {
     } finally {
       setStyleSaving(false)
     }
-  }
-  const dropVersion = async () => {
+  })
+  const dropVersion = guard(async () => {
     if (!work || !delTarget) return
     const r = await removeVersion(work, versions, delTarget.id)
     setWork(r.work)
     setVersions(r.versions)
+    void syncTask(r.work, r.versions)
     setView((vw) => {
       const left = vw.filter((x) => x !== delTarget.id)
       return left.length ? left : [r.work.currentId]
     })
     window.history.replaceState({}, '', `/w/${id}`)
     setDelTarget(null)
-  }
+  })
 
   if (missing) {
     return (
@@ -425,6 +474,8 @@ export function Wk({ id }: { id: string }) {
     fixed: fixedCount(dials, accent),
   }
   const wOf = (vid: string) => widths[vid] ?? 390
+  const auditOf = (vid: string, th: Theme) => audits[`${vid}|${th}|${wOf(vid)}`]
+  const measure = cur ? measureViewOf(auditOf(cur.id, 'light'), auditOf(cur.id, 'dark'), theme, open) : null
   const total = shown.reduce((s, v) => s + wOf(v.id), 0) + GAP * (shown.length - 1)
   const zoom = Math.min(1, (canvasW - 64) / total)
   const side = shown.length > 1
@@ -511,10 +562,15 @@ export function Wk({ id }: { id: string }) {
           </span>
         </div>
       </header>
+      {failMsg && (
+        <p className="k-tk-warn" role="alert">
+          {failMsg}
+        </p>
+      )}
       <div className="k-main">
-        {composer && <TaskComposer rules={RULES.length} has={hasKey} onStart={startTask} onClose={() => setComposer(false)} />}
+        {composer && <TaskComposer rules={RULES.length} has={hasKey} onStart={startTask} onClose={() => (clearTaskDraft(), setComposer(false))} />}
         <aside className="k-left">
-          <TaskRail tasks={tasks} selId={selTask ?? taskOfWork?.id ?? null} now={now} onOpen={openTask} onNew={() => setComposer(!composer)} />
+          <TaskRail tasks={tasks} selId={selTask ?? taskOfWork?.id ?? null} onOpen={openTask} onNew={() => setComposer(!composer)} />
           <Panel title={t('wk.versions')} icon="layers" count={versions.length} className="k-boards">
             <div className="k-pb">
               <ul className="k-vlist">
@@ -558,7 +614,7 @@ export function Wk({ id }: { id: string }) {
                           )}
                         </span>
                         <span className="k-t">{ago(v.createdAt)}</span>
-                        {isProtected(v) ? (
+                        {isProtected(v, versions) ? (
                           v.source === 'fired' ? <Icon name="lock" size="xs" className="k-lockic" /> : null
                         ) : (
                           <button
@@ -589,7 +645,7 @@ export function Wk({ id }: { id: string }) {
             <ul className="k-wk-imp" aria-label={t('wk.importWays')}>
               {IMPORT_SOURCES.map((o) => (
                 <li key={o.key}>
-                  <button type="button" className={o.ready ? '' : 'is-soon'} aria-disabled={!o.ready} onClick={() => (o.ready ? setImportOpen(true) : undefined)}>
+                  <button type="button" className={o.ready ? '' : 'is-soon'} aria-disabled={!o.ready} onClick={() => (o.ready ? (setImportSrc(o.key), setPrefill(undefined), setImportOpen(true)) : undefined)}>
                     <Icon name={o.icon} />
                     {o.label}
                     {!o.ready && <i>{t('c.soon')}</i>}
@@ -632,11 +688,11 @@ export function Wk({ id }: { id: string }) {
         </aside>
         {pendingTask ? (
           <main className="k-canvas k-panel" aria-label={t('wk.canvas')} ref={canvasRef}>
-            <TaskPending task={pendingTask} now={now} />
+            <TaskPending task={pendingTask} onStop={() => stopTask(pendingTask.id)} onKeys={goKeys} />
           </main>
         ) : (
         <main className="k-canvas" aria-label={t('wk.canvas')} ref={canvasRef}>
-          {taskOfWork?.status === 'run' && <TaskRunning task={taskOfWork} again />}
+          {taskOfWork?.status === 'run' && <TaskRunning task={taskOfWork} again onStop={() => stopTask(taskOfWork.id)} />}
           <div className="k-scroll">
             <div className="k-frames" style={{ zoom, gap: GAP }}>
               {shown.map((v) => (
@@ -668,7 +724,7 @@ export function Wk({ id }: { id: string }) {
                     )}
                   </div>
                   <div className="k-frame">
-                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} onPin={onPin} onShowCode={() => setTab('code')} />
+                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} measured={v.id === cur.id ? measure?.pins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab('check'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
                   </div>
                 </section>
               ))}
@@ -686,6 +742,14 @@ export function Wk({ id }: { id: string }) {
               </>
             )}
             <i className="k-psep" />
+            <div className="k-seg" role="group" aria-label={t('wk.theme')}>
+              {(['light', 'dark'] as const).map((x) => (
+                <button key={x} type="button" className={theme === x ? 'is-on' : ''} aria-pressed={theme === x} onClick={() => setTheme(x)}>
+                  {t(x === 'light' ? 'wk.themeLight' : 'wk.themeDark')}
+                </button>
+              ))}
+            </div>
+            <i className="k-psep" />
             <span className="k-zoom k-m">{Math.round(zoom * 100)}%</span>
             <i className="k-psep" />
             <span className="k-legend">
@@ -702,9 +766,9 @@ export function Wk({ id }: { id: string }) {
         </main>
         )}
         {pendingTask ? (
-          <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} />
+          <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} onKeys={goKeys} />
         ) : (
-        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} original={original} tab={tab} setTab={setTab} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
       </div>
       <StatusBar
@@ -725,7 +789,7 @@ export function Wk({ id }: { id: string }) {
           {t('sb.preview')} <span className="k-m">{wOf(cur.id)}</span>
         </StatusItem>
       </StatusBar>
-      {importOpen && <ImportSheet busy={importing} onClose={() => setImportOpen(false)} onImport={doImport} />}
+      {importOpen && <ImportSheet initial={importSrc} prefill={prefill} has={hasKey} busy={importing} onClose={() => (setImportOpen(false), setPrefill(undefined))} onImport={doImport} onImage={startImage} />}
       {exTarget && <ExceptionSheet target={exTarget} sameRule={cur.violations.filter((f) => f.ruleId === exTarget.ruleId).length} onClose={() => setExTarget(null)} onSubmit={except} />}
       {fireOpen && <FireSheet workName={work.name} cur={cur} busy={saving} onClose={() => setFireOpen(false)} onFire={fire} />}
       {delTarget && <DeleteVersionSheet version={delTarget} onClose={() => setDelTarget(null)} onDelete={dropVersion} />}

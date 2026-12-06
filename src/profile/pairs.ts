@@ -15,6 +15,4 @@ export const COLOR_PAIRS = [
   { id: 'ink', get label() { return t('pair.ink') }, accent: '#18181b', secondary: '#71717a' },
 ] as const
 
-/** 강조색이 색 짝 중 하나면 그 짝(대소문자 무시). 아니면 undefined */
-export const colorPairOf = (accent: string) => COLOR_PAIRS.find((c) => c.accent === accent.toLowerCase())
 export const ACCENT_CHOICES: readonly string[] = COLOR_PAIRS.map((c) => c.accent)

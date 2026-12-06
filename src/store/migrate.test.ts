@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, test } from 'vitest'
 import { defaultProfile } from '../profile/model'
-import { getDoc, getKeys, getProject, getScene, getWork, listModels, listProjects, listTasks, listVersions, listWorks, open, putDoc, putModel, putScene, removeModel, resetConnection } from './db'
+import { getKeys, getProject, getWork, listModels, listProjects, listTasks, listVersions, listWorks, open, readAll, resetConnection, writeAll } from './db'
 
 // v2 저장소(프로젝트 없음)를 손으로 만들고, v3 로 열었을 때 기존 데이터가 그대로 기본 프로젝트에 들어가는지 본다
 function seedV2(works: object[], versions: object[], keys: object[]) {
@@ -117,14 +117,16 @@ describe('v3 에서 v4 로 올리기', () => {
     expect((await getWork('w1'))!.bench).toBe('screen')
 
     // 새 칸에 쓰고 읽는다. 3D 파일은 프로젝트별로 나뉜다
-    await putScene({ workId: 'w3', state: { assetId: 'm1' }, size: 1024, angles: ['front'], firedSig: null, updatedAt: 5 })
-    expect((await getScene('w3'))!.size).toBe(1024)
     const blob = new Blob([new Uint8Array([103, 108, 84, 70])])
-    await putModel({ id: 'm1', projectId: 'p1', name: '몽이', kind: 'character', blob, createdAt: 1 })
-    await putModel({ id: 'm2', projectId: 'p2', name: '다른 프로젝트', kind: 'icon', blob, createdAt: 2 })
+    await writeAll({
+      scenes: [{ workId: 'w3', state: { assetId: 'm1' }, size: 1024, angles: ['front'], firedSig: null, updatedAt: 5 }],
+      models: [
+        { id: 'm1', projectId: 'p1', name: '몽이', kind: 'character', blob, createdAt: 1 },
+        { id: 'm2', projectId: 'p2', name: '다른 프로젝트', kind: 'icon', blob, createdAt: 2 },
+      ],
+    })
+    expect((await readAll()).scenes.find((x) => x.workId === 'w3')!.size).toBe(1024)
     expect((await listModels('p1')).map((m) => m.id)).toEqual(['m1'])
-    await removeModel('m1')
-    expect(await listModels('p1')).toEqual([])
   })
 })
 
@@ -204,8 +206,8 @@ describe('v5 에서 v6 로 올리기', () => {
     expect([...db.objectStoreNames]).toContain('docs')
     expect((await getProject('a'))!.name).toBe('A')
     expect((await getWork('w1'))!.bench).toBe('3d')
-    await putDoc({ workId: 's1', kind: 'sns', body: { follow: true, accent: '', cards: [] }, firedSig: null, updatedAt: 3 })
-    expect((await getDoc('s1'))!.kind).toBe('sns')
+    await writeAll({ docs: [{ workId: 's1', kind: 'sns', body: { follow: true, accent: '', cards: [] }, firedSig: null, updatedAt: 3 }] })
+    expect((await readAll()).docs.find((x) => x.workId === 's1')!.kind).toBe('sns')
   })
 })
 

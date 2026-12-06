@@ -2,8 +2,11 @@
 import type { Analysis, Lang } from '../lint/analyze'
 import { t } from '../i18n'
 import { carryNumbers } from '../lint/numbering'
-import { newId, save, type Bench, type ExceptionRec, type LaneMeta, type Source, type Version, type Work } from './db'
+import { listVersions, newId, save, type Bench, type ExceptionRec, type LaneMeta, type Source, type Version, type Work } from './db'
 import { carryExceptions, scoreWith } from './exceptions'
+
+/** AI 레인이 만든 판의 출처 */
+export const SOURCE_OF = { anthropic: 'lane:claude', openai: 'lane:gpt' } as const
 
 export function versionFrom(work: Pick<Work, 'id'>, a: Analysis, o: { parentId: string | null; source: Source; lang: Lang; code: string; parentFindings?: Analysis['findings'] }): Version {
   return {
@@ -45,7 +48,9 @@ export async function renameWork(work: Work, name: string): Promise<Work> {
   return next
 }
 
+/** 지금 판을 바꾼다. 이 작업에 없는 판 번호면(이미 지운 판 등) 바꾸지 않고 그대로 돌려준다 */
 export async function setCurrent(work: Work, versionId: string): Promise<Work> {
+  if (versionId !== work.currentId && !(await listVersions(work.id)).some((v) => v.id === versionId)) return work
   const next = { ...work, currentId: versionId }
   await save(next)
   return next
@@ -103,15 +108,20 @@ export async function forkVersion(work: Work, from: Version): Promise<{ work: Wo
   return { work: next, version }
 }
 
-export const isProtected = (v: Version) => v.source === 'original' || v.source === 'fired'
+/** 작업의 첫 판. 가져온 작업은 원본, 일로 만든 작업은 맨 처음 만든 판(부모 없는 판). 「원본과 비교」의 기준이다 */
+export const originOf = (versions: Version[]): Version | undefined =>
+  versions.find((v) => v.source === 'original') ?? versions.filter((v) => v.parentId === null).sort((a, b) => a.createdAt - b.createdAt)[0]
+
+/** 지울 수 없는 판: 첫 판(원본 포함)과 구운 판 */
+export const isProtected = (v: Version, versions: Version[]) => v.source === 'original' || v.source === 'fired' || originOf(versions)?.id === v.id
 
 /** 판 삭제. 원본과 구운 판은 지우지 않는다. 자식 판은 부모에 이어 붙이고, 지금 판이었으면 부모가 지금 판이 된다 */
 export async function removeVersion(work: Work, versions: Version[], id: string): Promise<{ work: Work; versions: Version[] }> {
   const v = versions.find((x) => x.id === id)
   if (!v) return { work, versions }
-  if (isProtected(v)) throw new Error(t('wks.protected'))
+  if (isProtected(v, versions) || versions.length <= 1) throw new Error(t('wks.protected'))
   const moved = versions.filter((x) => x.parentId === id).map((x) => ({ ...x, parentId: v.parentId }))
-  const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? versions.find((x) => x.source === 'original')?.id ?? versions.find((x) => x.id !== id)!.id) : work.currentId, updatedAt: Date.now() }
+  const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? originOf(versions)?.id ?? versions.find((x) => x.id !== id)!.id) : work.currentId, updatedAt: Date.now() }
   await save(next, moved, [id])
   const rest = versions.filter((x) => x.id !== id).map((x) => moved.find((m) => m.id === x.id) ?? x)
   return { work: next, versions: rest }

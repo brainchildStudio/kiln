@@ -10,6 +10,8 @@ import { t } from '../i18n'
 import { Icon } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 import { StyleTab, type StyleTabProps } from './Sy'
+import { itemKey, type MeasureView } from './measureView'
+import { MAX_ELEMENTS, type AuditItem } from '../preview/measure'
 
 import { foundText, ruleTitle, ruleWhy } from './words'
 
@@ -38,9 +40,39 @@ interface CheckProps {
   onUnexcept: (rec: ExceptionRec) => void
   /** 펼친 규칙이 바뀌면 알린다(캔버스 핀을 번호와 점으로 가르는 데 쓴다) */
   onOpenRule?: (id: string | undefined) => void
+  /** 렌더 실측(점수와 굽기 조건 밖). 아직 못 쟀으면 없음 */
+  measure?: MeasureView | null
+  measureFocus?: string | null
+  onMeasureFocus?: (key: string | null) => void
 }
 
-function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule }: CheckProps) {
+const measureText = (i: AuditItem, width: number) => {
+  if (i.kind === 'contrast') return t('pn.m.contrast', { ratio: (i.ratio ?? 0).toFixed(2), need: i.need ?? 4.5 })
+  if (i.kind === 'target') return t('pn.m.target', { w: i.size?.[0] ?? 0, h: i.size?.[1] ?? 0 })
+  if (i.tag === 'html') return t('pn.m.overflowRoot', { px: Math.max(0, (i.size?.[0] ?? 0) - (i.size?.[1] ?? 0)) })
+  return t('pn.m.overflow', { px: Math.max(0, i.rect[0] + i.rect[2] - width) })
+}
+
+function MeasureRows({ items, width, focusKey, onFocus }: { items: AuditItem[]; width: number; focusKey?: string | null; onFocus?: (key: string | null) => void }) {
+  return (
+    <ul>
+      {items.map((i) => {
+        const key = itemKey(i)
+        return (
+          <li key={key} className={`k-vrow ${focusKey === key ? 'is-focus' : ''}`} data-measure={key} onClick={() => onFocus?.(focusKey === key ? null : key)}>
+            <span className="k-num is-measure" aria-hidden="true" />
+            <span className="k-found" title={measureText(i, width)}>
+              {measureText(i, width)}
+            </span>
+            <span className="k-tag">{i.tag}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule, measure, measureFocus, onMeasureFocus }: CheckProps) {
   const ro = cur.source === 'fired'
   const open = openFindings(cur)
   const excepted = exceptedFindings(cur)
@@ -140,6 +172,25 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
               )
             })}
           </ul>
+        )}
+        {measure && (
+          <section className="k-meas" aria-label={t('pn.measure')} data-testid="measure">
+            <h3>
+              {t('pn.measure')} <span className="k-m">{measure.items.length}</span>
+            </h3>
+            <p>{t('pn.measureHint')}</p>
+            {measure.items.length === 0 ? <p>{t('pn.measureNone')}</p> : <MeasureRows items={measure.items} width={measure.width} focusKey={measureFocus} onFocus={onMeasureFocus} />}
+            {measure.truncated && <p>{t('pn.m.truncated', { n: MAX_ELEMENTS })}</p>}
+            {measure.skipped > 0 && <p>{t('pn.m.skipped', { n: measure.skipped })}</p>}
+          </section>
+        )}
+        {measure && (
+          <section className="k-meas" aria-label={t('pn.dark')} data-testid="dark-only">
+            <h3>
+              {t('pn.dark')} {measure?.darkOnly && <span className="k-m">{measure.darkOnly.length}</span>}
+            </h3>
+            {!measure?.darkOnly ? <p>{t('pn.darkHint')}</p> : measure.darkOnly.length === 0 ? <p>{t('pn.darkNone')}</p> : <MeasureRows items={measure.darkOnly} width={measure.width} focusKey={measureFocus} onFocus={onMeasureFocus} />}
+          </section>
         )}
         {excepted.length > 0 && (
           <section className="k-ex" aria-label={t('pn.exList')}>

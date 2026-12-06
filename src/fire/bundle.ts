@@ -7,7 +7,7 @@ import { exceptedFindings, openFindings } from '../store/exceptions'
 import { t, type Key } from '../i18n'
 
 // 점수 보고서 파일(md)에 들어가는 이름. 파일 내용은 언어와 무관하게 한국어로 고정한다
-export const SOURCE_NAME: Record<Source, string> = { original: '원본', autofix: '자동 고침', 'lane:claude': 'Claude', 'lane:gpt': 'GPT', manual: '직접 고침', fired: '구운 판' }
+export const SOURCE_NAME: Record<Source, string> = { original: '원본', autofix: '자동 고침', 'lane:claude': 'Claude', 'lane:gpt': 'GPT', manual: '직접 고침', fired: '구운 판', image: '이미지에서' }
 
 /** 화면에 보이는 판 이름 */
 export const sourceName = (s: Source) => t(`src.v.${s}` as Key)

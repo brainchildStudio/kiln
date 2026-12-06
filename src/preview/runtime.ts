@@ -3,14 +3,16 @@
 import * as React from 'react'
 import * as jsxRuntime from 'react/jsx-runtime'
 import { createRoot } from 'react-dom/client'
+import { auditDom, parseRgb, type Rgba } from './measure'
+import { shimModules } from './shim'
 
 type Win = Window & { __KILN_JS?: string }
 const w = window as Win
 const send = (msg: Record<string, unknown>) => parent.postMessage({ kiln: true, ...msg }, '*')
 
-// 가져오기는 react 만 허용한다(검사 단계에서 다른 것은 걸러져 여기 오지 않는다)
+// 가져오기는 허용 목록(src/preview/allow.ts)만 준다. 검사 단계에서 다른 것은 걸러져 여기 오지 않는다
 const reactNs = { ...React, __esModule: true, default: (React as { default?: unknown }).default ?? React }
-const modules: Record<string, unknown> = { react: reactNs, 'react/jsx-runtime': jsxRuntime }
+const modules: Record<string, unknown> = { react: reactNs, 'react/jsx-runtime': jsxRuntime, ...shimModules }
 
 class Boundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -36,7 +38,9 @@ function boot(js: string) {
     mod,
   )
   const ex = mod.exports
-  const Comp = (ex.default ?? Object.values(ex).find((v) => typeof v === 'function')) as React.ComponentType | undefined
+  // default 로 내보냈든 이름으로 내보냈든 렌더한다. 이름 내보내기는 대문자로 시작하는 함수를 먼저 고른다
+  const named = Object.entries(ex).filter(([, v]) => typeof v === 'function')
+  const Comp = (ex.default ?? named.find(([k]) => /^[A-Z]/.test(k))?.[1] ?? named[0]?.[1]) as React.ComponentType | undefined
   if (!Comp) throw new Error('내보낸 컴포넌트 없음. export default 나 export function 필요')
   createRoot(document.getElementById('root')!).render(React.createElement(Boundary, null, React.createElement(Comp)))
 }
@@ -54,12 +58,55 @@ function report() {
       rects[el.dataset.kilnEl!] = [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)]
     })
     send({ type: 'rects', rects, height: Math.ceil(document.documentElement.scrollHeight), width: Math.ceil(document.documentElement.scrollWidth) })
+    scheduleAudit()
   })
+}
+
+// 렌더 실측(대비, 누르는 크기, 가로 넘침). 무거워서 변화가 멎은 뒤에 한 번만 잰다. 폭과 테마가 바뀌어도 다시 잰다
+const cvs = document.createElement('canvas')
+cvs.width = cvs.height = 1
+const g2 = cvs.getContext('2d', { willReadFrequently: true })
+const colors = new Map<string, Rgba | null>()
+// oklch 처럼 rgb 가 아닌 표기도 캔버스에 칠해 sRGB 로 읽는다
+function resolveColor(css: string): Rgba | null {
+  if (colors.has(css)) return colors.get(css)!
+  let out = parseRgb(css)
+  if (!out && g2) {
+    g2.clearRect(0, 0, 1, 1)
+    g2.fillStyle = css
+    g2.fillRect(0, 0, 1, 1)
+    const d = g2.getImageData(0, 0, 1, 1).data
+    out = [d[0], d[1], d[2], d[3] / 255]
+  }
+  colors.set(css, out)
+  return out
+}
+let auditTimer = 0
+function scheduleAudit() {
+  window.clearTimeout(auditTimer)
+  auditTimer = window.setTimeout(() => {
+    const dark = document.documentElement.dataset.theme === 'dark'
+    // 바탕이 투명하게 끝나면 밝은 모드는 흰 캔버스로 본다. 어두운 모드는 바탕을 알 수 없어 건너뛴다
+    send({ type: 'audit', ...auditDom(document, { resolve: resolveColor, canvas: dark ? null : [255, 255, 255], theme: dark ? 'dark' : 'light' }) })
+  }, 250)
 }
 
 // 부모가 스타일 기준을 바꾸면 토큰 CSS 만 갈아 끼운다(다시 그리지 않고 토큰만 따라 움직임)
 window.addEventListener('message', (e) => {
-  if (e.source !== parent || e.data?.kiln !== 'tokens' || typeof e.data.css !== 'string') return
+  if (e.source !== parent) return
+  if (e.data?.kiln === 'theme') {
+    // 토큰 CSS 의 :root[data-theme="dark"] 와 :root.dark, 그리고 Tailwind 의 dark: 변형이 함께 따라온다
+    const root = document.documentElement
+    const dark = e.data.theme === 'dark'
+    // 같은 값을 다시 쓰면 MutationObserver 가 또 울려 rects 와 theme 이 서로 불러 대므로(실측이 영영 안 돎) 바뀔 때만 쓴다
+    if (root.dataset.theme === (dark ? 'dark' : undefined)) return
+    if (dark) root.dataset.theme = 'dark'
+    else delete root.dataset.theme
+    root.classList.toggle('dark', dark)
+    root.style.colorScheme = dark ? 'dark' : 'light'
+    return
+  }
+  if (e.data?.kiln !== 'tokens' || typeof e.data.css !== 'string') return
   const el = document.getElementById('kiln-tokens')
   if (el) el.textContent = e.data.css
 })

@@ -1,10 +1,11 @@
 // 일 맡기기의 레인 호출. 실제는 사용자 키로 api 에이전트를 부르고, 개발용 스위치가 켜져 있으면 가짜 시안을 돌려준다.
 // 스위치(기본 꺼짐): 콘솔에서 localStorage.setItem('kiln:fake-lanes', '1'), 걸리는 시간은 'kiln:fake-ms'(기본 3000).
-import { createApiAgent } from '../agent'
+import { AgentError, createApiAgent, type StyleBrief } from '../agent'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Provider } from '../store/db'
 import type { Finding } from '../lint/analyze'
 import type { MadeCode } from '../store/tasks'
+import type { ResolvedStyle } from '../store/projects'
 
 const FAKE_KEY = 'kiln:fake-lanes'
 const FAKE_MS = 'kiln:fake-ms'
@@ -74,30 +75,40 @@ const fakeRough = (lang: 'en' | 'ko') => fakeClean(lang).replace('"var(--surface
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new AgentError('aborted'))
     const h = window.setTimeout(resolve, ms)
-    signal?.addEventListener('abort', () => (window.clearTimeout(h), reject(new Error('aborted'))))
+    signal?.addEventListener('abort', () => (window.clearTimeout(h), reject(new AgentError('aborted'))))
   })
 
+/** 프로젝트 스타일 기준(토큰, 다이얼, 검사 설정의 간격과 글자 단계)을 에이전트에게 알릴 꼴로 */
+export const briefOf = (style: ResolvedStyle): StyleBrief => ({
+  tokensCss: style.tokensCss,
+  dials: { ...style.dials },
+  spaceStep: style.lintConfig?.spaceStep,
+  typeScale: style.lintConfig?.typeScale,
+  typeTokens: style.lintConfig?.typeTokens,
+})
+
 /** 레인 하나로 새 코드를 만든다. keys 는 저장된 키 */
-export function makeWith(keys: Partial<Record<Provider, string>>) {
-  return async (p: Provider, task: { prompt: string; refs: string[] }): Promise<MadeCode> => {
+export function makeWith(keys: Partial<Record<Provider, string>>, style: ResolvedStyle) {
+  return async (p: Provider, task: { prompt: string; refs: string[] }, signal?: AbortSignal): Promise<MadeCode> => {
     if (fakeLanes()) {
       const ms = Number(read(FAKE_MS)) || 3000
-      await sleep(p === 'openai' ? ms + 800 : ms)
+      await sleep(p === 'openai' ? ms + 800 : ms, signal)
       return { code: p === 'anthropic' ? fakeClean(langOf(task.prompt)) : fakeRough(langOf(task.prompt)), model: `fake-${p}`, ms, tokens: 0 }
     }
-    return createApiAgent(p, keys[p]!).make({ prompt: task.prompt, lang: 'react', rules: RULES, refs: task.refs })
+    return createApiAgent(p, keys[p]!).make({ prompt: task.prompt, lang: 'react', rules: RULES, refs: task.refs, style: briefOf(style), signal })
   }
 }
 
 /** 남은 위반을 되먹여 레인 하나로 고친다. 가짜 레인은 깨끗한 시안을 돌려준다 */
-export function fixWith(keys: Partial<Record<Provider, string>>) {
-  return async (p: Provider, task: { prompt: string }, code: string, findings: Finding[]): Promise<MadeCode> => {
+export function fixWith(keys: Partial<Record<Provider, string>>, style: ResolvedStyle) {
+  return async (p: Provider, task: { prompt: string }, code: string, findings: Finding[], signal?: AbortSignal): Promise<MadeCode> => {
     if (fakeLanes()) {
       const ms = Number(read(FAKE_MS)) || 3000
-      await sleep(ms)
+      await sleep(ms, signal)
       return { code: fakeClean(langOf(task.prompt)), model: `fake-${p}`, ms, tokens: 0 }
     }
-    return createApiAgent(p, keys[p]!).fix({ code, lang: 'react', violations: findings, rules: RULES, extra: `처음 요청: ${task.prompt}` })
+    return createApiAgent(p, keys[p]!).fix({ code, lang: 'react', violations: findings, rules: RULES, extra: `처음 요청: ${task.prompt}`, style: briefOf(style), signal })
   }
 }

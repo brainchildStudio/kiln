@@ -6,6 +6,20 @@ import type { Provider } from '../store/db'
 
 export type { Provider }
 
+/** 에이전트에게 알려 줄 프로젝트 스타일 기준. 토큰 CSS, 다이얼 값, 검사 설정에서 온 단계 값 */
+export interface StyleBrief {
+  tokensCss: string
+  /** 다이얼 값(색상, 모서리, 글자, 간격 단위, 모션, 대비 고침) */
+  dials?: Record<string, string | number | boolean>
+  /** 프로젝트 검사 설정에서 온 간격 단위(px)와 글자 단계(px), 단계별 토큰 이름 */
+  spaceStep?: number
+  typeScale?: number[]
+  typeTokens?: Record<string, string>
+}
+
+/** 참고 이미지로 받는 형식(두 서비스가 모두 받는 것) */
+export const REF_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+
 export interface FixInput {
   code: string
   lang: Lang
@@ -13,6 +27,7 @@ export interface FixInput {
   rules: Rule[]
   /** 사용자가 덧붙인 말(선택) */
   extra?: string
+  style?: StyleBrief
   signal?: AbortSignal
   /** 응답이 오기 시작하면 불린다(진행 칸의 「받는 중」) */
   onReceiving?: () => void
@@ -25,6 +40,7 @@ export interface MakeInput {
   rules: Rule[]
   /** 참고 이미지(data URL) */
   refs?: string[]
+  style?: StyleBrief
   signal?: AbortSignal
   onReceiving?: () => void
 }
@@ -36,7 +52,8 @@ export interface FixOutput {
   tokens: number
 }
 
-export type AgentErrorKind = 'bad-key' | 'limit' | 'not-code' | 'truncated' | 'network' | 'aborted'
+/** bad-key 키 문제(401, 403), rate-limit 429, bad-request 요청이 거절됨(400, 404, 413), server 서버 쪽(5xx, 529), network 연결 실패 */
+export type AgentErrorKind = 'bad-key' | 'rate-limit' | 'bad-request' | 'server' | 'not-code' | 'truncated' | 'network' | 'aborted'
 
 export class AgentError extends Error {
   kind: AgentErrorKind

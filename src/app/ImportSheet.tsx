@@ -1,10 +1,14 @@
 import { useRef, useState } from 'react'
+import { REF_IMAGE_TYPES, type Provider } from '../agent'
 import { t } from '../i18n'
 import type { Lang } from '../lint/analyze'
 import { Button } from './kit'
 import { Icon } from './icons'
-import { IMPORT_SOURCES } from './benches'
+import { IMPORT_SOURCES, type ImportSource } from './benches'
+import { GeneratorError, cleanSource, codeFromZip } from './generator'
 import { detectLang, guessName } from '../store/works'
+import { imageProblem, readDataUrl } from './image'
+import { whoOf } from './Tk'
 
 const LANGS: [Lang, string][] = [
   ['react', 'React + Tailwind'],
@@ -17,13 +21,44 @@ export interface ImportInput {
   code: string
 }
 
-// SH-IM 시안 가져오기. 가져오는 길은 이미지, Figma 프레임, 생성기 결과, 코드 붙여넣기 순이고 지금은 코드 붙여넣기만 동작한다.
+/** 그림으로 시안을 만들 때 넘기는 것 */
+export interface ImageInput {
+  name: string
+  /** 그림(data URL) */
+  ref: string
+  agents: Provider[]
+}
+
+/** 시트를 열 때 미리 채워 둘 것(붙여넣기, 키 설정에서 돌아온 임시 저장) */
+export interface Prefill {
+  code?: string
+  lang?: Lang
+  image?: string
+  name?: string
+  agents?: Provider[]
+}
+
+type Pick = 'anthropic' | 'openai' | 'both'
+const PICKS: Record<Pick, Provider[]> = { anthropic: ['anthropic'], openai: ['openai'], both: ['anthropic', 'openai'] }
+const NAMES = { anthropic: 'Claude', openai: 'GPT', both: '' } as const
+const pickOf = (a?: Provider[]): Pick => (a && a.length > 1 ? 'both' : (a?.[0] ?? 'anthropic'))
+
+// SH-IM 시안 가져오기. 가져오는 길은 이미지, Figma 프레임, 생성기 결과, 코드 붙여넣기 순이고 이미지, 생성기 결과, 코드 붙여넣기가 동작한다.
 //  붙여 넣기 또는 파일 하나(.tsx .jsx .html), 종류는 자동 감지하고 손으로 바꿀 수 있다
-export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; onImport: (i: ImportInput) => void; busy: boolean }) {
-  const [code, setCode] = useState('')
-  const [lang, setLang] = useState<Lang | null>(null)
+export function ImportSheet({ onClose, onImport, onImage, busy, error, initial = 'code', prefill, has }: { onClose: () => void; onImport: (i: ImportInput) => void; onImage: (i: ImageInput) => void; busy: boolean; error?: string; initial?: ImportSource['key']; prefill?: Prefill; has: Record<Provider, boolean> }) {
+  const [source, setSource] = useState<ImportSource['key']>(prefill?.image ? 'image' : prefill?.code ? 'code' : initial)
+  const [image, setImage] = useState(prefill?.image ?? '')
+  const [imgErr, setImgErr] = useState<'type' | 'size' | ''>('')
+  const [pick, setPick] = useState<Pick>(pickOf(prefill?.agents))
+  const imgRef = useRef<HTMLInputElement>(null)
+  const img = source === 'image'
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState('')
+  const gen = source === 'generator'
+  const [code, setCode] = useState(prefill?.code ?? '')
+  const [lang, setLang] = useState<Lang | null>(prefill?.lang ?? (prefill?.code ? detectLang(prefill.code) : null))
   const [manual, setManual] = useState(false)
-  const [name, setName] = useState('')
+  const [name, setName] = useState(prefill?.name ?? '')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const set = (c: string, fileLang?: Lang) => {
@@ -32,6 +67,21 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
   }
   const onFile = async (f: File | undefined) => {
     if (!f) return
+    setNote('')
+    setErr('')
+    if (gen && /\.zip$/i.test(f.name)) {
+      try {
+        const m = codeFromZip(new Uint8Array(await f.arrayBuffer()))
+        setManual(false)
+        setCode(m.code)
+        setLang('react')
+        setNote(t('im.zipMerged', { n: m.files, entry: m.entry }))
+        if (!name) setName(f.name.replace(/\.[^.]+$/, ''))
+      } catch (e) {
+        setErr(e instanceof GeneratorError ? e.message : t('gen.badZip'))
+      }
+      return
+    }
     const text = await f.text()
     const fl: Lang = /\.html?$/i.test(f.name) ? 'html' : 'react'
     setManual(false)
@@ -39,6 +89,16 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
     setLang(fl)
     if (!name) setName(f.name.replace(/\.[^.]+$/, ''))
   }
+  const onPicture = async (f: File | undefined) => {
+    if (!f) return
+    const bad = imageProblem(f)
+    setImgErr(bad ?? '')
+    if (bad) return
+    setImage(await readDataUrl(f))
+    if (!name) setName(f.name.replace(/\.[^.]+$/, ''))
+  }
+  const agents = PICKS[pick]
+  const missing = agents.filter((p) => !has[p])
   const lines = code ? code.split('\n').length : 0
   const guess = lang && code ? guessName(lang, code) : ''
   return (
@@ -47,23 +107,74 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
         <h2>{t('pj.importDraft')}</h2>
         <div className="k-pj-src" role="group" aria-label={t('im.ways')}>
           {IMPORT_SOURCES.map((o) => (
-            <button key={o.key} type="button" className={o.ready ? 'is-on' : 'is-soon'} data-soon={t('c.soon')} disabled={!o.ready} aria-pressed={o.ready}>
+            <button key={o.key} type="button" className={o.ready ? (o.key === source ? 'is-on' : '') : 'is-soon'} data-soon={t('c.soon')} disabled={!o.ready} aria-pressed={o.key === source} onClick={() => setSource(o.key)}>
               <Icon name={o.icon} />
               {o.label}
               {!o.ready && <i>{t('c.soon')}</i>}
             </button>
           ))}
         </div>
+        {img ? (
+          <>
         <div className="k-label">
           <span className="k-hm-lab">
-            {t('src.code')}
+            {t('src.image')}
+            <small>{t('im.imgSub')}</small>
+          </span>
+          <div className={`k-hm-paste k-hm-img${image ? '' : ' is-empty'}`}>
+            {image ? (
+              <img src={image} alt={t('im.imgAlt')} />
+            ) : (
+              <div className="k-hm-paste-hint">
+                <b>{t('im.imgHint')}</b>
+                {t('im.imgSub')}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="k-hm-detect">
+          <Button small onClick={() => imgRef.current?.click()}>
+            {image ? t('im.imgChange') : t('im.imgPick')}
+          </Button>
+          <input ref={imgRef} type="file" accept={REF_IMAGE_TYPES.join(',')} hidden aria-label={t('im.imgPick')} onChange={(e) => (onPicture(e.target.files?.[0]), (e.target.value = ''))} />
+          <span>{t('im.imgAgent')}</span>
+          <div className="k-seg" role="group" aria-label={t('im.imgAgent')}>
+            {(['anthropic', 'openai', 'both'] as const).map((v) => (
+              <button key={v} type="button" className={pick === v ? 'is-on' : ''} aria-pressed={pick === v} onClick={() => setPick(v)}>
+                {v === 'both' ? t('tk.both') : NAMES[v]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="k-label">
+          <span>{t('c.name')}</span>
+          <input className="k-input" aria-label={t('c.name')} value={name} placeholder={t('im.imgName')} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <p className="k-hm-zip">{t('im.imgNote')}</p>
+        {imgErr && (
+          <p className="k-hm-zip is-err" role="alert">
+            {imgErr === 'type' ? t('im.imgType') : t('im.imgBig')}
+          </p>
+        )}
+        {error && (
+          <p className="k-hm-zip is-err" role="alert">
+            {error}
+          </p>
+        )}
+        {missing.length > 0 && <p className="k-hm-zip is-err">{t('tk.keyMissing', { who: whoOf(missing) })}</p>}
+          </>
+        ) : (
+          <>
+        <div className="k-label">
+          <span className="k-hm-lab">
+            {gen ? t('src.generator') : t('src.code')}
             <small>{lines ? t('im.lines', { n: lines }) : t('im.kinds')}</small>
           </span>
           <div className={`k-hm-paste${code ? '' : ' is-empty'}`}>
             {!code && (
               <div className="k-hm-paste-hint">
-                <b>{t('im.pasteHint')}</b>
-                {t('im.pasteSub')}
+                <b>{gen ? t('im.genHint') : t('im.pasteHint')}</b>
+                {gen ? t('im.genSub') : t('im.pasteSub')}
               </div>
             )}
             <textarea className="k-input" aria-label={t('hm.code')} spellCheck={false} value={code} onChange={(e) => set(e.target.value)} />
@@ -96,8 +207,8 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
               <Button small onClick={() => fileRef.current?.click()}>
                 {t('im.upload')}
               </Button>
-              <input ref={fileRef} type="file" accept=".tsx,.jsx,.html" hidden aria-label={t('im.upload')} onChange={(e) => onFile(e.target.files?.[0])} />
-              <small>{t('im.fileKinds')}</small>
+              <input ref={fileRef} type="file" accept={gen ? '.zip,.tsx,.jsx,.html' : '.tsx,.jsx,.html'} hidden aria-label={t('im.upload')} onChange={(e) => onFile(e.target.files?.[0])} />
+              <small>{gen ? t('im.genKinds') : t('im.fileKinds')}</small>
             </div>
           </div>
           <label className="k-label">
@@ -105,11 +216,25 @@ export function ImportSheet({ onClose, onImport, busy }: { onClose: () => void; 
             <input className="k-input" aria-label={t('c.name')} value={name} placeholder={guess ? t('im.blankGuess', { name: guess }) : t('im.blankTitle')} onChange={(e) => setName(e.target.value)} />
           </label>
         </div>
+          </>
+        )}
+        {!img && note && <p className="k-hm-zip">{note}</p>}
+        {!img && err && (
+          <p className="k-hm-zip is-err" role="alert">
+            {err}
+          </p>
+        )}
         <div className="k-modal-actions">
           <Button onClick={onClose}>{t('c.cancel')}</Button>
-          <Button variant="primary" disabled={!code.trim() || !lang || busy} onClick={() => onImport({ code, lang: lang!, name: name.trim() || guess || t('im.untitled') })}>
-            {busy ? t('wk.checking') : t('hm.step1')}
-          </Button>
+          {img ? (
+            <Button variant="primary" disabled={!image || busy} onClick={() => onImage({ ref: image, agents, name: name.trim() || t('im.imgName') })}>
+              {t('im.imgGo')}
+            </Button>
+          ) : (
+            <Button variant="primary" disabled={!code.trim() || !lang || busy} onClick={() => onImport({ code: gen ? cleanSource(code) : code, lang: lang!, name: name.trim() || guess || t('im.untitled') })}>
+              {busy ? t('wk.checking') : t('hm.step1')}
+            </Button>
+          )}
         </div>
       </section>
     </div>

@@ -298,7 +298,7 @@ export const IA_OVERLAPS: { job: string; entry: string; note: string }[] = [
 // 3절 판 모델
 export const IA_VERSION_MODEL: { field: string; meaning: string }[] = [
   { field: '`id` · `parentId`', meaning: '판끼리 나무 꼴. 원본만 부모 없음' },
-  { field: '`source`', meaning: '`original` · `autofix` · `lane:claude` · `lane:gpt` · `manual` · `fired`' },
+  { field: '`source`', meaning: '`original` · `autofix` · `lane:claude` · `lane:gpt` · `manual` · `fired` · `image`(이미지로 시작한 일의 첫 판)' },
   { field: '`lang`', meaning: '`react` · `html`' },
   { field: '`code`', meaning: '판의 코드 전체' },
   { field: '`violations` · `score`', meaning: '검사 결과(브라우저 검사기 `tools/ds-lint/browser.ts`)' },

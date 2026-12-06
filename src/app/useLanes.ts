@@ -8,10 +8,10 @@ import type { LintConfig } from '../lint/vendor/tools/ds-lint/types.ts'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import { getKeys, type Version, type Work } from '../store/db'
 import { openFindings } from '../store/exceptions'
-import { addVersion, setCurrent } from '../store/works'
+import { SOURCE_OF, addVersion, setCurrent } from '../store/works'
+import { laneView } from './laneView'
 
 export const PROVIDERS: Provider[] = ['anthropic', 'openai']
-export const SOURCE_OF = { anthropic: 'lane:claude', openai: 'lane:gpt' } as const
 
 export type Phase = 'sending' | 'receiving' | 'checking'
 export type LaneState = { s: 'idle' } | { s: 'run'; phase: Phase } | { s: 'done'; versionId: string } | { s: 'fail'; kind: AgentErrorKind }
@@ -22,20 +22,22 @@ const IDLE: Lanes = { anthropic: { s: 'idle' }, openai: { s: 'idle' } }
 interface Opts {
   work: Work | null
   cur: Version | undefined
+  /** 지금 있는 판들. 지워진 판을 나란히 보기에 넣지 않는 데 쓴다 */
+  versions: Version[]
   /** 프로젝트 스타일 기준의 검사 설정. 없으면 기본 검사 */
   lintConfig?: LintConfig
   /** 새 판이 생겼을 때. 나란히 볼 판 id 를 함께 넘긴다 */
   onMade: (work: Work, made: Version[], view: string[]) => void
 }
 
-export function useLanes({ work, cur, lintConfig, onMade }: Opts) {
+export function useLanes({ work, cur, versions, lintConfig, onMade }: Opts) {
   const [keys, setKeys] = useState<Partial<Record<Provider, string>>>({})
   const [loaded, setLoaded] = useState(false)
   const [lanes, setLanes] = useState<Lanes>(IDLE)
   const [extra, setExtra] = useState('')
   const ctl = useRef<AbortController | null>(null)
-  const latest = useRef({ work, onMade, lanes })
-  latest.current = { work, onMade, lanes }
+  const latest = useRef({ work, onMade, lanes, versions })
+  latest.current = { work, onMade, lanes, versions }
   // 판 저장은 한 줄로 이어서 한다(두 레인이 같은 작업을 동시에 고쳐 쓰지 않게)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
@@ -96,16 +98,14 @@ export function useLanes({ work, cur, lintConfig, onMade }: Opts) {
       const fresh = new Map(results.flatMap(([p, v]) => (v ? [[p, v.id] as const] : [])))
       if (!fresh.size || !latest.current.work) return
       // 이전에 만든 다른 레인 판이 있으면 같이 나란히 보인다. 순서는 Claude, GPT
-      const view = PROVIDERS.flatMap((p) => {
-        const l = latest.current.lanes[p]
-        return fresh.get(p) ?? (l.s === 'done' ? l.versionId : [])
-      })
+      const alive = new Set(latest.current.versions.map((v) => v.id))
+      const view = laneView(PROVIDERS, fresh, latest.current.lanes, (id) => alive.has(id))
       const made = results.flatMap(([, v]) => (v ? [v] : []))
       const w = await setCurrent(latest.current.work, view[0])
       latest.current.work = w
       latest.current.onMade(w, made, view)
     },
-    [parent, keys, extra],
+    [parent, keys, extra, lintConfig],
   )
 
   return {
