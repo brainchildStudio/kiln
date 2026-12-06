@@ -472,7 +472,9 @@ export function Wk({ id }: { id: string }) {
         if (!r.ok) return setCmpNote({ id, text: r.error })
         const samples = samplesFromNodes([r.root]).samples
         const base = latestFetchOf(versions)
-        if (!base || JSON.stringify(base.samples) === JSON.stringify(samples)) return setCmpNote({ id, text: t('cmp.recheckSameFigma') })
+        // 값이 같아도 그림이 임시 주소(만료됨)로 들어간 판이면 새 그림으로 판을 붙인다
+        if (!base) return
+        if (JSON.stringify(base.samples) === JSON.stringify(samples) && base.code.includes('src="data:')) return setCmpNote({ id, text: t('cmp.recheckSameFigma') })
         const code = figmaHtml(r.name, r.imageDataUrl ?? r.imageUrl ?? '')
         const a = await addVersion(work, base, 'site', code, await analyzeCode('html', code, style.lintConfig), undefined, samples)
         addAndShow(a.work, a.version)
