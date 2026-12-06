@@ -1,16 +1,18 @@
-import { t } from '../i18n'
+import { getLang, t } from '../i18n'
 import { analyzeCode } from '../lint/client'
-import example from '../lint/vendor/transfer-confirm.example.tsx?raw'
+import exampleEn from './examples/run-summary.en.tsx?raw'
+import exampleKo from './examples/run-summary.ko.tsx?raw'
 import { getProject, saveProject, type Work } from '../store/db'
 import { createWork } from '../store/works'
 
-export { example as EXAMPLE_CODE }
-export const EXAMPLE_NAME = '송금 확인 화면'
+/** 현재 언어 판 예시 코드 */
+export const exampleCode = () => (getLang() === 'ko' ? exampleKo : exampleEn)
 
 /** 규칙을 일부러 어긴 예시 시안을 프로젝트 안에 하나 만든다 */
 export async function createExampleWork(projectId: string): Promise<Work> {
-  const analysis = await analyzeCode('react', example)
-  const { work } = await createWork({ projectId, name: t('ex.copy', { name: EXAMPLE_NAME }), lang: 'react', code: example, analysis, example: true })
+  const code = exampleCode()
+  const analysis = await analyzeCode('react', code)
+  const { work } = await createWork({ projectId, name: t('ex.copy', { name: t('ex.name') }), lang: 'react', code, analysis, example: true })
   return work
 }
 

@@ -446,6 +446,7 @@ export const ko = {
   'lint.loadFail': '검사기를 불러오지 못함',
   'pv.parse': '코드를 읽지 못함: {why}',
   'pv.import': 'react 밖의 import 는 미리보기에서 쓸 수 없음: "{name}"',
+  'ex.name': '러닝 기록 요약',
   'ex.copy': '{name} (예시 복사)',
   'bk.nameTime': '이름이나 시각이 올바르지 않음.',
   'bk.style': '스타일 기준을 읽지 못함.',

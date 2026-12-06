@@ -448,6 +448,7 @@ export const en: Record<keyof typeof ko, string> = {
   'lint.loadFail': 'Could not load the checker',
   'pv.parse': 'Could not read the code: {why}',
   'pv.import': 'Imports other than react are not available in the preview: "{name}"',
+  'ex.name': 'Run summary',
   'ex.copy': '{name} (example copy)',
   'bk.nameTime': 'The name or time is invalid.',
   'bk.style': 'Could not read the style.',
