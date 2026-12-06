@@ -852,5 +852,9 @@ export const en: Record<keyof typeof ko, string> = {
   'tk.readyNote': 'Passed at {n} pts. Review, then Fire.',
   'tk.rail': 'Task list',
   'tk.open': 'Open task {name}',
+  'tk.fixing': '{who} fixing, round {n} of {max}',
+  'tk.sFixing': 'Fixing {n}/{max}',
+  'tk.noteBelowFixed': '{n} pts short. Fix rounds: {r}. Fix by hand or ask again.',
+  'tk.readyNoteFixed': 'Passed at {n} pts. Fix rounds: {r}. Review, then Fire.',
   'tk.pendingName': 'Waiting for the first draft',
 }

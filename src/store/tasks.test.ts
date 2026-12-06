@@ -2,9 +2,10 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { Analysis } from '../lint/analyze'
 import { getWork, listTasks, listVersions, open, resetConnection, type Task } from './db'
-import { groupTasks, loadTasks, markFiredByWork, newTask, runTask, statusFor, stepTarget, sweepInterrupted, taskName, type RunDeps } from './tasks'
+import { FIX_ROUNDS, groupTasks, loadTasks, markFiredByWork, newTask, runTask, shouldFix, statusFor, stepTarget, sweepInterrupted, taskName, type RunDeps } from './tasks'
 
-const analysis = (score: number, parseError = false): Analysis => ({ findings: [], errors: 0, warnings: 0, score, instrumented: '', badImports: [], ...(parseError ? { parseError: { message: 'x', line: 1 } } : {}) })
+const finding = { ruleId: 'r', message: 'm', line: 1, col: 1, snippet: 's', severity: 'error' } as unknown as Analysis['findings'][number]
+const analysis = (score: number, parseError = false): Analysis => ({ findings: score < 100 ? [finding] : [], errors: 0, warnings: 0, score, instrumented: '', badImports: [], ...(parseError ? { parseError: { message: 'x', line: 1 } } : {}) })
 const base = (o: Partial<Task> = {}): Task => ({ ...newTask({ projectId: 'p1', prompt: 'Run summary with a ring', refs: [], agents: ['anthropic'], target: 85, fallbackName: '이름 없음' }), ...o })
 const deps = (scores: Record<string, number>, fail: string[] = []): RunDeps => ({
   make: async (p) => {
@@ -96,6 +97,62 @@ describe('runTask', () => {
     expect(vs.find((v) => v.id === again.repId)!.parentId).toBe(first.repId)
     expect(again.status).toBe('ready')
     expect(again.workId).toBe(first.workId)
+  })
+  test('되먹임 판정: 목표 미만, 위반 있음, 횟수 남음', () => {
+    expect(shouldFix(70, 85, 3, 0)).toBe(true)
+    expect(shouldFix(90, 85, 3, 0)).toBe(false)
+    expect(shouldFix(70, 85, 0, 0)).toBe(false)
+    expect(shouldFix(70, 85, 3, FIX_ROUNDS)).toBe(false)
+  })
+  test('목표 미만이면 위반을 되먹여 고치고, 고친 판은 앞 판 아래에 쌓인다', async () => {
+    const seen: string[] = []
+    const d: RunDeps = {
+      ...deps({ anthropic: 70, fixed1: 80, fixed2: 90 }),
+      fix: async (_p, _k, code, findings) => {
+        seen.push(`${code}:${findings.length}`)
+        return { code: seen.length === 1 ? '<div>fixed1</div>' : '<div>fixed2</div>', model: 'm', ms: 1, tokens: 1 }
+      },
+    }
+    const r = await runTask(base(), d)
+    expect(seen).toEqual(['<div>anthropic</div>:1', '<div>fixed1</div>:1'])
+    expect([r.status, r.score, r.fixes?.anthropic, r.laneScores.anthropic]).toEqual(['ready', 90, 2, 90])
+    expect(r.rounds).toEqual({})
+    const vs = await listVersions(r.workId!)
+    const byScore = (n: number) => vs.find((v) => v.score === n)!
+    expect(byScore(70).parentId).toBeNull()
+    expect(byScore(80).parentId).toBe(byScore(70).id)
+    expect(byScore(90).parentId).toBe(byScore(80).id)
+    expect(r.repId).toBe(byScore(90).id)
+  })
+  test('되먹임은 FIX_ROUNDS 번에서 멈추고 못 넘으면 needs', async () => {
+    let n = 0
+    const d: RunDeps = { make: async () => ({ code: 'c0', model: 'm', ms: 1, tokens: 1 }), fix: async () => ({ code: `c${++n}`, model: 'm', ms: 1, tokens: 1 }), analyze: async (_l, c) => analysis(60 + Number(c.slice(1)) * 5) }
+    const r = await runTask(base(), d)
+    expect(n).toBe(FIX_ROUNDS)
+    expect([r.status, r.note, r.fixes?.anthropic]).toEqual(['needs', 'below', FIX_ROUNDS])
+  })
+  test('점수가 오르지 않거나 고치기가 실패하면 멈추고 앞 판을 대표로 둔다', async () => {
+    const worse: RunDeps = { ...deps({ anthropic: 70, worse: 60 }), fix: async () => ({ code: '<div>worse</div>', model: 'm', ms: 1, tokens: 1 }) }
+    const a = await runTask(base(), worse)
+    expect([a.score, a.fixes?.anthropic]).toEqual([70, 1])
+    expect(await listVersions(a.workId!)).toHaveLength(2)
+    const broken: RunDeps = { ...deps({ anthropic: 70 }), fix: async () => Promise.reject(Object.assign(new Error('x'), { kind: 'limit' })) }
+    const b = await runTask(base(), broken)
+    expect([b.status, b.note, b.score, b.fixes?.anthropic]).toEqual(['needs', 'below', 70, 0])
+  })
+  test('되먹임 중에는 레인별 차례가 저장된다', async () => {
+    const rounds: unknown[] = []
+    const d: RunDeps = {
+      ...deps({ anthropic: 70, openai: 70, ok: 95 }),
+      fix: async () => {
+        rounds.push((await listTasks('p1'))[0].rounds)
+        return { code: '<div>ok</div>', model: 'm', ms: 1, tokens: 1 }
+      },
+    }
+    const r = await runTask(base({ agents: ['anthropic', 'openai'] }), d)
+    expect(rounds.some((x) => (x as Record<string, number>).anthropic === 1)).toBe(true)
+    expect(r.laneScores).toEqual({ anthropic: 95, openai: 95 })
+    expect(await listVersions(r.workId!)).toHaveLength(4)
   })
   test('굽기는 일을 Fired 로 보낸다', async () => {
     const r = await runTask(base(), deps({ anthropic: 90 }))

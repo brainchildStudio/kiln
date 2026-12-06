@@ -109,6 +109,10 @@ export interface Task {
   score: number
   /** 레인별 점수(Both 일 때 비교용) */
   laneScores: Partial<Record<Provider, number>>
+  /** 실행 중 레인별 되먹임 차례(1 부터). 끝나면 비운다 */
+  rounds?: Partial<Record<Provider, number>>
+  /** 마지막 실행에서 레인별로 되먹여 고친 횟수 */
+  fixes?: Partial<Record<Provider, number>>
   /** 이번 실행을 시작한 때. 경과 시간의 기준 */
   startedAt: number
   createdAt: number

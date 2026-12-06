@@ -1,5 +1,5 @@
 // 일 맡기기: 작업 한 건의 상태 전이, 이름, 실행. 레인 호출과 검사는 호출하는 쪽이 넘긴다(시험에서 바꿔 끼운다).
-import type { Analysis, Lang } from '../lint/analyze'
+import type { Analysis, Finding, Lang } from '../lint/analyze'
 import { newId, putTask, save, listTasks, getWork, listVersions, type LaneMeta, type Provider, type Task, type TaskNote, type TaskStatus, type Version, type Work } from './db'
 import { versionFrom } from './works'
 
@@ -66,37 +66,77 @@ export interface MadeCode {
 export interface RunDeps {
   /** 레인 하나로 새 코드를 만든다 */
   make: (p: Provider, task: Task) => Promise<MadeCode>
+  /** 점검에서 남은 위반을 되먹여 고친다. 없으면 되먹임 없이 한 번만 만든다 */
+  fix?: (p: Provider, task: Task, code: string, findings: Finding[]) => Promise<MadeCode>
   analyze: (lang: Lang, code: string) => Promise<Analysis>
 }
 
 const LANG: Lang = 'react'
+/** 만든 뒤 되먹여 고치는 최대 횟수(레인마다) */
+export const FIX_ROUNDS = 2
+
+/** 레인 하나가 남긴 판들. 앞에서부터 만든 판, 고친 판 */
+interface Step {
+  out: MadeCode
+  analysis: Analysis
+}
+
+/** 되먹임을 더 돌릴지. 목표 미만이고 위반이 남았고 횟수가 남았을 때만 */
+export const shouldFix = (score: number, target: number, findings: number, round: number): boolean => score < target && findings > 0 && round < FIX_ROUNDS
 
 /**
- * 일 한 건을 한 번 돌린다. 레인마다 만들고 한 번 점검해 판으로 남기고, 높은 점수를 대표로 삼는다.
- * 되먹임으로 여러 번 고치는 일은 하지 않는다. 이미 작업이 있으면(Ask again) 대표 판 아래에 판을 더한다.
+ * 일 한 건을 돌린다. 레인마다 만들고 점검하고, 목표에 못 미치면 남은 위반을 되먹여 최대 FIX_ROUNDS 번 고친다.
+ * 판은 레인마다 사슬로 남기고(고친 판은 앞 판 아래), 가장 높은 점수를 대표로 삼는다. 점수가 오르지 않으면 되먹임을 멈춘다.
+ * 이미 작업이 있으면(Ask again) 대표 판 아래에 판을 더한다.
  */
 export async function runTask(start: Task, deps: RunDeps): Promise<Task> {
-  let task: Task = { ...start, status: 'run', note: undefined, errorKind: undefined, startedAt: Date.now(), updatedAt: Date.now() }
+  let task: Task = { ...start, status: 'run', note: undefined, errorKind: undefined, rounds: {}, startedAt: Date.now(), updatedAt: Date.now() }
   liveIds.add(task.id)
+  // 레인들이 함께 진행 표시를 쓰므로 저장은 한 줄로 세운다
+  let writing = Promise.resolve()
+  const setRound = (p: Provider, n: number) => {
+    task = { ...task, rounds: { ...task.rounds, [p]: n }, updatedAt: Date.now() }
+    const snap = task
+    writing = writing.then(() => putTask(snap)).then(emit)
+    return writing
+  }
   try {
     await putTask(task)
     emit()
-    type Result = { p: Provider; out: MadeCode; analysis: Analysis; err?: undefined } | { p: Provider; err: string }
+    type Result = { p: Provider; steps: Step[]; err?: undefined } | { p: Provider; err: string }
     const results = await Promise.all(
       task.agents.map(async (p): Promise<Result> => {
+        const steps: Step[] = []
         try {
           const out = await deps.make(p, task)
           const analysis = await deps.analyze(LANG, out.code)
           if (analysis.parseError) return { p, err: 'not-code' }
-          return { p, out, analysis }
+          steps.push({ out, analysis })
         } catch (e) {
           return { p, err: (e as { kind?: string }).kind ?? 'network' }
         }
+        // 되먹임. 고치는 중 실패하거나 코드가 아니면 거기서 멈추고 앞 판들은 남긴다
+        while (deps.fix) {
+          const last = steps[steps.length - 1]
+          if (!shouldFix(last.analysis.score, task.target, last.analysis.findings.length, steps.length - 1)) break
+          await setRound(p, steps.length)
+          try {
+            const out = await deps.fix(p, task, last.out.code, last.analysis.findings)
+            const analysis = await deps.analyze(LANG, out.code)
+            if (analysis.parseError) break
+            steps.push({ out, analysis })
+            if (analysis.score <= last.analysis.score) break
+          } catch {
+            break
+          }
+        }
+        return { p, steps }
       }),
     )
-    const good = results.filter((r): r is Extract<Result, { out: MadeCode }> => !r.err)
+    await writing
+    const good = results.filter((r): r is Extract<Result, { steps: Step[] }> => !r.err)
     if (!good.length) {
-      task = { ...task, status: 'needs', note: 'failed', errorKind: results.find((r) => r.err)?.err, updatedAt: Date.now() }
+      task = { ...task, status: 'needs', note: 'failed', errorKind: results.find((r) => r.err)?.err, rounds: {}, updatedAt: Date.now() }
       await putTask(task)
       return task
     }
@@ -107,19 +147,27 @@ export async function runTask(start: Task, deps: RunDeps): Promise<Task> {
       ? ((await getWork(task.workId)) as Work)
       : { id: newId(), projectId: task.projectId, bench: 'screen', name: task.name, lang: LANG, currentId: '', example: false, createdAt: now, updatedAt: now }
     const made: Version[] = []
+    const laneScores: Task['laneScores'] = {}
+    const fixes: Task['fixes'] = {}
     for (const r of good) {
-      const root = !parent && !made.length
-      const v = versionFrom(work, r.analysis, { parentId: root ? null : (parent?.id ?? made[0].id), source: SOURCE_OF[r.p], lang: LANG, code: r.out.code, parentFindings: parent?.violations })
-      made.push({ ...v, meta: { model: r.out.model, ms: r.out.ms, tokens: r.out.tokens } satisfies LaneMeta })
+      let prev: Version | null = null
+      for (const s of r.steps) {
+        const root = !parent && !made.length
+        const parentId = prev ? prev.id : root ? null : (parent?.id ?? made[0].id)
+        const parentFindings = prev ? prev.violations : parent?.violations
+        const v = versionFrom(work, s.analysis, { parentId, source: SOURCE_OF[r.p], lang: LANG, code: s.out.code, parentFindings })
+        prev = { ...v, meta: { model: s.out.model, ms: s.out.ms, tokens: s.out.tokens } satisfies LaneMeta }
+        made.push(prev)
+      }
+      laneScores[r.p] = Math.max(...r.steps.map((s) => s.analysis.score))
+      fixes[r.p] = r.steps.length - 1
     }
     const rep = made.reduce((a, b) => (b.score > a.score ? b : a))
     work = { ...work, currentId: rep.id, updatedAt: Date.now() }
     await save(work, made)
-    const laneScores: Task['laneScores'] = {}
-    good.forEach((r, i) => (laneScores[r.p] = made[i].score))
     const status = statusFor(rep.score, task.target)
     const note: TaskNote | undefined = status === 'needs' ? 'below' : undefined
-    task = { ...task, workId: work.id, repId: rep.id, score: rep.score, laneScores, status, note, updatedAt: Date.now() }
+    task = { ...task, workId: work.id, repId: rep.id, score: rep.score, laneScores, fixes, rounds: {}, status, note, updatedAt: Date.now() }
     await putTask(task)
     return task
   } finally {

@@ -25,7 +25,7 @@ import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScor
 import { ago } from './time'
 import { useLanes } from './useLanes'
 import { TaskComposer, TaskNote, TaskPending, TaskRail, TaskRunning, TaskSide } from './Tk'
-import { fakeLanes, makeWith } from './taskLanes'
+import { fakeLanes, fixWith, makeWith } from './taskLanes'
 import { loadTasks, markFiredByWork, newTask, onTasksChanged, runTask } from '../store/tasks'
 import { useAnalysis } from './useLive'
 import { restyleProject } from './restyle'
@@ -210,7 +210,7 @@ export function Wk({ id }: { id: string }) {
   const hasKey = { anthropic: fakeLanes() || !!lanes.keys.anthropic, openai: fakeLanes() || !!lanes.keys.openai }
   const launch = (k: Task) => {
     setTasks((ts) => [k, ...ts.filter((x) => x.id !== k.id)])
-    runTask(k, { make: makeWith(lanes.keys), analyze: (l, c) => analyzeCode(l, c, style.lintConfig) })
+    runTask(k, { make: makeWith(lanes.keys), fix: fixWith(lanes.keys), analyze: (l, c) => analyzeCode(l, c, style.lintConfig) })
   }
   const startTask = (o: { prompt: string; refs: string[]; agents: Task['agents']; target: number }) => {
     if (!work) return

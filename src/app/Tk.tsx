@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { errorLine, type AgentErrorKind, type Provider } from '../agent'
 import { t } from '../i18n'
 import type { Task, TaskStatus } from '../store/db'
-import { DEFAULT_TARGET, groupTasks, stepTarget } from '../store/tasks'
+import { DEFAULT_TARGET, FIX_ROUNDS, groupTasks, stepTarget } from '../store/tasks'
 import { Icon } from './icons'
 import { Button, Dot, Panel } from './kit'
 import { ago } from './time'
@@ -34,8 +34,11 @@ const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000))
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
 }
+/** 실행 중 가장 앞선 되먹임 차례. 없으면 0 */
+const roundOf = (k: Task) => Math.max(0, ...Object.values(k.rounds ?? {}).map((n) => n ?? 0))
+const fixCount = (k: Task) => Math.max(0, ...Object.values(k.fixes ?? {}).map((n) => n ?? 0))
 const timeOf = (k: Task, now: number) => (k.status === 'run' ? mmss(now - k.startedAt) : ago(k.updatedAt, now))
-const whyOf = (k: Task) => (k.status !== 'needs' ? '' : k.note === 'interrupted' ? t('tk.sInterrupted') : k.note === 'failed' ? t('tk.sFailed') : t('tk.needs'))
+const whyOf = (k: Task) => (k.status === 'run' ? (roundOf(k) ? t('tk.sFixing', { n: roundOf(k), max: FIX_ROUNDS }) : '') : k.status !== 'needs' ? '' : k.note === 'interrupted' ? t('tk.sInterrupted') : k.note === 'failed' ? t('tk.sFailed') : t('tk.needs'))
 
 const StatusIcon = ({ s }: { s: TaskStatus }) =>
   s === 'run' ? <i className="k-tk-spin" /> : s === 'needs' ? <i className="k-tk-q">!</i> : <Icon name={s === 'ready' ? 'check' : 'flame'} />
@@ -197,7 +200,7 @@ export function TaskRunning({ task, again }: { task: Task; again?: boolean }) {
   return (
     <div className="k-tk-run" role="status">
       <i className="k-tk-spin is-lg" />
-      <span>{t(again ? 'tk.workingAgain' : 'tk.working', { who: whoOf(task.agents) })}</span>
+      <span>{roundOf(task) ? t('tk.fixing', { who: whoOf(task.agents), n: roundOf(task), max: FIX_ROUNDS }) : t(again ? 'tk.workingAgain' : 'tk.working', { who: whoOf(task.agents) })}</span>
     </div>
   )
 }
@@ -218,7 +221,9 @@ export function TaskPending({ task, now }: { task: Task; now: number }) {
 }
 
 const noteText = (k: Task) =>
-  k.note === 'interrupted' ? t('tk.noteInterrupted') : k.note === 'failed' ? t('tk.noteFailed', { why: errorLine((k.errorKind ?? 'network') as AgentErrorKind) }) : t('tk.noteBelow', { n: Math.max(0, k.target - k.score) })
+  k.note === 'interrupted' ? t('tk.noteInterrupted') : k.note === 'failed' ? t('tk.noteFailed', { why: errorLine((k.errorKind ?? 'network') as AgentErrorKind) }) : fixCount(k)
+      ? t('tk.noteBelowFixed', { n: Math.max(0, k.target - k.score), r: fixCount(k) })
+      : t('tk.noteBelow', { n: Math.max(0, k.target - k.score) })
 
 /** 점검 칸 위에 붙는 일의 상태. 점수와 목표, Needs you 안내, Ask again */
 /** inFoot 이면 Ask again 은 점검 칸 하단에 따로 있다 */
@@ -247,7 +252,7 @@ export function TaskNote({ task, onAsk, inFoot }: { task: Task; onAsk: () => voi
           <span>{noteText(task)}</span>
         </div>
       ) : (
-        task.status === 'ready' && <p className="k-tk-sub">{t('tk.readyNote', { n: task.score })}</p>
+        task.status === 'ready' && <p className="k-tk-sub">{fixCount(task) ? t('tk.readyNoteFixed', { n: task.score, r: fixCount(task) }) : t('tk.readyNote', { n: task.score })}</p>
       )}
       {!inFoot && task.status !== 'run' && task.status !== 'fired' && (
         <Button block onClick={onAsk}>

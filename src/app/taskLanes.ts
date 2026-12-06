@@ -3,6 +3,7 @@
 import { createApiAgent } from '../agent'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Provider } from '../store/db'
+import type { Finding } from '../lint/analyze'
 import type { MadeCode } from '../store/tasks'
 
 const FAKE_KEY = 'kiln:fake-lanes'
@@ -17,7 +18,7 @@ const read = (k: string) => {
 }
 export const fakeLanes = () => read(FAKE_KEY) === '1'
 
-// 개발용 가짜 시안. Claude 쪽은 규칙을 지키고, GPT 쪽은 일부러 몇 군데 어긴다
+// 개발용 가짜 시안. Claude 쪽은 규칙을 지키고, GPT 쪽은 일부러 몇 군데 어긴다(되먹임 한 번에 고쳐진다)
 const FAKE_CLEAN = `export default function Pace() {
   const bars = [40, 12, 56, 24, 48, 72, 8]
   return (
@@ -51,5 +52,17 @@ export function makeWith(keys: Partial<Record<Provider, string>>) {
       return { code: p === 'anthropic' ? FAKE_CLEAN : FAKE_ROUGH, model: `fake-${p}`, ms, tokens: 0 }
     }
     return createApiAgent(p, keys[p]!).make({ prompt: task.prompt, lang: 'react', rules: RULES, refs: task.refs })
+  }
+}
+
+/** 남은 위반을 되먹여 레인 하나로 고친다. 가짜 레인은 깨끗한 시안을 돌려준다 */
+export function fixWith(keys: Partial<Record<Provider, string>>) {
+  return async (p: Provider, task: { prompt: string }, code: string, findings: Finding[]): Promise<MadeCode> => {
+    if (fakeLanes()) {
+      const ms = Number(read(FAKE_MS)) || 3000
+      await sleep(ms)
+      return { code: FAKE_CLEAN, model: `fake-${p}`, ms, tokens: 0 }
+    }
+    return createApiAgent(p, keys[p]!).fix({ code, lang: 'react', violations: findings, rules: RULES, extra: `처음 요청: ${task.prompt}` })
   }
 }

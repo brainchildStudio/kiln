@@ -850,5 +850,9 @@ export const ko = {
   'tk.readyNote': '{n}점으로 통과. 검토 뒤 Fire',
   'tk.rail': '작업 목록',
   'tk.open': '작업 {name} 열기',
+  'tk.fixing': '{who} 고치는 중, {n}/{max}차',
+  'tk.sFixing': '고치는 중 {n}/{max}',
+  'tk.noteBelowFixed': '{r}번 고친 뒤 목표까지 {n}점 부족. 직접 고치거나 다시 요청',
+  'tk.readyNoteFixed': '{r}번 고쳐 {n}점으로 통과. 검토 뒤 Fire',
   'tk.pendingName': '첫 시안 대기',
 } as const
