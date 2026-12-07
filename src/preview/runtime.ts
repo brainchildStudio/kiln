@@ -3,7 +3,7 @@
 import * as React from 'react'
 import * as jsxRuntime from 'react/jsx-runtime'
 import { createRoot } from 'react-dom/client'
-import { auditDom, parseRgb, type Rgba } from './measure'
+import { auditDom, parseRgb, type ContrastLevel, type Rgba } from './measure'
 import { sampleStyle } from './styleSample'
 import { shimModules } from './shim'
 
@@ -83,6 +83,7 @@ function resolveColor(css: string): Rgba | null {
   return out
 }
 let auditTimer = 0
+let level: ContrastLevel = 'AA'
 // 스타일 읽기용 측정은 문서마다 한 번만 보낸다(첫 실측과 같은 때, 값은 그려진 그대로)
 let styleSent = false
 function scheduleAudit() {
@@ -90,12 +91,21 @@ function scheduleAudit() {
   auditTimer = window.setTimeout(() => {
     const dark = document.documentElement.dataset.theme === 'dark'
     // 바탕이 투명하게 끝나면 밝은 모드는 흰 캔버스로 본다. 어두운 모드는 바탕을 알 수 없어 건너뛴다
-    send({ type: 'audit', ...auditDom(document, { resolve: resolveColor, canvas: dark ? null : [255, 255, 255], theme: dark ? 'dark' : 'light' }) })
+    send({ type: 'audit', ...auditDom(document, { resolve: resolveColor, canvas: dark ? null : [255, 255, 255], theme: dark ? 'dark' : 'light', level }) })
     if (!styleSent) {
       styleSent = true
       send({ type: 'styleread', samples: sampleStyle(document, resolveColor) })
     }
   }, 250)
+}
+
+// 고칠 값 미리보기: 요소 하나의 속성 하나를 잠깐 덮는다. 떠나면(clear) 원래 인라인 값으로 되돌린다
+let tried: { node: HTMLElement; prop: string; value: string; priority: string } | null = null
+function untry() {
+  if (!tried) return
+  if (tried.value) tried.node.style.setProperty(tried.prop, tried.value, tried.priority)
+  else tried.node.style.removeProperty(tried.prop)
+  tried = null
 }
 
 // 부모가 스타일 기준을 바꾸면 토큰 CSS 만 갈아 끼운다(다시 그리지 않고 토큰만 따라 움직임)
@@ -111,6 +121,24 @@ window.addEventListener('message', (e) => {
     else delete root.dataset.theme
     root.classList.toggle('dark', dark)
     root.style.colorScheme = dark ? 'dark' : 'light'
+    return
+  }
+  if (e.data?.kiln === 'level') {
+    const next: ContrastLevel = e.data.level === 'AAA' ? 'AAA' : 'AA'
+    if (next !== level) {
+      level = next
+      scheduleAudit()
+    }
+    return
+  }
+  if (e.data?.kiln === 'try') {
+    untry()
+    const { el, prop, value } = e.data as { el?: number; prop?: string; value?: string }
+    const node = typeof el === 'number' ? document.querySelector<HTMLElement>(`[data-kiln-el="${el}"]`) : null
+    if (node && typeof prop === 'string' && typeof value === 'string' && /^[a-z-]+$/.test(prop)) {
+      tried = { node, prop, value: node.style.getPropertyValue(prop), priority: node.style.getPropertyPriority(prop) }
+      node.style.setProperty(prop, value, 'important')
+    }
     return
   }
   if (e.data?.kiln !== 'tokens' || typeof e.data.css !== 'string') return

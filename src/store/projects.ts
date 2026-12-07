@@ -37,6 +37,14 @@ export async function saveDials(project: Project, dials: StyleDials): Promise<Pr
   return next
 }
 
+/** 대비 기준 단계(AA, AAA)를 프로젝트에 저장한다. AA 는 기본이라 칸을 지운다 */
+export async function saveContrast(project: Project, level: 'AA' | 'AAA'): Promise<Project> {
+  const { contrast: _old, ...rest } = project
+  const next: Project = { ...rest, ...(level === 'AAA' ? { contrast: level } : {}), updatedAt: Date.now() }
+  await saveProject(next)
+  return next
+}
+
 const SWATCHES = ['accent-500', 'accent-default', 'text-default', 'text-muted', 'surface-sunken', 'line-default', 'status-positive', 'status-negative', 'status-warning', 'series-2', 'series-3', 'series-4']
 
 /** 토큰 CSS 에서 대표 색 값만 뽑는다(스타일 기준 미리보기용) */

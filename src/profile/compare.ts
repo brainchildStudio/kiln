@@ -74,12 +74,12 @@ export interface Compare {
 const hex2 = (n: number) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0')
 export const hexOf = ([r, g, b]: [number, number, number]) => `#${hex2(r)}${hex2(g)}${hex2(b)}`.toUpperCase()
 
-const lab = (hex: string): [number, number, number] => {
+export const lab = (hex: string): [number, number, number] => {
   const o = hexToOklch(hex)
   const h = (o.h * Math.PI) / 180
   return [o.l, o.c * Math.cos(h), o.c * Math.sin(h)]
 }
-const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+export const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 /** 두 OKLab 색의 밝기·채도·색상각 차이가 모두 허용 폭 안인지 */
 export function within(a: number[], b: number[], tol: ColorTol): boolean {
   const dl = Math.abs(a[0] - b[0])

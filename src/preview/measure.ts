@@ -23,9 +23,11 @@ export interface AuditReport {
   truncated: boolean
   /** 바탕이 그라데이션, 이미지, 또는 알 수 없어 건너뛴 글자 요소 수 */
   skipped: number
-  /** 잰 때의 폭과 테마 */
+  /** 잰 때의 폭과 테마와 대비 기준 단계 */
   width: number
   theme: 'light' | 'dark'
+  /** 없으면 AA(단계가 생기기 전 측정) */
+  level?: ContrastLevel
 }
 
 export const MAX_ELEMENTS = 1500
@@ -60,7 +62,15 @@ export function over(fg: Rgba, bg: [number, number, number]): [number, number, n
 /** WCAG 의 큰 글자: 24px 이상, 또는 굵은 18.66px(14pt) 이상 */
 export const isLargeText = (px: number, weight: number) => px >= 24 || (px >= 18.66 && weight >= 700)
 
-export const contrastNeed = (px: number, weight: number) => (isLargeText(px, weight) ? 3 : 4.5)
+/** 대비 기준 단계: AA(본문 4.5, 큰 글자 3)와 AAA(본문 7, 큰 글자 4.5) */
+export type ContrastLevel = 'AA' | 'AAA'
+export const CONTRAST_LEVELS: ContrastLevel[] = ['AA', 'AAA']
+export const contrastNeed = (px: number, weight: number, level: ContrastLevel = 'AA') => {
+  const large = isLargeText(px, weight)
+  return level === 'AAA' ? (large ? 4.5 : 7) : large ? 3 : 4.5
+}
+/** 실측 대비가 기준에 모자란가(소수 둘째 자리 반올림 오차 0.005 는 봐줌) */
+export const contrastShort = (ratio: number, need: number) => ratio + 0.005 < need
 
 /** 바탕 층(위에서 아래 순서의 반투명 층들)과 맨 아래 불투명 색을 합친 바탕색 */
 export function flatten(layers: Rgba[], base: [number, number, number]): [number, number, number] {
@@ -104,6 +114,8 @@ export interface AuditEnv {
   /** 바탕이 투명하게 끝날 때 쓸 캔버스 색. null 이면 판단 불가로 건너뜀 */
   canvas: [number, number, number] | null
   theme: 'light' | 'dark'
+  /** 대비 기준 단계. 없으면 AA */
+  level?: ContrastLevel
 }
 
 const isHidden = (cs: CSSStyleDeclaration) => {
@@ -156,9 +168,9 @@ export function auditDom(doc: Document, env: AuditEnv): AuditReport {
       if (!fg || !bg) skipped++
       else {
         const px = parseFloat(cs.fontSize)
-        const need = contrastNeed(px, Number(cs.fontWeight) || 400)
+        const need = contrastNeed(px, Number(cs.fontWeight) || 400, env.level)
         const ratio = contrastRatio(fg[3] < 1 ? over(fg, bg) : [fg[0], fg[1], fg[2]], bg)
-        if (ratio + 0.005 < need) items.push({ kind: 'contrast', el: elNo(el), rect, tag: el.tagName.toLowerCase(), ratio: Math.round(ratio * 100) / 100, need })
+        if (contrastShort(ratio, need)) items.push({ kind: 'contrast', el: elNo(el), rect, tag: el.tagName.toLowerCase(), ratio: Math.round(ratio * 100) / 100, need })
       }
     }
 
@@ -179,5 +191,5 @@ export function auditDom(doc: Document, env: AuditEnv): AuditReport {
     if (found.length) for (const f of found) items.push({ kind: 'overflow', el: elNo(f.el), rect: f.rect, tag: f.el.tagName.toLowerCase(), size: [f.rect[2], f.rect[3]] })
     else items.push({ kind: 'overflow', el: null, rect: [0, 0, root.scrollWidth, 0], tag: 'html', size: [root.scrollWidth, root.clientWidth] })
   }
-  return { items, truncated, skipped, width: root.clientWidth, theme: env.theme }
+  return { items, truncated, skipped, width: root.clientWidth, theme: env.theme, level: env.level ?? 'AA' }
 }

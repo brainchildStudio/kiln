@@ -1499,3 +1499,92 @@
     transition: none;
   }
 }
+
+/* 고칠 값 후보: 초점이 간 위반 줄 아래로 펼침 */
+.k-wk .k-vrow:has(> .k-cands) {
+  flex-wrap: wrap;
+}
+.k-wk .k-cands {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 6px;
+  padding: 4px 2px 4px 0;
+  cursor: default;
+}
+.k-wk .k-cands > b {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.k-wk .k-cands ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-wk .k-cand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.k-wk .k-cand-v {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 8px 0 5px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--ink-3a);
+  color: var(--tx-f0);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-cand-v:hover,
+.k-wk .k-cand-v:focus-visible {
+  background: var(--ink-2f);
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-wk .k-cand-v .k-m {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-wk .k-cand-sw {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-wk .k-cands small {
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+.k-wk .k-meas h3 .k-lvl {
+  margin-left: auto;
+}
+
+/* 색약 보기: 도구 줄의 선택 칸. 필터 정의(svg)는 화면에 자리를 차지하지 않는다 */
+.k-wk .k-pill .k-cvd {
+  height: 22px;
+  max-width: 120px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-pill .k-cvd:hover,
+.k-wk .k-pill .k-cvd.is-on {
+  color: var(--tx-f0);
+}
+.k-wk .k-cvd-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}

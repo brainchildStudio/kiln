@@ -11,7 +11,8 @@ import { Icon, type IconName } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 import { StyleTab, type StyleTabProps } from './Sy'
 import { itemKey, type MeasureView } from './measureView'
-import { MAX_ELEMENTS, type AuditItem } from '../preview/measure'
+import { CONTRAST_LEVELS, MAX_ELEMENTS, type AuditItem, type ContrastLevel } from '../preview/measure'
+import { candidatesOf, previewOf, sameValueOf, spanOf, type PickCtx, type TryEdit } from './fixPick'
 
 import { foundText, ruleTitle, ruleWhy } from './words'
 
@@ -27,6 +28,18 @@ interface FixInfo {
   busy: boolean
 }
 
+/** 위반 하나의 고칠 값 후보를 고르는 데 필요한 것 */
+export interface PickProps {
+  ctx: PickCtx
+  /** 지금 판의 코드(미리보기 덮어쓰기와 자리 확인에 쓴다) */
+  code: string
+  busy: boolean
+  /** 후보에 올리거나 떠날 때(null) 미리보기에 덮을 값 */
+  onTry: (e: TryEdit | null) => void
+  /** 위반 하나(all 이면 같은 값 전부)를 text 로 바꿔 새 판으로 */
+  onApply: (f: Finding, text: string, all: boolean) => void
+}
+
 interface CheckProps {
   cur: Version
   focus: number | null
@@ -40,6 +53,10 @@ interface CheckProps {
   onUnexcept: (rec: ExceptionRec) => void
   /** 펼친 규칙이 바뀌면 알린다(캔버스 핀을 번호와 점으로 가르는 데 쓴다) */
   onOpenRule?: (id: string | undefined) => void
+  pick?: PickProps
+  /** 렌더 실측의 대비 기준 단계와 바꾸기 */
+  level?: ContrastLevel
+  onLevel?: (l: ContrastLevel) => void
   /** 렌더 실측(점수와 굽기 조건 밖). 아직 못 쟀으면 없음 */
   measure?: MeasureView | null
   measureFocus?: string | null
@@ -74,7 +91,43 @@ function MeasureRows({ items, width, focusKey, onFocus }: { items: AuditItem[]; 
   )
 }
 
-function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule, measure, measureFocus, onMeasureFocus, basis }: CheckProps) {
+function Cands({ f, open, pick }: { f: Finding; open: Finding[]; pick: PickProps }) {
+  const { ctx, code, busy, onTry, onApply } = pick
+  const cands = useMemo(() => candidatesOf(f, ctx), [f, ctx])
+  // 접히거나 다른 위반으로 옮기면 미리보기를 원래대로
+  useEffect(() => () => onTry(null), [f.n])
+  if (!cands.length) return null
+  const same = sameValueOf(open, f).length
+  const found = !!spanOf(code, f)
+  return (
+    <div className="k-cands" onClick={(e) => e.stopPropagation()}>
+      <b>{t('fx.cands')}</b>
+      <ul>
+        {cands.map((c) => (
+          <li key={c.text} className="k-cand" data-cand={c.text}>
+            <button type="button" className="k-cand-v" onMouseEnter={() => onTry(previewOf(code, f, c.text))} onMouseLeave={() => onTry(null)} onFocus={() => onTry(previewOf(code, f, c.text))} onBlur={() => onTry(null)}>
+              {c.swatch && <i className="k-cand-sw" style={{ background: c.swatch }} aria-hidden="true" />}
+              <span className="k-m">{c.label}</span>
+            </button>
+            <Button small disabled={!c.ok || !found || busy} aria-label={t('fx.useAria', { value: c.label })} onClick={() => onApply(f, c.text, false)}>
+              {t('fx.use')}
+            </Button>
+            {same > 1 && (
+              <Button small disabled={!c.ok || !found || busy} aria-label={t('fx.allAria', { n: same, value: c.label })} onClick={() => onApply(f, c.text, true)}>
+                {t('fx.all', { n: same })}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {cands.some((c) => !c.ok) && <small>{t('fx.far')}</small>}
+      {!found && <small>{t('fx.stale')}</small>}
+      <small>{t('fx.hint')}</small>
+    </div>
+  )
+}
+
+function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule, pick, level, onLevel, measure, measureFocus, onMeasureFocus, basis }: CheckProps) {
   const ro = cur.source === 'fired'
   const open = openFindings(cur)
   const excepted = exceptedFindings(cur)
@@ -178,6 +231,7 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
                                 {t('pn.exceptShort')}
                               </button>
                             )}
+                            {!ro && pick && focus === v.n && <Cands f={v} open={open} pick={pick} />}
                           </li>
                         ))}
                       </ul>
@@ -192,8 +246,14 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
           <section className="k-meas" aria-label={t('pn.measure')} data-testid="measure">
             <h3>
               {t('pn.measure')} <span className="k-m">{measure.items.length}</span>
+              {level && onLevel && (
+                <span className="k-lvl">
+                  <Seg label={t('pn.level')} small value={level} onChange={onLevel} options={CONTRAST_LEVELS.map((x) => ({ value: x, label: x }))} />
+                </span>
+              )}
             </h3>
             <p>{t('pn.measureHint')}</p>
+            {level && onLevel && <p>{t('pn.levelHint')}</p>}
             {measure.items.length === 0 ? <p>{t('pn.measureNone')}</p> : <MeasureRows items={measure.items} width={measure.width} focusKey={measureFocus} onFocus={onMeasureFocus} />}
             {measure.truncated && <p>{t('pn.m.truncated', { n: MAX_ELEMENTS })}</p>}
             {measure.skipped > 0 && <p>{t('pn.m.skipped', { n: measure.skipped })}</p>}

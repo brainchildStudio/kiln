@@ -76,13 +76,14 @@ const items = (v: unknown, label: string): Obj[] => list(v, label).map((o, i) =>
 
 function readProject(o: Obj, i: number): Project {
   const L = nth(t('bk.proj'), i)
-  only(o, ['id', 'name', 'style', 'profile', 'dials', 'createdAt', 'updatedAt'], L)
+  only(o, ['id', 'name', 'style', 'profile', 'dials', 'contrast', 'createdAt', 'updatedAt'], L)
   if (!str(o.name) || !num(o.createdAt) || !num(o.updatedAt)) fail(`${L}: ${t('bk.nameTime')}`)
   if (!isObj(o.style) || o.style.kind !== 'default') fail(`${L}: ${t('bk.style')}`)
   if (o.dials !== undefined) {
     const bad = validateOverrides(o.dials)
     if (bad) fail(`${L}: ${bad}`)
   }
+  if (o.contrast !== undefined && o.contrast !== 'AA' && o.contrast !== 'AAA') fail(`${L}: ${t('bk.badValue')}`)
   if (o.profile !== undefined) {
     // 형식 1 백업에는 1판 프로필이 들어 있다. 올린 뒤 검사한다
     const up = migrateProfile(o.profile)

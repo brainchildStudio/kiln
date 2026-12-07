@@ -61,6 +61,8 @@ export interface Project {
   profile?: ProjectProfile
   /** 살아 있는 토큰: 저장한 다이얼 값(기본값과 다른 칸만). 없으면 기본. db 7 에서 빈 값으로 붙는다 */
   dials?: StyleOverrides
+  /** 렌더 실측의 대비 기준 단계. 없으면 AA */
+  contrast?: 'AA' | 'AAA'
   createdAt: number
   updatedAt: number
 }

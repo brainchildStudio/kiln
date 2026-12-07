@@ -5,7 +5,7 @@ import { analyzeCode, autofixCode } from '../lint/client'
 import type { Finding } from '../lint/analyze'
 import { sourceName, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
 import { getFigmaToken, getProject, getWork, listVersions, type ExceptionRec, type Project, type Task, type Version, type Work } from '../store/db'
-import { colorsOf, ensureDefaultProject, saveDials, styleOf } from '../store/projects'
+import { colorsOf, ensureDefaultProject, saveContrast, saveDials, styleOf } from '../store/projects'
 import { profileOf } from '../profile/model'
 import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
 import { carryNumbers } from '../lint/numbering'
@@ -24,7 +24,7 @@ import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import { StyleReadCard } from './StyleReadCard'
 import { Cmp } from './Cmp'
-import { compareStyle } from '../profile/compare'
+import { compareStyle, paletteOf } from '../profile/compare'
 import { importFromUrl } from './urlImport'
 import { fetchFigmaFrame, figmaHtml, parseFigmaUrl } from '../figma/rest'
 import { samplesFromNodes } from '../profile/figmaSamples'
@@ -32,7 +32,10 @@ import { readStyle, type StyleRead, type StyleSamples } from '../profile/read'
 import type { StyleOverrides } from '../profile/style'
 import { Right, type Tab } from './Panels'
 import { measureViewOf, type Theme } from './measureView'
-import type { AuditReport } from '../preview/measure'
+import type { AuditReport, ContrastLevel } from '../preview/measure'
+import { CVD_KINDS, cvdFilterId, cvdMatrix, type Cvd } from '../preview/cvd'
+import { DEFAULT_CONFIG } from '../lint/vendor/tools/ds-lint/types.ts'
+import { fixedCode, type TryEdit } from './fixPick'
 import { Icon, type IconName } from './icons'
 import { BrandLogo } from './BrandLogo'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, Switch, sevOfScore } from './kit'
@@ -48,6 +51,22 @@ import { RULES } from '../lint/vendor/rules/rules.ts'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
 const WIDTHS = [390, 768, 1280]
+const CVD_LABEL = { none: 'wk.cvdNone', protan: 'wk.cvdProtan', deutan: 'wk.cvdDeutan', tritan: 'wk.cvdTritan', gray: 'wk.cvdGray' } as const
+
+// 색약 보기 필터 정의. 미리보기 iframe 의 CSS filter 가 이름으로 가리킨다
+function CvdDefs() {
+  return (
+    <svg className="k-cvd-defs" aria-hidden="true" focusable="false">
+      <defs>
+        {CVD_KINDS.filter((x) => x !== 'none').map((x) => (
+          <filter key={x} id={cvdFilterId(x)} colorInterpolationFilters="linearRGB">
+            <feColorMatrix type="matrix" values={cvdMatrix(x)!} />
+          </filter>
+        ))}
+      </defs>
+    </svg>
+  )
+}
 const GAP = 40
 const STEPS = () => [t('hm.step1'), t('hm.step2'), t('hm.step3')]
 const ICON: Record<Version['source'], IconName> = { original: 'clip', autofix: 'wand', 'lane:claude': 'spark', 'lane:gpt': 'spark', manual: 'code', fired: 'flame', image: 'eye', site: 'search' }
@@ -95,6 +114,9 @@ export function Wk({ id }: { id: string }) {
   const [theme, setTheme] = useState<Theme>('light')
   const [audits, setAudits] = useState<Record<string, AuditReport>>({})
   const [measureFocus, setMeasureFocus] = useState<string | null>(null)
+  const [tryEdit, setTryEdit] = useState<TryEdit | null>(null)
+  const [cvd, setCvd] = useState<Cvd>('none')
+  const [picking, setPicking] = useState(false)
   const [fix, setFix] = useState<{ fixed: number; text: string; busy: boolean }>({ fixed: 0, text: '', busy: true })
   const [editing, setEditing] = useState(false)
   const [tip, setTip] = useState(false)
@@ -377,6 +399,7 @@ export function Wk({ id }: { id: string }) {
     setView([v.id])
     window.history.replaceState({}, '', `/w/${id}`)
     setFocus(null)
+    setTryEdit(null)
   }
   const saveDraft = guard(async () => {
     if (!work || !cur || draft === null) return
@@ -389,6 +412,24 @@ export function Wk({ id }: { id: string }) {
     } finally {
       setSaving(false)
     }
+  })
+  // 고칠 값 후보 하나를 코드에 반영해 새 판으로 둔다(되돌리기는 판 기록)
+  const applyPick = guard(async (f: Finding, text: string, all: boolean) => {
+    if (!work || !cur) return
+    const r0 = fixedCode(cur.code, openFindings(liveCur ?? cur), f, text, all)
+    if (!r0) throw new Error(t('fx.stale'))
+    setPicking(true)
+    try {
+      const analysis = await analyzeCode(cur.lang, r0.code, style.lintConfig)
+      const r = await addVersion(work, cur, 'autofix', r0.code, analysis)
+      addAndShow(r.work, r.version)
+    } finally {
+      setPicking(false)
+    }
+  })
+  const setLevel = guard(async (l: ContrastLevel) => {
+    if (!project) return
+    setProject(await saveContrast(project, l))
   })
   const except = guard(async (reason: string, whole: boolean) => {
     if (!work || !cur || !exTarget) return
@@ -576,7 +617,9 @@ export function Wk({ id }: { id: string }) {
     fixed: fixedCount(dials, accent),
   }
   const wOf = (vid: string) => widths[vid] ?? 390
-  const auditOf = (vid: string, th: Theme) => audits[`${vid}|${th}|${wOf(vid)}`]
+  const level: ContrastLevel = project?.contrast ?? 'AA'
+  const auditOf = (vid: string, th: Theme) => audits[`${vid}|${th}|${wOf(vid)}|${level}`]
+  const pickCtx = { palette: paletteOf(dials, accent).filter((p) => p.theme === 'light'), maxDist: (style.lintConfig ?? DEFAULT_CONFIG).maxColorDistance }
   const measure = cur ? measureViewOf(auditOf(cur.id, 'light'), auditOf(cur.id, 'dark'), theme, open) : null
   const isUrl = !!work.sourceUrl
   const shownTab: Tab = tab === 'compare' && !isUrl ? 'check' : tab
@@ -614,6 +657,7 @@ export function Wk({ id }: { id: string }) {
 
   return (
     <div className={`kiln-app k-wk ${isUrl ? 'is-url' : ''} ${mob ? `is-m-${mob}` : ''}`}>
+      <CvdDefs />
       <header className="k-top">
         <button type="button" className="k-mbtn" aria-label={t('wk.mMenu')} aria-expanded={mob === 'left'} onClick={() => setMob(mob === 'left' ? null : 'left')}>
           <Icon name="layers" />
@@ -883,7 +927,7 @@ export function Wk({ id }: { id: string }) {
                     )}
                   </div>
                   <div className="k-frame">
-                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} onStyleRead={v.id === cur.id ? onStyleRead : undefined} measured={v.id === cur.id ? measuredPins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab(shownTab === 'compare' ? 'compare' : 'check'), window.matchMedia('(max-width: 760px)').matches && setMob('right'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
+                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} level={level} cvd={cvd} tryEdit={v.id === cur.id ? tryEdit : null} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}|${r.level ?? 'AA'}`]: r }))} onStyleRead={v.id === cur.id ? onStyleRead : undefined} measured={v.id === cur.id ? measuredPins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab(shownTab === 'compare' ? 'compare' : 'check'), window.matchMedia('(max-width: 760px)').matches && setMob('right'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
                   </div>
                 </section>
               ))}
@@ -909,6 +953,14 @@ export function Wk({ id }: { id: string }) {
               ))}
             </div>
             <i className="k-psep" />
+            <select className={`k-cvd ${cvd !== 'none' ? 'is-on' : ''}`} aria-label={t('wk.cvd')} title={t('wk.cvd')} value={cvd} onChange={(e) => setCvd(e.target.value as Cvd)}>
+              {CVD_KINDS.map((x) => (
+                <option key={x} value={x}>
+                  {t(CVD_LABEL[x])}
+                </option>
+              ))}
+            </select>
+            <i className="k-psep" />
             <span className="k-zoom k-m">{Math.round(zoom * 100)}%</span>
             <i className="k-psep" />
             <span className="k-legend">
@@ -927,7 +979,7 @@ export function Wk({ id }: { id: string }) {
         {pendingTask ? (
           <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} onKeys={goKeys} />
         ) : (
-        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} basis={{ example: work.example, show: !style.custom && !fired, cardUp: !!readCard, ready: !!siteNow, onRead: () => siteNow && setReadCard(readStyle(siteNow)) }} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} autoStart={hasStyleStart(id)} onStartDismiss={() => clearStyleStart(id)} ref0={ref0} pinned={work.baselineId === cur.id} onPin={cur.source === 'original' || cur.source === 'site' ? () => pinBaseline(true) : undefined} onUnpin={() => pinBaseline(false)} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} pick={{ ctx: pickCtx, code: cur.code, busy: picking, onTry: setTryEdit, onApply: applyPick }} level={level} onLevel={setLevel} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} basis={{ example: work.example, show: !style.custom && !fired, cardUp: !!readCard, ready: !!siteNow, onRead: () => siteNow && setReadCard(readStyle(siteNow)) }} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} autoStart={hasStyleStart(id)} onStartDismiss={() => clearStyleStart(id)} ref0={ref0} pinned={work.baselineId === cur.id} onPin={cur.source === 'original' || cur.source === 'site' ? () => pinBaseline(true) : undefined} onUnpin={() => pinBaseline(false)} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
       </div>
       <div className="k-mdock">

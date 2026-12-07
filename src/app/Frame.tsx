@@ -8,7 +8,9 @@ import { t } from '../i18n'
 import { Icon } from './icons'
 import { Button } from './kit'
 import { clusterPins, placePins } from './pins'
-import type { AuditItem, AuditReport } from '../preview/measure'
+import type { AuditItem, AuditReport, ContrastLevel } from '../preview/measure'
+import { cvdFilter, type Cvd } from '../preview/cvd'
+import type { TryEdit } from './fixPick'
 import type { StyleSamples } from '../profile/read'
 import { itemKey, type Theme } from './measureView'
 
@@ -36,6 +38,12 @@ interface Props {
   tokensCss?: string
   /** 미리보기 안 화면 모드 */
   theme?: Theme
+  /** 렌더 실측의 대비 기준 단계 */
+  level?: ContrastLevel
+  /** 색약 보기: 미리보기에 씌우는 색 필터(정의는 Wk 의 CvdDefs) */
+  cvd?: Cvd
+  /** 고칠 값 후보를 잠깐 입혀 보는 덮어쓰기. null 이면 원래대로 */
+  tryEdit?: TryEdit | null
   /** 렌더 실측이 끝나면 알린다 */
   onAudit?: (r: AuditReport) => void
   /** 처음 그려진 값에서 모은 스타일 측정값(문서마다 한 번) */
@@ -49,7 +57,7 @@ interface Props {
 }
 
 // 샌드박스 iframe(allow-scripts 만, 부모 origin 접근 없음). 핀은 iframe 위에 겹친 층에 그린다
-export function Frame({ version, width, pins, focus, openRule, tokensCss, theme = 'light', onAudit, onStyleRead, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
+export function Frame({ version, width, pins, focus, openRule, tokensCss, theme = 'light', level = 'AA', cvd = 'none', tryEdit = null, onAudit, onStyleRead, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
   const [built, setBuilt] = useState<Built | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
@@ -85,6 +93,14 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, theme 
   themeRef.current = theme
   const sendTheme = () => ref.current?.contentWindow?.postMessage({ kiln: 'theme', theme: themeRef.current }, '*')
   useEffect(sendTheme, [theme])
+  const levelRef = useRef(level)
+  levelRef.current = level
+  const sendLevel = () => ref.current?.contentWindow?.postMessage({ kiln: 'level', level: levelRef.current }, '*')
+  useEffect(sendLevel, [level])
+  const tryRef = useRef(tryEdit)
+  tryRef.current = tryEdit
+  const sendTry = () => ref.current?.contentWindow?.postMessage({ kiln: 'try', ...tryRef.current }, '*')
+  useEffect(sendTry, [tryEdit])
   const onAuditRef = useRef(onAudit)
   onAuditRef.current = onAudit
   const onStyleReadRef = useRef(onStyleRead)
@@ -96,6 +112,7 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, theme 
       if (e.data.type === 'rects') {
         sendTokens()
         if (themeRef.current === 'dark') sendTheme()
+        if (levelRef.current !== 'AA') sendLevel()
       }
       if (e.data.type === 'audit') {
         const { type: _t, kiln: _k, ...r } = e.data
@@ -138,7 +155,7 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, theme 
   const fr = focused && focused.el !== null ? report?.rects[focused.el] : undefined
   return (
     <div className="k-ifwrap" style={{ width, height: h }}>
-      <iframe ref={ref} title={t('frame.title', { id: version.id })} sandbox="allow-scripts" srcDoc={built.srcdoc} style={{ width: '100%', height: h }} />
+      <iframe ref={ref} title={t('frame.title', { id: version.id })} sandbox="allow-scripts" srcDoc={built.srcdoc} style={{ width: '100%', height: h, filter: cvdFilter(cvd) }} />
       {pins && report && (
         <div className={`k-pinlayer ${focus !== null ? 'has-focus' : ''}`}>
           {pins && fr && (

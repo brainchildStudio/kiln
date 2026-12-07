@@ -90,6 +90,15 @@ describe('백업 내보내기와 가져오기', () => {
     expect(await getKeys()).toEqual({})
   })
 
+  test('대비 기준 단계(AAA)는 백업으로 오간다', async () => {
+    await seed()
+    await saveProject({ ...project, contrast: 'AAA' })
+    const text = backupText(await exportAll())
+    await clearAll()
+    await importAll(parseBackup(text))
+    expect((await listProjects())[0].contrast).toBe('AAA')
+  })
+
   test('가져와도 지금 있는 키는 그대로, 같은 번호는 덮어쓰고 다른 것은 남는다', async () => {
     await seed()
     const text = backupText(await exportAll())
@@ -131,6 +140,7 @@ describe('백업 내보내기와 가져오기', () => {
     await rejects((b) => (b.projects[0].id = '../x'), /번호 꼴/)
     await rejects((b) => (b.projects[0].dials = { hue: 400 }), /hue/)
     await rejects((b) => (b.projects[0].dials = { zoom: 1 }), /zoom/)
+    await rejects((b) => (b.projects[0].contrast = 'AAAA'), /값이 올바르지 않음/)
     await rejects((b) => (b.docs[1].workId = 'nope'), /속한 studio 작업/)
     await rejects((b) => (b.docs[0].workId = 'w3'), /속한 icon 작업/)
     await rejects((b) => (delete b.tasks, (b.version = 2)), /아이콘 문서가 들어갈 수 없음/)
