@@ -1,9 +1,9 @@
 // 비교 탭: 주소로 가져온 사이트가 내 스타일 기준과 얼마나 맞는지. 위는 점수 고리와 칸별 비율, 아래는 값 줄과 화면 점검.
 // 미리보기는 캔버스의 것을 그대로 쓰고, 여기는 값과 핀 연결만 맡는다. 계산은 profile/compare.ts.
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { looksClientRendered } from '../../api/_lib/spa.ts'
 import { t } from '../i18n'
-import { CATS, compareStyle, fixesOf, pct, type CatKey, type Compare, type ColorRow, type NumRow } from '../profile/compare'
+import { CATS, compareStyle, diffCompare, fixesOf, pct, type CatKey, type Compare, type ColorRow, type NumRow } from '../profile/compare'
 import { tokenLabel } from '../profile/tokenName'
 import { READ_KEYS, readStyle, type StyleSamples } from '../profile/read'
 import type { StyleDials, StyleOverrides } from '../profile/style'
@@ -139,6 +139,69 @@ function ColorRows({ rows }: { rows: ColorRow[] }) {
   )
 }
 
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
+const deltaClass = (d: number | null) => (d === null || d === 0 ? '' : d > 0 ? 'is-up' : 'is-down')
+const valText = (v: string | number) => (typeof v === 'number' ? (v >= 999 ? t('cmp.pill') : `${v}px`) : v)
+
+/** 지난번(또는 기준선)과 지금 측정의 차이: 칸별 일치율 변화와 새로 생기거나 사라진 다른 값 */
+function Drift({ kind, diff }: { kind: 'prev' | 'base'; diff: ReturnType<typeof diffCompare> }) {
+  const sc = diff.score
+  return (
+    <section className="k-cmp-sec k-cmp-diff" data-cat="diff" aria-label={t(kind === 'base' ? 'cmp.diff.base' : 'cmp.diff.prev')}>
+      <header>
+        <h3>{t(kind === 'base' ? 'cmp.diff.base' : 'cmp.diff.prev')}</h3>
+        <span className="k-cmp-note">
+          {t('cmp.diff.score', { a: sc.prev === null ? t('cmp.diff.noScore') : `${sc.prev}%`, b: sc.cur === null ? t('cmp.diff.noScore') : `${sc.cur}%` })}
+          {sc.delta !== null && sc.delta !== 0 && <b className={`k-cmp-delta k-m ${deltaClass(sc.delta)}`}> {t('cmp.diff.pts', { d: signed(sc.delta) })}</b>}
+        </span>
+      </header>
+      {!diff.changed ? (
+        <p className="k-cmp-empty">{t('cmp.diff.same')}</p>
+      ) : (
+        <ul>
+          {CATS.map((k) => {
+            const c = diff.cats[k]
+            if (c.delta === null && !c.added.length && !c.removed.length) return null
+            return (
+              <li key={k} data-cat={k}>
+                <span className="k-cmp-dk">{t(`cmp.cat.${k}` as 'cmp.cat.color')}</span>
+                <span className="k-cmp-dv k-m">
+                  {c.prev === null ? '-' : `${c.prev}%`} → {c.cur === null ? '-' : `${c.cur}%`}
+                  {c.delta !== null && c.delta !== 0 && <b className={`k-cmp-delta ${deltaClass(c.delta)}`}> {t('cmp.diff.pts', { d: signed(c.delta) })}</b>}
+                </span>
+                <span className="k-cmp-dl">
+                  {c.added.length > 0 && (
+                    <span className="k-cmp-dg is-added" title={t('cmp.diff.added')}>
+                      <small>{t('cmp.diff.added')}</small>
+                      {c.added.map((v) => (
+                        <em key={`a${v}`} className="k-m">
+                          {typeof v === 'string' && <Sw hex={v} />}
+                          {valText(v)}
+                        </em>
+                      ))}
+                    </span>
+                  )}
+                  {c.removed.length > 0 && (
+                    <span className="k-cmp-dg is-removed" title={t('cmp.diff.removed')}>
+                      <small>{t('cmp.diff.removed')}</small>
+                      {c.removed.map((v) => (
+                        <em key={`r${v}`} className="k-m">
+                          {typeof v === 'string' && <Sw hex={v} />}
+                          {valText(v)}
+                        </em>
+                      ))}
+                    </span>
+                  )}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 export interface CmpProps {
   url: string
   /** 저장된 스타일 기준 */
@@ -153,18 +216,37 @@ export interface CmpProps {
   focusKey: string | null
   onFocus: (key: string | null) => void
   adopting: boolean
-  onAdopt: (o: StyleOverrides) => void
+  /** toStyle 이면 적용한 뒤 스타일 화면으로 간다(「이 사이트처럼 시작」) */
+  onAdopt: (o: StyleOverrides, toStyle: boolean) => void
+  /** 홈 「스타일 만들기」에서 막 만든 작업: 측정이 끝나면 시작 제안을 바로 띄운다 */
+  autoStart?: boolean
+  onStartDismiss?: () => void
+  /** 차이를 견줄 이전 측정. 기준선으로 고정한 판이 있으면 그 판, 아니면 직전에 받아 온 판. 없으면 null */
+  ref0?: { kind: 'prev' | 'base'; samples: StyleSamples } | null
+  /** 지금 판이 기준선인지, 고정할 수 있는지(측정이 있음) */
+  pinned?: boolean
+  onPin?: () => void
+  onUnpin?: () => void
   rechecking: boolean
   onRecheck: () => void
   /** 다시 확인의 결과 안내 */
   note: string
 }
 
-export function Cmp({ url, dials, accent, samples, code, audit, focusKey, onFocus, adopting, onAdopt, rechecking, onRecheck, note }: CmpProps) {
+export function Cmp({ url, dials, accent, samples, code, audit, focusKey, onFocus, adopting, onAdopt, autoStart, onStartDismiss, ref0, pinned, onPin, onUnpin, rechecking, onRecheck, note }: CmpProps) {
   const cmp: Compare | null = useMemo(() => (samples ? compareStyle(samples, dials, accent) : null), [samples, dials, accent])
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState<false | 'adopt' | 'start'>(false)
   const read = useMemo(() => (samples ? readStyle(samples) : null), [samples])
   const changes = READ_KEYS.filter((k) => read?.overrides[k] !== undefined && read.overrides[k] !== dials[k])
+  const diff = useMemo(() => (cmp && ref0 ? diffCompare(compareStyle(ref0.samples, dials, accent), cmp) : null), [cmp, ref0, dials, accent])
+  const autoed = useRef(false)
+  useEffect(() => {
+    if (autoStart && read && changes.length > 0 && !autoed.current) {
+      autoed.current = true
+      setConfirm('start')
+    }
+  })
+  const fewCat = !!cmp && CATS.some((k) => cmp[k].ratio !== null && !cmp[k].enough)
   const items = audit?.items ?? []
   const host = hostOf(url)
   const total = cmp ? cmp.ok + cmp.off : 0
@@ -216,9 +298,21 @@ export function Cmp({ url, dials, accent, samples, code, audit, focusKey, onFocu
         <Button variant="primary" icon="download" disabled={!cmp || cmp.off === 0} title={cmp && cmp.off === 0 ? t('cmp.exportNone') : undefined} onClick={doExport}>
           {t('cmp.export')}
         </Button>
-        <Button icon="sliders" disabled={changes.length === 0 || adopting} title={changes.length === 0 ? t('cmp.adoptNone') : undefined} onClick={() => setConfirm(true)}>
+        <Button icon="sliders" disabled={changes.length === 0 || adopting} title={changes.length === 0 ? t('cmp.adoptNone') : undefined} onClick={() => setConfirm('adopt')}>
           {t('cmp.adopt')}
         </Button>
+        <Button icon="sliders" disabled={changes.length === 0 || adopting} title={changes.length === 0 ? t('cmp.adoptNone') : undefined} onClick={() => setConfirm('start')}>
+          {t('cmp.startStyle')}
+        </Button>
+        {onPin && (pinned ? (
+          <Button variant="ghost" icon="check" onClick={onUnpin}>
+            {t('cmp.unpin')}
+          </Button>
+        ) : (
+          <Button variant="ghost" icon="pin" disabled={!samples} onClick={onPin}>
+            {t('cmp.pin')}
+          </Button>
+        ))}
         <Button variant="ghost" icon="search" disabled={rechecking} onClick={onRecheck}>
           {rechecking ? t('cmp.rechecking') : t('cmp.recheck')}
         </Button>
@@ -228,6 +322,9 @@ export function Cmp({ url, dials, accent, samples, code, audit, focusKey, onFocu
           {note}
         </p>
       )}
+
+      {pinned && <p className="k-cmp-pinned">{t('cmp.pinned')}</p>}
+      {diff && ref0 ? <Drift kind={ref0.kind} diff={diff} /> : onPin && samples && <p className="k-cmp-empty k-cmp-diffwait">{t('cmp.diff.wait')}</p>}
 
       {cmp && (
         <>
@@ -289,9 +386,10 @@ export function Cmp({ url, dials, accent, samples, code, audit, focusKey, onFocu
 
       {confirm && read && (
         <div className="k-scrim">
-          <div className="k-modal" role="dialog" aria-modal="true" aria-label={t('cmp.adoptTitle')}>
-            <h2>{t('cmp.adoptTitle')}</h2>
-            <p className="k-note">{t('cmp.adoptBody')}</p>
+          <div className="k-modal" role="dialog" aria-modal="true" aria-label={t(confirm === 'start' ? 'cmp.startTitle' : 'cmp.adoptTitle')}>
+            <h2>{t(confirm === 'start' ? 'cmp.startTitle' : 'cmp.adoptTitle')}</h2>
+            <p className="k-note">{t(confirm === 'start' ? 'cmp.startBody' : 'cmp.adoptBody')}</p>
+            {fewCat && <p className="k-note" role="note">{t('cmp.adoptFew')}</p>}
             <ul className="k-cmp-changes">
               {changes.map((k) => (
                 <li key={k}>
@@ -305,12 +403,12 @@ export function Cmp({ url, dials, accent, samples, code, audit, focusKey, onFocu
               ))}
             </ul>
             <div className="k-modal-actions">
-              <Button onClick={() => setConfirm(false)}>{t('c.cancel')}</Button>
+              <Button onClick={() => (setConfirm(false), confirm === 'start' && onStartDismiss?.())}>{t('c.cancel')}</Button>
               <Button
                 variant="primary"
                 disabled={adopting}
                 onClick={() => {
-                  onAdopt(read.overrides)
+                  onAdopt(read.overrides, confirm === 'start')
                   setConfirm(false)
                 }}
               >

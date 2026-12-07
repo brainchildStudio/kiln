@@ -10,12 +10,13 @@ import { profileOf } from '../profile/model'
 import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
 import { carryNumbers } from '../lint/numbering'
 import { addExceptions, canFire, carryExceptions, exceptedFindings, openFindings, removeException, scoreWith } from '../store/exceptions'
-import { addVersion, fireVersion, forkVersion, isProtected, latestFetchOf, originOf, removeVersion, renameWork, setCurrent, setExceptions } from '../store/works'
+import { addVersion, fireVersion, forkVersion, isProtected, latestFetchOf, originOf, removeVersion, renameWork, saveSamples, setBaseline, setCurrent, setExceptions } from '../store/works'
 import './theme.css'
 import './kit.css'
 import './wk.css'
 import { Frame, analysisOf } from './Frame'
 import { createExampleWork, importInto, takeStyleRead } from './example'
+import { clearStyleStart, hasStyleStart } from './styleStart'
 import { IMPORT_SOURCES, type ImportSource } from './benches'
 import { ImportSheet, type ImageInput, type ImportInput, type Prefill } from './ImportSheet'
 import { imageProblem, readDataUrl } from './image'
@@ -461,11 +462,22 @@ export function Wk({ id }: { id: string }) {
   useEffect(() => setReadCard(null), [id])
   const onStyleRead = (s: StyleSamples) => {
     if (cur) setSite({ key: `${cur.id}:${remeasure}`, samples: s })
+    // 주소로 받아 온 판은 측정값을 판마다 저장한다(「지난번과 차이」가 견주는 값)
+    if (work?.sourceUrl && cur && !cur.samples && (cur.source === 'original' || cur.source === 'site')) {
+      const vid = cur.id
+      saveSamples(work, cur, s)
+        .then((nv) => setVersions((vs) => vs.map((v) => (v.id === vid ? { ...v, samples: nv.samples } : v))))
+        .catch(() => {})
+    }
     // 주소로 가져온 작업은 비교 탭이 같은 값을 보여 주므로 카드를 따로 띄우지 않는다
     if (takeStyleRead(id) && !work?.sourceUrl) setReadCard(readStyle(s))
   }
   // 비교 탭의 동작: 읽은 값을 기준으로 가져오기는 읽은 스타일 적용과 같은 길
-  const adoptSite = guard((o: StyleOverrides) => applyRead(o))
+  const adoptSite = guard(async (o: StyleOverrides, toStyle: boolean) => {
+    await applyRead(o)
+    clearStyleStart(id)
+    if (toStyle && project) navigate(`/p/${project.id}/style`)
+  })
   // 다시 확인: 같은 주소를 다시 받아 와 가장 최근에 받아 온 판과 견준다. 같으면 지금 판을 다시 재고,
   // 달라졌으면 그 판 아래에 「다시 가져옴」 판으로 붙인다(작업은 하나, 이전 판은 그대로 남음)
   const recheck = guard(async () => {
@@ -569,6 +581,18 @@ export function Wk({ id }: { id: string }) {
   const isUrl = !!work.sourceUrl
   const shownTab: Tab = tab === 'compare' && !isUrl ? 'check' : tab
   const siteNow = siteSamples
+  // 「지난번과 차이」가 견줄 판: 기준선으로 고정한 판, 없으면 직전에 받아 온 판
+  const fetched = versions.filter((v) => (v.source === 'original' || v.source === 'site') && v.samples)
+  const baseV = work.baselineId ? fetched.find((v) => v.id === work.baselineId) : undefined
+  const prevV = fetched.filter((v) => v.createdAt < cur.createdAt).sort((a, b) => b.createdAt - a.createdAt)[0]
+  const ref0 = baseV && baseV.id !== cur.id ? { kind: 'base' as const, samples: baseV.samples! } : prevV && !(baseV && baseV.id === cur.id) ? { kind: 'prev' as const, samples: prevV.samples! } : null
+  const pinBaseline = guard(async (on: boolean) => {
+    if (on && !cur.samples && siteNow) {
+      const nv = await saveSamples(work, cur, siteNow)
+      setVersions((vs) => vs.map((v) => (v.id === nv.id ? nv : v)))
+    }
+    setWork(await setBaseline(work, on ? cur.id : null))
+  })
   const auditNow = auditOf(cur.id, theme) ?? auditOf(cur.id, 'light')
   // 비교 탭에서는 걸린 곳 전부를 미리보기 핀으로 보인다(점검 탭은 정적 점검과 겹치는 것을 뺀 것)
   const measuredPins = shownTab === 'compare' ? auditNow?.items : measure?.pins
@@ -903,7 +927,7 @@ export function Wk({ id }: { id: string }) {
         {pendingTask ? (
           <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} onKeys={goKeys} />
         ) : (
-        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} basis={{ example: work.example, show: !style.custom && !fired, cardUp: !!readCard, ready: !!siteNow, onRead: () => siteNow && setReadCard(readStyle(siteNow)) }} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} basis={{ example: work.example, show: !style.custom && !fired, cardUp: !!readCard, ready: !!siteNow, onRead: () => siteNow && setReadCard(readStyle(siteNow)) }} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} autoStart={hasStyleStart(id)} onStartDismiss={() => clearStyleStart(id)} ref0={ref0} pinned={work.baselineId === cur.id} onPin={cur.source === 'original' || cur.source === 'site' ? () => pinBaseline(true) : undefined} onUnpin={() => pinBaseline(false)} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
       </div>
       <div className="k-mdock">

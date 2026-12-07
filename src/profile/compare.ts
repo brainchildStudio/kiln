@@ -251,3 +251,49 @@ export function fixesOf(c: Compare, d: StyleDials, accent: string, source: strin
   const css = `${exportsOf(d, accent).css.trimEnd()}\n\n/* ${source} : site value -> my token. Names are --fix-<kind>-<site value>. */\n:root {\n${body.join('\n')}\n}\n`
   return { map, json: JSON.stringify(map, null, 2) + '\n', css }
 }
+
+export interface CatDiff {
+  prev: number | null
+  cur: number | null
+  /** 일치율 변화(점). 어느 한쪽이 없으면 null */
+  delta: number | null
+  /** 지금 새로 생긴 다른 값, 이제 없어진 다른 값(색은 헥스, 나머지는 px 값) */
+  added: (string | number)[]
+  removed: (string | number)[]
+}
+export interface CompareDiff {
+  score: { prev: number | null; cur: number | null; delta: number | null }
+  cats: Record<CatKey, CatDiff>
+  /** 점수, 칸별 비율, 값 중 하나라도 달라짐 */
+  changed: boolean
+}
+
+const deltaOf = (a: number | null, b: number | null) => (a === null || b === null ? null : b - a)
+
+/** 두 번의 측정(같은 기준 다이얼로 계산한 Compare)의 차이. 다른 값(맞지 않는 줄)만 새로 생김, 사라짐으로 센다 */
+export function diffCompare(prev: Compare, cur: Compare): CompareDiff {
+  const cats = {} as Record<CatKey, CatDiff>
+  for (const k of CATS) {
+    const p = pct(prev[k].ratio)
+    const c = pct(cur[k].ratio)
+    let added: (string | number)[]
+    let removed: (string | number)[]
+    if (k === 'color') {
+      const offs = (x: Compare) => x.color.rows.filter((r) => !r.match).map((r) => r.hex)
+      const pa = offs(prev)
+      const ca = offs(cur)
+      added = ca.filter((h) => !pa.some((o) => sameColor(h, o, CLUSTER)))
+      removed = pa.filter((h) => !ca.some((o) => sameColor(h, o, CLUSTER)))
+    } else {
+      const offs = (x: Compare) => (x[k] as Cat<NumRow>).rows.filter((r) => !r.match).map((r) => r.value)
+      const pa = offs(prev)
+      const ca = offs(cur)
+      added = ca.filter((v) => !pa.includes(v))
+      removed = pa.filter((v) => !ca.includes(v))
+    }
+    cats[k] = { prev: p, cur: c, delta: deltaOf(p, c), added, removed }
+  }
+  const score = { prev: prev.score, cur: cur.score, delta: deltaOf(prev.score, cur.score) }
+  const changed = (score.delta ?? 0) !== 0 || CATS.some((k) => (cats[k].delta ?? 0) !== 0 || cats[k].added.length > 0 || cats[k].removed.length > 0)
+  return { score, cats, changed }
+}

@@ -12,6 +12,7 @@ import { imageProblem, readDataUrl } from './image'
 import { classifyDrop, classifyPaste, looksLikeCode, useDropImport, usePasteImport, type Pasted } from './paste'
 import { curOf, loadRows, type Row } from './rows'
 import { startFromInput, type StartInput } from './startFromInput'
+import { markStyleStart } from './styleStart'
 import { normalizeUrl } from './urlImport'
 import { Thumb } from './Thumb'
 import { ago } from './time'
@@ -20,11 +21,11 @@ import './kit.css'
 import './hm.css'
 import './home.css'
 
-type Mode = 'screen' | 'site'
+type Mode = 'screen' | 'site' | 'style'
 const RECENT = 3
 const FILE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,.tsx,.jsx,.html,.htm,.md'
 
-const ENTRIES: { key: Mode | 'style'; icon: IconName; label: () => string; hint: () => string }[] = [
+const ENTRIES: { key: Mode; icon: IconName; label: () => string; hint: () => string }[] = [
   { key: 'screen', icon: 'eye', label: () => t('home.in.screen'), hint: () => t('home.in.screen.hint') },
   { key: 'site', icon: 'link', label: () => t('home.in.site'), hint: () => t('home.in.site.hint') },
   { key: 'style', icon: 'sliders', label: () => t('home.in.style'), hint: () => t('home.in.style.hint') },
@@ -76,6 +77,10 @@ export function Hm() {
         setBusy(false)
         return setNotice(r.error)
       }
+      if (i.kind === 'url' && mode === 'style') {
+        const w = /^\/w\/([^/?]+)/.exec(r.to)
+        if (w) markStyleStart(w[1])
+      }
       navigate(r.to, false, r.entry ? { entry: r.entry } : {})
     })
 
@@ -119,6 +124,11 @@ export function Hm() {
   }
   const submit = () => {
     setNotice('')
+    if (mode === 'style') {
+      if (!text.trim()) return run(async () => navigate(`/p/${(await createProject('')).id}/style`))
+      const url = normalizeUrl(text)
+      return url ? start({ kind: 'url', url }) : setNotice(t('im.urlErr.bad-url'))
+    }
     if (mode === 'site') {
       const url = normalizeUrl(text)
       return url ? start({ kind: 'url', url }) : setNotice(t('im.urlErr.bad-url'))
@@ -142,8 +152,7 @@ export function Hm() {
     setImageName(f.name)
     setNotice('')
   }
-  const pick = (k: Mode | 'style') => {
-    if (k === 'style') return run(async () => navigate(`/p/${(await createProject('')).id}/style`))
+  const pick = (k: Mode) => {
     setMode(k)
     setText('')
     setImage('')
@@ -181,7 +190,7 @@ export function Hm() {
         </div>
         <nav className="k-home-chips" aria-label={t('home.entries')}>
           {ENTRIES.map((e) => (
-            <button key={e.key} type="button" className={`k-home-chip${mode === e.key ? ' is-on' : ''}`} aria-pressed={e.key === 'style' ? undefined : mode === e.key} disabled={busy} onClick={() => pick(e.key)}>
+            <button key={e.key} type="button" className={`k-home-chip${mode === e.key ? ' is-on' : ''}`} aria-pressed={mode === e.key} disabled={busy} onClick={() => pick(e.key)}>
               <span className="k-home-ci">
                 <Icon name={e.icon} />
               </span>
@@ -200,8 +209,8 @@ export function Hm() {
           }}
         >
           <div className={`k-home-drop${dragging ? ' is-on' : ''}`}>
-            {mode === 'site' ? (
-              <input className="k-home-url" type="text" inputMode="url" autoComplete="off" spellCheck={false} aria-label={t('home.siteLabel')} placeholder={t('home.sitePh')} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
+            {mode === 'site' || mode === 'style' ? (
+              <input className="k-home-url" type="text" inputMode="url" autoComplete="off" spellCheck={false} aria-label={mode === 'style' ? t('home.styleUrlLabel') : t('home.siteLabel')} placeholder={mode === 'style' ? t('home.styleUrlPh') : t('home.sitePh')} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
             ) : (
               <>
                 {image ? (
@@ -234,7 +243,7 @@ export function Hm() {
               <span className="k-home-sp" />
               <kbd className="k-home-kbd">⌘ V</kbd>
               <button type="submit" className="k-home-go" disabled={busy}>
-                {busy ? t('home.starting') : t('home.go')}
+                {busy ? t('home.starting') : mode === 'style' ? t('home.styleGo') : t('home.go')}
                 <Arrow />
               </button>
             </div>

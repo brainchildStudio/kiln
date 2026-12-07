@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CLUSTER, clusterColors, compareStyle, fixesOf, fontSteps, hexOf, paletteOf, radiusSteps, sameColor } from './compare'
+import { CLUSTER, clusterColors, compareStyle, diffCompare, fixesOf, fontSteps, hexOf, paletteOf, radiusSteps, sameColor } from './compare'
 import { defaultDials } from './style'
 import type { StyleSamples } from './read'
 
@@ -144,5 +144,48 @@ describe('표본 부족과 모서리 0', () => {
     expect(bad.radius.ratio).toBeCloseTo(0.5, 2)
     const allZero = compareStyle(samples({ radii: [0, 0, 0] }), d, '')
     expect(allZero.radius.ratio).toBe(1)
+  })
+})
+
+describe('diffCompare', () => {
+  const base = samples({
+    colors: [
+      { rgb: rgbOf(pal[0].hex), weight: 10 },
+      { rgb: rgbOf('#E6501E'), weight: 4 },
+      { rgb: rgbOf('#2255CC'), weight: 3 },
+    ],
+    radii: [0, 8, 8, 8],
+    fonts: [{ px: 14, weight: 10 }, { px: 14, weight: 10 }, { px: 14, weight: 10 }, { px: 14, weight: 10 }, { px: 14, weight: 10 }],
+    spacing: [8, 8, 8, 8, 8],
+  })
+  const cmpOf = (s: StyleSamples) => compareStyle(s, d, '')
+
+  test('같은 측정은 달라진 것이 없다', () => {
+    const c = cmpOf(base)
+    const r = diffCompare(c, c)
+    expect(r.changed).toBe(false)
+    expect(r.score.delta).toBe(0)
+    expect(r.cats.color.added).toEqual([])
+    expect(r.cats.color.removed).toEqual([])
+  })
+  test('새로 생긴 다른 값과 사라진 다른 값을 칸별로 센다', () => {
+    const prev = cmpOf(base)
+    const next = cmpOf({ ...base, colors: [base.colors[0], { rgb: rgbOf('#22AA55'), weight: 4 }, base.colors[2]], radii: [0, 8, 8, 13], spacing: [8, 8, 8, 8, 8, 21] })
+    const r = diffCompare(prev, next)
+    expect(r.changed).toBe(true)
+    expect(r.cats.color.added).toEqual(['#22AA55'])
+    expect(r.cats.color.removed).toContain('#E6501E')
+    expect(r.cats.radius.added).toContain(13)
+    expect(r.cats.space.added).toContain(21)
+  })
+  test('일치율 변화는 점 단위, 한쪽이 비면 null', () => {
+    const prev = cmpOf(base)
+    const worse = cmpOf({ ...base, radii: [13, 13, 13, 8] })
+    const r = diffCompare(prev, worse)
+    expect(r.cats.radius.delta).toBe((r.cats.radius.cur ?? 0) - (r.cats.radius.prev ?? 0))
+    expect(r.cats.radius.delta).toBeLessThan(0)
+    const none = diffCompare(cmpOf(samples({})), prev)
+    expect(none.cats.color.delta).toBeNull()
+    expect(none.score.delta).toBeNull()
   })
 })

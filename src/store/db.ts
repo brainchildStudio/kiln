@@ -152,6 +152,8 @@ export interface Work {
   example: boolean
   /** 주소로 가져온 작업이면 그 주소(사이트 확인 비교의 다시 확인이 쓴다). 없어도 되는 칸 */
   sourceUrl?: string
+  /** 「기준선으로 고정」한 판 id. 비교 탭의 차이가 이 판과 견준다(없으면 직전 판) */
+  baselineId?: string
   createdAt: number
   updatedAt: number
 }

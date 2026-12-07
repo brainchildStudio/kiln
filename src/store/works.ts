@@ -127,7 +127,26 @@ export async function removeVersion(work: Work, versions: Version[], id: string)
   if (isProtected(v, versions) || versions.length <= 1) throw new Error(t('wks.protected'))
   const moved = versions.filter((x) => x.parentId === id).map((x) => ({ ...x, parentId: v.parentId }))
   const next = { ...work, currentId: work.currentId === id ? (v.parentId ?? originOf(versions)?.id ?? versions.find((x) => x.id !== id)!.id) : work.currentId, updatedAt: Date.now() }
+  if (next.baselineId === id) delete next.baselineId
   await save(next, moved, [id])
   const rest = versions.filter((x) => x.id !== id).map((x) => moved.find((m) => m.id === x.id) ?? x)
   return { work: next, versions: rest }
+}
+
+/** 측정값이 없는 판에 측정값을 저장한다. 이미 있으면 그대로 둔다 */
+export async function saveSamples(work: Work, version: Version, samples: StyleSamples): Promise<Version> {
+  if (version.samples) return version
+  const next = { ...version, samples }
+  await save(work, [next])
+  return next
+}
+
+/** 기준선 판을 정한다. null 이면 푸는 것. 이 작업에 없는 판 번호는 무시 */
+export async function setBaseline(work: Work, versionId: string | null): Promise<Work> {
+  if (versionId !== null && !(await listVersions(work.id)).some((v) => v.id === versionId)) return work
+  const next = { ...work }
+  if (versionId === null) delete next.baselineId
+  else next.baselineId = versionId
+  await save(next)
+  return next
 }
