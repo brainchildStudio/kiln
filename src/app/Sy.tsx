@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { strToU8, zipSync } from 'fflate'
 import { t } from '../i18n'
 import { DIAL_RANGE, EXPORT_FILES, exportsOf, type ExportKind, type StyleDials } from '../profile/style'
+import { checkDesignMd } from '../profile/exportFormats'
 import { encodeStyle } from '../profile/styleCode'
 import { Icon } from './icons'
 import { Button, Seg, Switch, sevOfScore } from './kit'
@@ -44,6 +45,7 @@ export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onS
   const [copied, setCopied] = useState(false)
   const timer = useRef<number>(0)
   const files = useMemo(() => exportsOf(dials, accent), [dials, accent])
+  const issues = useMemo(() => checkDesignMd(files.md), [files])
   const set = (p: Partial<StyleDials>) => onChange({ ...dials, ...p })
   const R = DIAL_RANGE
   const motionLabel = { off: t('sy.off'), calm: t('sy.calm'), lively: t('sy.lively') }
@@ -137,12 +139,16 @@ export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onS
         <pre className="k-sy-code k-m" tabIndex={0} data-testid="sy-code">
           {files[kind]}
         </pre>
+        {kind === 'json' && <p className="k-m k-sy-note">{t('sy.dtcg')}</p>}
+        <p className={`k-m k-sy-note ${issues.length ? 'is-warn' : ''}`} data-testid="sy-check">
+          {issues.length ? t('sy.checkBad', { n: issues.length, first: issues[0].detail }) : t('sy.checkOk')}
+        </p>
         <div className="k-sy-actions">
           <Button small icon={copied ? 'check' : 'copy'} onClick={copy}>
             {copied ? t('pn.copied') : t('pn.copy')}
           </Button>
           <Button small variant="primary" icon="download" onClick={downloadAll}>
-            {t('sy.all')}
+            {t('sy.allFiles')}
           </Button>
         </div>
         <div className="k-sec k-sy-sec">{t('sy.figma')}</div>

@@ -3,6 +3,7 @@
 import { DEFAULT_CONFIG, designScore, fixSource, lintSource, type LintConfig, type Violation } from './vendor/tools/ds-lint/core.ts'
 import { parseSource } from './vendor/tools/ds-lint/host.ts'
 import { isAllowedImport } from '../preview/allow'
+import { fileOf } from './fileOf'
 
 export type Lang = 'react' | 'html'
 
@@ -35,7 +36,7 @@ export interface Analysis {
   parseError?: { message: string; line: number }
 }
 
-export const fileOf = (lang: Lang) => (lang === 'react' ? 'work.tsx' : 'work.html')
+export { fileOf }
 
 interface El {
   start: number

@@ -5,6 +5,7 @@ import defaultTokens from '../lint/vendor/default-tokens.css?raw'
 import { DEFAULT_CONFIG, type LintConfig } from '../lint/vendor/tools/ds-lint/types.ts'
 import { DEFAULT_DIALS, MOTIONS, NUMBER_STEPS, TYPE_STEPS, buildTokens, type Dials, type Motion } from '../lint/vendor/src/tokens/engine.ts'
 import { toDesignMd, toJson } from '../lint/vendor/src/tokens/export.ts'
+import { toShadcn, toTailwindTheme } from './exportFormats'
 import { dialsFor, swapCss, tokensCssFor } from './tokens'
 
 export interface StyleDials {
@@ -126,10 +127,11 @@ export function lintConfigOf(d: StyleDials, accent: string, force = false): Lint
 
 export const fixedCount = (d: StyleDials, accent: string) => resolve(d, accent).fixed
 
-export type ExportKind = 'md' | 'css' | 'json'
-export const EXPORT_FILES: Record<ExportKind, string> = { md: 'DESIGN.md', css: 'tokens.css', json: 'tokens.json' }
+export type ExportKind = 'md' | 'css' | 'json' | 'tw' | 'shadcn'
+// tokens.json 은 W3C DTCG 꼴($type/$value)이다
+export const EXPORT_FILES: Record<ExportKind, string> = { md: 'DESIGN.md', css: 'tokens.css', json: 'tokens.json', tw: 'tailwind-theme.css', shadcn: 'shadcn-theme.css' }
 
-/** 내보내기 세 파일. 하네스 export.ts 가 만들고, 엔진에 없는 두 다이얼(간격 단위, 대비 고침)은 그 위에 덧쓴다 */
+/** 내보내기 다섯 파일. 하네스 export.ts 가 만들고, 엔진에 없는 두 다이얼(간격 단위, 대비 고침)은 그 위에 덧쓴다 */
 export function exportsOf(d: StyleDials, accent: string): Record<ExportKind, string> {
   const dials = engineDials(d, accent)
   let md = toDesignMd(dials)
@@ -140,7 +142,7 @@ export function exportsOf(d: StyleDials, accent: string): Record<ExportKind, str
   for (const k of Object.keys(json.space)) json.space[k].$value = r.light[`--space-${k}`]
   json.$extensions.dials = { ...json.$extensions.dials, unit: d.unit, fix: d.fix }
   ;(json as { $description?: string }).$description = 'Kiln style tokens, made with the style dials.'
-  return { md: designFrontmatter(d, r.light) + cleanMd(md), css: cleanCss(tokensCssOf(d, accent)), json: JSON.stringify(json, null, 2) + '\n' }
+  return { md: designFrontmatter(d, r.light) + cleanMd(md), css: cleanCss(tokensCssOf(d, accent)), json: JSON.stringify(json, null, 2) + '\n', tw: toTailwindTheme(r.light, r.dark), shadcn: toShadcn(r.light, r.dark) }
 }
 
 // 엔진(다른 프로젝트 사본)이 붙이는 출처·프리셋 안내는 사용자에게 내보낼 파일에서 뺀다

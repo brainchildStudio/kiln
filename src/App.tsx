@@ -6,12 +6,14 @@ import { startFromInput } from './app/startFromInput'
 import { t } from './i18n'
 import { getWork } from './store/db'
 import { Hm } from './app/Hm'
-import { Pj } from './app/Pj'
-import { Pl } from './app/Pl'
-import { Sb } from './app/Sb'
 import { StoreBanner } from './app/Stale'
-import { St } from './app/St'
-import { Wk } from './app/Wk'
+
+// 화면 경로는 처음 열 때 받는다(홈만 첫 번들에 둔다)
+const Pj = lazy(() => import('./app/Pj').then((m) => ({ default: m.Pj })))
+const Pl = lazy(() => import('./app/Pl').then((m) => ({ default: m.Pl })))
+const Sb = lazy(() => import('./app/Sb').then((m) => ({ default: m.Sb })))
+const St = lazy(() => import('./app/St').then((m) => ({ default: m.St })))
+const Wk = lazy(() => import('./app/Wk').then((m) => ({ default: m.Wk })))
 
 // 설계 판(/design)과 와이어(/wire)는 개발 서버에서만 연다. 운영 번들에는 들어가지 않는다
 const DevRoutes = import.meta.env.DEV ? lazy(() => import('./DevRoutes')) : null
@@ -85,7 +87,9 @@ export function App() {
   return (
     <>
       <StoreBanner />
-      <Routes />
+      <Suspense fallback={<div className="kiln-app" aria-busy="true" />}>
+        <Routes />
+      </Suspense>
     </>
   )
 }

@@ -156,6 +156,9 @@
   color: var(--tx-80);
   font-size: var(--fs-2xs);
 }
+:is(.k-wk, .k-sb-dials) .k-sy-note.is-warn {
+  color: var(--warn);
+}
 :is(.k-wk, .k-sb-dials) .k-sy-sec {
   margin-top: 6px;
   border-top: 1px solid var(--line-05);
@@ -164,6 +167,7 @@
 }
 :is(.k-wk, .k-sb-dials) .k-sy-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
 }
 :is(.k-wk, .k-sb-dials) .k-sy-tabs button {

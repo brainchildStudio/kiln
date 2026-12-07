@@ -1,6 +1,6 @@
 // 굽기 묶음: 코드 파일, 토큰 CSS, 점수 보고서(md)를 zip 한 덩어리로 만든다. 브라우저 안에서만 돈다.
 import { strToU8, zipSync } from 'fflate'
-import { fileOf } from '../lint/analyze'
+import { fileOf } from '../lint/fileOf'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Source, Version } from '../store/db'
 import { exceptedFindings, openFindings } from '../store/exceptions'
