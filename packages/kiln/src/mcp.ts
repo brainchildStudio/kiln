@@ -1,11 +1,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { check, fix, resolveStyle, tokens } from './core'
+import { check, fix, resolveStyle, tokens, localize } from './core'
 
 const style = {
   design: z.string().optional().describe('Contents of a DESIGN.md (YAML front matter). Omit to use the default style.'),
   style: z.string().optional().describe('A Kiln style code, e.g. kiln1.h220.r8.s100.u4.mcalm.f1. Use instead of design.'),
+  outLang: z.enum(['en', 'ko']).optional().describe('Language of messages and fixes. Default en.'),
 }
 const lang = z.enum(['react', 'html']).describe('react for TSX/JSX, html for HTML')
 
@@ -18,7 +19,7 @@ export async function serve() {
   server.registerTool(
     'check_code',
     { description: 'Check UI code against a design style. Returns violations (rule, line, message, fix) and a 0-100 score.', inputSchema: { code: z.string(), lang, ...style } },
-    ({ code, lang, design, style }) => {
+    ({ code, lang, design, style, outLang }) => {
       try {
         const s = resolveStyle({ design, style })
         const r = check(lang, code, s)
@@ -28,7 +29,7 @@ export async function serve() {
           errors: r.errors,
           warnings: r.warnings,
           parseError: r.parseError ?? null,
-          violations: r.findings.map((v) => ({ rule: v.ruleId, severity: v.severity, line: v.line, col: v.col, message: v.message, fix: v.how, fixable: v.fixable })),
+          violations: localize(r.findings, outLang ?? 'en').map((v) => ({ rule: v.ruleId, severity: v.severity, line: v.line, col: v.col, message: v.message, fix: v.how, fixable: v.fixable })),
         }
         return text(JSON.stringify(out, null, 2))
       } catch (e) {

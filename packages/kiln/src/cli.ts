@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { check, fix, FORMATS, langOf, resolveStyle, tokens, type ExportKind, type ResolvedStyle } from './core'
+import { check, fix, FORMATS, langOf, localize, resolveStyle, tokens, type ExportKind, type OutLang, type ResolvedStyle } from './core'
 
 const HELP = `kiln - check code against your DESIGN.md
 
 Usage
-  kiln check <files...> [--design DESIGN.md | --style kiln1....] [--json]
+  kiln check <files...> [--design DESIGN.md | --style kiln1....] [--json] [--lang en|ko]
   kiln fix <file> [--design ... | --style ...] [--write]
   kiln tokens [--design ... | --style ...] [--format css|json|md]
   kiln mcp                      start the MCP server (stdio)
@@ -18,10 +18,12 @@ interface Args {
   format?: string
   json: boolean
   write: boolean
+  /** 결과 문구 언어. 기본 영어 */
+  lang: OutLang
 }
 
 function parseArgs(argv: string[]): Args {
-  const a: Args = { pos: [], json: false, write: false }
+  const a: Args = { pos: [], json: false, write: false, lang: 'en' }
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i]
     const val = () => {
@@ -33,6 +35,11 @@ function parseArgs(argv: string[]): Args {
     else if (t === '--style') a.style = val()
     else if (t === '--format') a.format = val()
     else if (t === '--json') a.json = true
+    else if (t === '--lang') {
+      const v = val()
+      if (v !== 'en' && v !== 'ko') throw new Error('--lang must be en or ko')
+      a.lang = v
+    }
     else if (t === '--write') a.write = true
     else if (t.startsWith('--')) throw new Error(`Unknown option ${t}`)
     else a.pos.push(t)
@@ -56,7 +63,7 @@ function runCheck(a: Args): number {
     if (!lang) throw new Error(`Unsupported file type: ${file} (use .tsx .jsx .html)`)
     if (!existsSync(file)) throw new Error(`File not found: ${file}`)
     const r = check(lang, readFileSync(file, 'utf8'), s)
-    return { file, ...r }
+    return { file, ...r, findings: localize(r.findings, a.lang) }
   })
   const total = files.reduce((n, f) => n + f.findings.length, 0) + files.filter((f) => f.parseError).length
   if (a.json) {

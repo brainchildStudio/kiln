@@ -21,6 +21,15 @@ describe('kiln CLI', () => {
     expect(r.stdout).toContain('42 violations')
   })
 
+  test('messages and fixes are English by default, Korean with --lang ko', () => {
+    const en = run('check', example).stdout
+    // 「」 and quotes hold text copied from the checked code
+    // and the Korean-tone rules name the Korean endings on purpose (해요, 합니다)
+    const outside = en.replace(/「[^」]*」/g, '').replace(/"[^"]*"/g, '').replace(/\((?:for example )?~[^)]*\)|해요|합니다/g, '')
+    expect(outside).not.toMatch(/[가-힣]/)
+    expect(en).toContain('is not in the style')
+    expect(run('check', example, '--lang', 'ko').stdout).toContain('직접 썼어요')
+  })
   test('check --json', () => {
     const r = run('check', example, '--json')
     const j = JSON.parse(r.stdout)

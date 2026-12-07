@@ -4,6 +4,7 @@ import { parseSync } from 'oxc-parser'
 import { host } from '../../../src/lint/vendor/tools/ds-lint/host.ts'
 import { analyze, autofix, type Analysis, type FixResult, type Lang } from '../../../src/lint/analyze'
 import { decodeStyle } from '../../../src/profile/styleCode'
+import { howEn, messageEn } from '../../../src/lint/english'
 import { readDesignStyle } from '../../../src/profile/designMd'
 import { defaultDials, exportsOf, lintConfigOf, type ExportKind, type StyleDials } from '../../../src/profile/style'
 
@@ -57,3 +58,8 @@ export const fix = (lang: Lang, code: string, s: ResolvedStyle): FixResult => au
 export const tokens = (s: ResolvedStyle, format: ExportKind): string => exportsOf(s.dials, s.accent)[format]
 
 export const FORMATS: ExportKind[] = ['css', 'json', 'md']
+
+/** 결과 문구의 언어. 검사기 원문은 한국어라 en 이면 앱과 같은 번역 표(src/lint/english.ts)로 옮긴다 */
+export type OutLang = 'en' | 'ko'
+export const localize = <F extends { message: string; how: string; ruleId: string }>(findings: F[], lang: OutLang): F[] =>
+  lang === 'ko' ? findings : findings.map((v) => ({ ...v, message: messageEn(v.message), how: howEn(v.how, v.ruleId) }))

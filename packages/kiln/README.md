@@ -24,6 +24,8 @@ kiln tokens [--design ... | --style ...] [--format css|json|md]
 kiln mcp
 ```
 
+Messages and fixes are in English by default. Add `--lang ko` for the original Korean (the MCP tool `check_code` takes `outLang: "ko"`).
+
 - `check` prints each violation (rule, line, message, the value to use) and a score per file. Exit code 1 when anything is found, so it works in CI.
 - `fix` applies only safe automatic fixes (for example a hardcoded color to its nearest token). Without `--write` it prints the fixed code.
 - `tokens` exports the style as CSS variables, JSON, or a `DESIGN.md`.
