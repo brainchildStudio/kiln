@@ -26,7 +26,7 @@ kiln mcp
 
 Messages and fixes are in English by default. Add `--lang ko` for the original Korean (the MCP tool `check_code` takes `outLang: "ko"`).
 
-- `check` prints each violation (rule, line, message, the value to use) and a score per file. Exit code 1 when anything is found, so it works in CI.
+- `check` prints each issue (rule, line, message, the value to use) and a score per file. Exit code 1 when anything is found, so it works in CI.
 - `fix` applies only safe automatic fixes (for example a hardcoded color to its nearest token). Without `--write` it prints the fixed code.
 - `tokens` exports the style as CSS variables, JSON, or a `DESIGN.md`.
 - Style source: `--design` (a `DESIGN.md`), or `--style` (a Kiln style code), or neither for the default style.
@@ -42,7 +42,7 @@ src/Transfer.tsx  score 0  28 errors, 14 warnings
         fix: var(--surface-sunken) ...  [auto]
   ...
 
-1 file, 42 violations (28 errors)
+1 file, 42 issues (28 errors)
 ```
 
 Rule messages are currently written in Korean; the rule ids, line numbers and token names are language neutral.
@@ -53,8 +53,8 @@ Local, over stdio. Tools:
 
 | Tool | Does |
 |---|---|
-| `check_code` | `code`, `lang` (`react` or `html`), optional `design` or `style`. Returns violations and a 0-100 score. |
-| `suggest_fix` | Same input. Returns the code with safe fixes applied, and how many violations remain. |
+| `check_code` | `code`, `lang` (`react` or `html`), optional `design` or `style`. Returns issues and a 0-100 score. |
+| `suggest_fix` | Same input. Returns the code with safe fixes applied, and how many issues remain. |
 | `get_tokens` | Returns the style's tokens as `css`, `json` or `md` (DESIGN.md). |
 
 ### Claude Code

@@ -12,7 +12,7 @@ const orig = ver({ id: 'o', violations: [f(1, 'copy/haeyo', 'warn', 9)], score: 
 const manual = ver({ id: 'm', parentId: 'o', source: 'manual', violations: [f(1, 'copy/haeyo', 'warn', 9)], exceptions: [{ ruleId: 'copy/haeyo', line: 9, col: 3, reason: '법적 고지 원문이라 그대로 둠' }], score: 100, createdAt: 1_700_000_100_000 })
 const bundle = (o: Partial<Bundle> = {}): Bundle => ({ workName: '송금 확인 화면', version: manual, versions: [orig, manual], tokensCss: ':root { --x: 1; }\n', checkerCommit: 'df625bef91ed', parts: { code: true, tokens: true, report: true }, ...o })
 
-describe('굽기 묶음', () => {
+describe('확정 묶음', () => {
   test('zip 에는 코드, 토큰 CSS, 보고서가 들어 있다', () => {
     const files = unzipSync(buildZip(bundle()))
     expect(Object.keys(files).sort()).toEqual(['kiln-report.md', 'tokens.css', 'work.tsx'])
@@ -27,25 +27,25 @@ describe('굽기 묶음', () => {
   })
   test('보고서 첫 줄과 예외 사유, 이력, 검사기 출처', () => {
     const md = buildReport(bundle())
-    expect(md.split('\n')[0]).toBe(`규칙 ${RULES.length}개 · 위반 0 · 예외 1`)
+    expect(md.split('\n')[0]).toBe(`규칙 ${RULES.length}개, 고칠 곳 0, 예외 1`)
     expect(md).toContain('점수: 100점')
     expect(md).toContain('사유: 법적 고지 원문이라 그대로 둠')
     expect(md).toContain('| copy/haeyo 설명 문장은 해요체 | 경고 | 예외 | 0 | 1 |')
-    expect(md).toContain('- 원본 · 98점 · 위반 1')
-    expect(md).toContain('  - 직접 고침 · 100점 · 위반 0')
+    expect(md).toContain('- 원본, 98점, 고칠 곳 1')
+    expect(md).toContain('  - 직접 고침, 100점, 고칠 곳 0')
     expect(md).toContain('ai-design-harness @ df625bef91ed')
     expect(md).not.toContain('—')
   })
-  test('예외가 없으면 예외 없음, 사유가 빈 예외는 위반으로 센다', () => {
+  test('예외가 없으면 예외 없음, 사유가 빈 예외는 고칠 곳으로 센다', () => {
     const clean = ver({ id: 'c' })
     expect(buildReport(bundle({ version: clean, versions: [clean] }))).toContain('예외 없음')
     const blank = ver({ id: 'b', violations: [f(1, 'copy/haeyo', 'warn', 9)], exceptions: [{ ruleId: 'copy/haeyo', line: 9, col: 3, reason: '  ' }] })
-    expect(buildReport(bundle({ version: blank, versions: [blank] })).split('\n')[0]).toBe(`규칙 ${RULES.length}개 · 위반 1 · 예외 0`)
+    expect(buildReport(bundle({ version: blank, versions: [blank] })).split('\n')[0]).toBe(`규칙 ${RULES.length}개, 고칠 곳 1, 예외 0`)
   })
   test('파일 이름과 출처 읽기', () => {
     expect(ZIP_NAME('송금 확인 화면')).toBe('송금 확인 화면-kiln.zip')
     expect(ZIP_NAME('a/b:c')).toBe('a b c-kiln.zip')
     expect(checkerCommitOf('/* 출처: ai-design-harness @ df625bef91edb5059adabf0d29ec2574118b6d94. x */')).toBe('df625bef91edb5059adabf0d29ec2574118b6d94')
-    expect(SOURCE_NAME.fired).toBe('구운 판')
+    expect(SOURCE_NAME.fired).toBe('구운 버전')
   })
 })

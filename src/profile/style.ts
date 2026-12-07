@@ -135,8 +135,8 @@ export const EXPORT_FILES: Record<ExportKind, string> = { md: 'DESIGN.md', css: 
 export function exportsOf(d: StyleDials, accent: string): Record<ExportKind, string> {
   const dials = engineDials(d, accent)
   let md = toDesignMd(dials)
-  if (d.unit !== 4) md = md.replace('## 6. 문구', `- 간격 단위: ${d.unit}px. \`--space-N\` 은 단위의 배수(1 2 3 4 6 8 12 16 24 32)예요\n\n## 6. 문구`)
-  if (!d.fix) md = md.replace(/대비 자동 보정: \d+건 \(.*?\)/, '대비 자동 보정: 꺼짐 (엔진이 밀어 낸 값을 되돌려 램프 그대로 써요)')
+  if (d.unit !== 4) md = md.replace('## 6. 문구', `- 간격 단위: ${d.unit}px. \`--space-N\` 은 단위의 배수(1 2 3 4 6 8 12 16 24 32)입니다\n\n## 6. 문구`)
+  if (!d.fix) md = md.replace(/대비 자동 보정: \d+건 \(.*?\)/, '대비 자동 보정: 꺼짐 (보정하지 않은 원래 값을 그대로 씁니다)')
   const json = JSON.parse(toJson(dials)) as { $extensions: { dials: Record<string, unknown> }; space: Record<string, { $value: string }> }
   const r = resolve(d, accent)
   for (const k of Object.keys(json.space)) json.space[k].$value = r.light[`--space-${k}`]
@@ -149,7 +149,7 @@ export function exportsOf(d: StyleDials, accent: string): Record<ExportKind, str
 const cleanCss = (css: string) => css.replace(/^(?:\s*\/\*[\s\S]*?\*\/)+\s*(?=:root)/, '/* Kiln style tokens, made with the style dials */\n')
 const cleanMd = (md: string) =>
   md
-    .replace(/^.*하네스에서 내보낸 디자인 규칙이에요\.$/m, '킬른 스타일 다이얼로 만든 디자인 규칙이에요.')
+    .replace(/^.*하네스에서 내보낸 디자인 규칙이에요\.$/m, '킬른 스타일 다이얼로 만든 디자인 규칙입니다.')
     .replace(/^- 프리셋: .*\n/m, '')
     .replace(/^- 다시 만드는 주소: .*\n/m, '')
 
