@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Kiln for Figma, community images</title>
+<style>
+@font-face{font-family:'Jakarta';src:url(assets/PlusJakartaSans.woff2) format('woff2');font-weight:200 800}
+@font-face{font-family:'Pret';src:url(assets/PretendardVariable.woff2) format('woff2');font-weight:45 920}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;font-family:'Pret',sans-serif;-webkit-font-smoothing:antialiased}
+.s{position:relative;width:1920px;height:1080px;overflow:hidden;background:#1e1e1e;color:#f3f0eb;
+ background-image:radial-gradient(#ffffff17 1.5px,transparent 1.6px);background-size:32px 32px}
+.s::after{content:'';position:absolute;inset:0;z-index:0;background:radial-gradient(900px 600px at 1500px 540px,#de532033,transparent 70%);pointer-events:none}
+.eyebrow{position:absolute;left:120px;top:110px;display:flex;align-items:center;gap:14px;font:700 22px/1 'Jakarta';letter-spacing:.14em;color:#f0875a;text-transform:uppercase}
+.eyebrow img{width:40px;height:40px;border-radius:10px}
+h1{position:absolute;left:120px;top:190px;width:660px;font:800 76px/1.04 'Jakarta';letter-spacing:-.035em;text-wrap:balance}
+h1 em{font-style:normal;color:#f0875a}
+.sub{position:absolute;left:120px;width:600px;font:500 30px/1.45 'Pret';color:#b9b4ab;letter-spacing:-.01em}
+.pills{position:absolute;left:120px;bottom:100px;display:flex;gap:12px}
+.pills span{padding:12px 20px;border-radius:99px;font:600 22px/1 'Jakarta';color:#d2cec7;box-shadow:inset 0 0 0 2px #f4efe833}
+.win{position:absolute;width:480px;border-radius:16px;overflow:hidden;background:#1b1b1b;box-shadow:0 40px 90px -20px #000c,0 0 0 2px #ffffff22;z-index:2}
+.win .bar{height:44px;background:#2c2c2c;display:flex;align-items:center;padding:0 18px;font:600 18px/1 'Pret';color:#e5e5e5}
+.win .bar i{margin-left:auto;font-style:normal;color:#999;font-size:24px}
+.win img{display:block;width:480px;height:900px}
+.cap{position:absolute;font:600 22px/1 'Jakarta';color:#8d8881;letter-spacing:.02em}
+/* 캔버스 위 프레임 */
+.ab{z-index:1;position:absolute;width:360px;background:#E8EEF9;padding:20px;display:flex;flex-direction:column;gap:16px;color:#1B2330;font-family:'Pret'}
+.ab .hero{background:#4A7BE0;border-radius:16px;padding:20px;height:190px;color:#fff}
+.ab .hero b{display:block;font:700 28px/1.2 'Pret'}.ab .hero p{margin-top:8px;font:500 15px/1.3 'Pret';color:#E8EEF9}
+.ab .in{background:#fff;border-radius:8px;height:52px;padding:0 16px;display:flex;align-items:center;font:500 13px 'Pret';color:#8B93A1}
+.ab .btn{background:#4A7BE0;border-radius:8px;height:52px;display:flex;align-items:center;justify-content:center;font:600 16px 'Pret';color:#fff}
+.ab .card{background:#fff;border-radius:12px;height:120px;padding:16px;font:500 14px 'Pret';color:#8B93A1}
+.ab .card u{display:block;margin-top:10px;width:90px;height:26px;border-radius:6px;background:#F25C3B}
+.sel{outline:3px solid #0d99ff;outline-offset:0;position:relative}
+.sel::before{content:'';position:absolute;inset:-3px;box-shadow:0 0 0 0 #0d99ff}
+.tag{position:absolute;left:-3px;top:-34px;background:#0d99ff;color:#fff;font:600 15px/1 'Pret';padding:6px 9px;border-radius:5px;white-space:nowrap}
+.fl{position:absolute;font:600 20px 'Pret';color:#9a9a9a}
+.arrow{position:absolute;font:700 56px 'Jakarta';color:#f0875a}
+.chip{position:absolute;padding:14px 22px;border-radius:14px;background:#2a2826;font:600 26px/1 'Pret';box-shadow:inset 0 0 0 2px #f4efe833}
+.appcrop{position:absolute;width:560px;height:620px;border-radius:18px;overflow:hidden;background:#121110;box-shadow:0 40px 90px -20px #000c,0 0 0 2px #ffffff22}
+.appcrop img{width:1500px;margin-left:-1110px;margin-top:-30px;display:block;filter:brightness(.75)}
+.code{position:absolute;background:#1b1a18;border-radius:16px;padding:22px 24px;box-shadow:0 30px 70px -20px #000,0 0 0 2px #de532099;z-index:3}
+.code b{display:block;font:600 24px/1.2 'Pret'}.code span{display:block;margin-top:6px;font:500 18px/1.4 'Pret';color:#a8a39b}
+.code kbd{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;padding:12px 14px;border-radius:10px;background:#0f0f0e;font:500 19px/1 ui-monospace,Menlo,monospace;color:#e6d2ba}
+.code kbd i{font:600 16px 'Pret';font-style:normal;background:#f3f0eb;color:#141312;padding:9px 14px;border-radius:8px}
+</style></head><body>
+
+<!-- 0 표지 -->
+<section class="s" id="cover">
+ <div class="eyebrow"><img src="assets/icon.png" alt="">Kiln for Figma</div>
+ <h1>Check any frame<br>against <em>your<br>style.</em></h1>
+ <p class="sub" style="top:640px">Free. No library needed. See how well a frame matches your Kiln style or DESIGN.md.</p>
+ <div class="pills"><span>Score</span><span>Per-section ratios</span><span>One-click fixes</span></div>
+ <div class="ab" style="left:800px;top:150px;height:780px"><div class="hero"><b>Welcome back</b><p>Sign in to keep going</p></div><div class="in">Email</div><div class="in">Password</div><div class="btn">Sign in</div><div class="card">Forgot your password?<u></u></div></div>
+ <div class="fl" style="left:800px;top:112px">Home / Login</div>
+ <div class="win" style="left:1330px;top:70px"><div class="bar">Kiln<i>×</i></div><img src="panels/result.png" alt=""></div>
+</section>
+
+<!-- a 점수와 칸별 비율 -->
+<section class="s" id="s1">
+ <div class="eyebrow">01 · Score</div>
+ <h1>Pick a frame.<br><em>See the match.</em></h1>
+ <p class="sub" style="top:480px">One score, plus a ratio for color, corners, type size and spacing. The values that are off come first.</p>
+ <div class="ab" style="left:800px;top:150px;height:780px"><div class="hero"><b>Welcome back</b><p>Sign in to keep going</p></div><div class="in">Email</div><div class="in">Password</div><div class="btn">Sign in</div><div class="card">Forgot your password?<u></u></div></div>
+ <div class="fl" style="left:800px;top:112px">Home / Login</div>
+ <div class="win" style="left:1330px;top:70px"><div class="bar">Kiln<i>×</i></div><img src="panels/result.png" alt=""></div>
+</section>
+
+<!-- b 줄 누르면 레이어 선택 -->
+<section class="s" id="s2">
+ <div class="eyebrow">02 · Find it</div>
+ <h1>Click a row.<br><em>Select the layers.</em></h1>
+ <p class="sub" style="top:480px">Every off value points to the layers that use it, selected right on your canvas.</p>
+ <div class="ab" style="left:800px;top:150px;height:780px"><div class="hero sel"><span class="tag">Hero · #4A7BE0</span><b>Welcome back</b><p>Sign in to keep going</p></div><div class="in">Email</div><div class="in">Password</div><div class="btn sel"><span class="tag">Button · #4A7BE0</span>Sign in</div><div class="card">Forgot your password?<u></u></div></div>
+ <div class="fl" style="left:800px;top:112px">Home / Login</div>
+ <div class="win" style="left:1330px;top:70px"><div class="bar">Kiln<i>×</i></div><img src="panels/picked.png" alt=""></div>
+</section>
+
+<!-- c 고치기 -->
+<section class="s" id="s3">
+ <div class="eyebrow">03 · Fix</div>
+ <h1>Use mine.<br><em>Or fix it all.</em></h1>
+ <p class="sub" style="top:480px">Change one value, or a whole section, to the nearest value in your style. One undo (Cmd+Z) reverts it. Variables and text styles are left alone.</p>
+ <div class="win" style="left:800px;top:70px"><div class="bar">Kiln<i>×</i></div><img src="panels/picked.png" alt=""></div>
+ <div class="arrow" style="left:1304px;top:480px">→</div>
+ <div class="win" style="left:1400px;top:70px;width:440px;"><div class="bar">Kiln<i>×</i></div><img src="panels/fixed.png" alt="" style="width:440px;height:825px"></div>
+ <div class="cap" style="left:800px;top:1032px">Use mine</div><div class="cap" style="left:1400px;top:1032px">After Fix all</div>
+</section>
+
+<!-- d 스타일 코드 -->
+<section class="s" id="s4">
+ <div class="eyebrow">04 · Set up</div>
+ <h1>Paste your<br><em>style code.</em></h1>
+ <p class="sub" style="top:480px">Copy it from the Style tab in the Kiln app, paste it once, and you are set. No account, no design library.</p>
+ <div class="appcrop" style="left:760px;top:130px"><img src="assets/app-style.webp" alt=""></div>
+ <div class="code" style="left:790px;top:560px;width:500px"><b>Style code for the Figma plugin</b><span>Paste it into the Figma plugin to check frames against this style</span><kbd>kiln1.h220.r8.s100.u4.mcalm.f1<i>Copy</i></kbd></div>
+ <div class="arrow" style="left:1340px;top:530px;transform:rotate(0)">→</div>
+ <div class="win" style="left:1430px;top:70px;width:420px"><div class="bar">Kiln<i>×</i></div><img src="panels/paste.png" alt="" style="width:420px;height:787px"></div>
+</section>
+
+<!-- e 정직한 표시 -->
+<section class="s" id="s5">
+ <div class="eyebrow">05 · Honest</div>
+ <h1>Too few layers?<br><em>It says so.</em></h1>
+ <p class="sub" style="top:480px">When a section has too few samples to judge, Kiln shows "Too few samples" instead of a made-up percentage.</p>
+ <div class="ab" style="left:800px;top:150px;height:640px;gap:16px"><div class="btn" style="border-radius:10px;height:48px;font-size:0"></div><div style="font:700 28px 'Pret'">Hi</div></div>
+ <div class="fl" style="left:800px;top:112px">Frame</div>
+ <div class="win" style="left:1330px;top:70px"><div class="bar">Kiln<i>×</i></div><img src="panels/sparse.png" alt=""></div>
+</section>
+</body></html>
