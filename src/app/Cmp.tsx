@@ -1,6 +1,7 @@
 // 비교 탭: 주소로 가져온 사이트가 내 스타일 기준과 얼마나 맞는지. 위는 점수 고리와 칸별 비율, 아래는 값 줄과 화면 점검.
 // 미리보기는 캔버스의 것을 그대로 쓰고, 여기는 값과 핀 연결만 맡는다. 계산은 profile/compare.ts.
 import { useMemo, useState, type ReactNode } from 'react'
+import { looksClientRendered } from '../../api/_lib/spa.ts'
 import { t } from '../i18n'
 import { CATS, compareStyle, fixesOf, pct, type CatKey, type Compare, type ColorRow, type NumRow } from '../profile/compare'
 import { READ_KEYS, readStyle, type StyleSamples } from '../profile/read'
@@ -63,12 +64,17 @@ const Share = ({ v }: { v: number }) => (
   </span>
 )
 
-function Section({ id, title, note, ok, off, children }: { id: CatKey; title: string; note: string; ok: number; off: number; children: ReactNode }) {
+function Section({ id, title, note, ok, off, few, children }: { id: CatKey; title: string; note: string; ok: number; off: number; few?: string; children: ReactNode }) {
   return (
     <section className="k-cmp-sec" data-cat={id} aria-label={title}>
       <header>
         <h3>{title}</h3>
         <span className="k-cmp-chips">
+          {few && (
+            <span className="k-cmp-chip is-few" title={few}>
+              {t('cmp.few')}
+            </span>
+          )}
           <span className="k-cmp-chip is-ok">{t('cmp.ok', { n: ok })}</span>
           <span className="k-cmp-chip is-warn">{t('cmp.off', { n: off })}</span>
         </span>
@@ -78,6 +84,8 @@ function Section({ id, title, note, ok, off, children }: { id: CatKey; title: st
     </section>
   )
 }
+
+const fewOf = (c: { enough: boolean; count: number; min: number }) => (c.enough ? undefined : t('cmp.fewTip', { n: c.count, m: c.min }))
 
 const numText = (v: number, pill: string) => (v >= 999 ? pill : `${v}px`)
 
@@ -137,6 +145,8 @@ export interface CmpProps {
   accent: string
   /** 그려진 화면에서 모은 측정값. 아직 없으면 null */
   samples: StyleSamples | null
+  /** 가져온 HTML. 자바스크립트로만 그리는 페이지인지 판정에 쓴다 */
+  code?: string
   /** 지금 테마의 렌더 실측. 아직 없으면 undefined */
   audit: AuditReport | undefined
   focusKey: string | null
@@ -149,7 +159,7 @@ export interface CmpProps {
   note: string
 }
 
-export function Cmp({ url, dials, accent, samples, audit, focusKey, onFocus, adopting, onAdopt, rechecking, onRecheck, note }: CmpProps) {
+export function Cmp({ url, dials, accent, samples, code, audit, focusKey, onFocus, adopting, onAdopt, rechecking, onRecheck, note }: CmpProps) {
   const cmp: Compare | null = useMemo(() => (samples ? compareStyle(samples, dials, accent) : null), [samples, dials, accent])
   const [confirm, setConfirm] = useState(false)
   const read = useMemo(() => (samples ? readStyle(samples) : null), [samples])
@@ -157,6 +167,7 @@ export function Cmp({ url, dials, accent, samples, audit, focusKey, onFocus, ado
   const items = audit?.items ?? []
   const host = hostOf(url)
   const total = cmp ? cmp.ok + cmp.off : 0
+  const spa = useMemo(() => (code ? looksClientRendered(code) : false), [code])
 
   const doExport = () => {
     if (!cmp) return
@@ -168,10 +179,11 @@ export function Cmp({ url, dials, accent, samples, audit, focusKey, onFocus, ado
 
   const tile = (k: CatKey) => {
     const v = cmp ? pct(cmp[k].ratio) : null
+    const few = !!cmp && v !== null && !cmp[k].enough
     return (
-      <li key={k} data-cat={k} className={v === null ? '' : `is-${sevOf(v)}`}>
+      <li key={k} data-cat={k} data-few={few ? '1' : undefined} className={v === null ? '' : few ? 'is-few' : `is-${sevOf(v)}`} title={few ? t('cmp.fewTip', { n: cmp[k].count, m: cmp[k].min }) : undefined}>
         <span>{t(`cmp.cat.${k}` as 'cmp.cat.color')}</span>
-        <b className="k-m">{v === null ? '-' : `${v}%`}</b>
+        <b className="k-m">{v === null ? '-' : few ? t('cmp.few') : `${v}%`}</b>
       </li>
     )
   }
@@ -181,11 +193,16 @@ export function Cmp({ url, dials, accent, samples, audit, focusKey, onFocus, ado
       <div className="k-cmp-top">
         {cmp && cmp.score !== null ? <Ring value={cmp.score} /> : <div className="k-cmp-ring is-wait" aria-hidden="true" />}
         <div className="k-cmp-head">
-          <h3>{!samples ? t('cmp.measuring') : cmp && cmp.score !== null ? t('cmp.head', { n: cmp.score }) : t('cmp.headNone')}</h3>
+          <h3>{!samples ? t('cmp.measuring') : cmp && cmp.score !== null ? t('cmp.head', { n: cmp.score }) : cmp?.sparse ? t('cmp.headFew') : t('cmp.headNone')}</h3>
           {cmp && cmp.score !== null && (
             <p>
               {t('cmp.sum', { n: total, m: cmp.ok })}
               {audit ? `. ${t('cmp.issues', { n: items.length })}` : ''}
+            </p>
+          )}
+          {spa && (
+            <p className="k-cmp-spa" role="note">
+              {t('cmp.spa')}
             </p>
           )}
           <small>{host === 'figma.com' || host.endsWith('.figma.com') ? t('cmp.fromFigma') : t('cmp.from', { host })}</small>
@@ -219,22 +236,22 @@ export function Cmp({ url, dials, accent, samples, audit, focusKey, onFocus, ado
             <span>{t('cmp.site')}</span>
           </div>
           {cmp.color.rows.length > 0 && (
-            <Section id="color" title={t('cmp.cat.color')} note={cmp.color.ratio === 1 ? t('cmp.colorAllIn') : t('cmp.colorNote', { n: 100 - (pct(cmp.color.ratio) ?? 0) })} ok={cmp.color.ok} off={cmp.color.off}>
+            <Section id="color" title={t('cmp.cat.color')} note={cmp.color.ratio === 1 ? t('cmp.colorAllIn') : t('cmp.colorNote', { n: 100 - (pct(cmp.color.ratio) ?? 0) })} ok={cmp.color.ok} off={cmp.color.off} few={fewOf(cmp.color)}>
               <ColorRows rows={cmp.color.rows} />
             </Section>
           )}
           {cmp.radius.rows.length > 0 && (
-            <Section id="radius" title={t('cmp.cat.radius')} note={t('cmp.radiusNote', { r: dials.radius, steps: cmp.steps.radius.filter((s) => s < 999).join(' ') })} ok={cmp.radius.ok} off={cmp.radius.off}>
+            <Section id="radius" title={t('cmp.cat.radius')} note={t('cmp.radiusNote', { r: dials.radius, steps: cmp.steps.radius.filter((s) => s < 999).join(' ') })} ok={cmp.radius.ok} off={cmp.radius.off} few={fewOf(cmp.radius)}>
               <NumRows rows={cmp.radius.rows} kind="step" />
             </Section>
           )}
           {cmp.font.rows.length > 0 && (
-            <Section id="font" title={t('cmp.cat.font')} note={t('cmp.fontNote', { steps: cmp.steps.font.join(' ') })} ok={cmp.font.ok} off={cmp.font.off}>
+            <Section id="font" title={t('cmp.cat.font')} note={t('cmp.fontNote', { steps: cmp.steps.font.join(' ') })} ok={cmp.font.ok} off={cmp.font.off} few={fewOf(cmp.font)}>
               <NumRows rows={cmp.font.rows} kind="step" />
             </Section>
           )}
           {cmp.space.rows.length > 0 && (
-            <Section id="space" title={t('cmp.cat.space')} note={t('cmp.spaceNote', { u: dials.unit })} ok={cmp.space.ok} off={cmp.space.off}>
+            <Section id="space" title={t('cmp.cat.space')} note={t('cmp.spaceNote', { u: dials.unit })} ok={cmp.space.ok} off={cmp.space.off} few={fewOf(cmp.space)}>
               <NumRows rows={cmp.space.rows} kind="grid" />
             </Section>
           )}

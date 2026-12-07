@@ -83,6 +83,9 @@
   font-size: var(--fs-sm);
   line-height: 1.5;
 }
+.k-wk .k-cmp-head .k-cmp-spa {
+  color: var(--warn);
+}
 .k-wk .k-cmp-head small {
   color: var(--tx-98);
   font-size: var(--fs-xs);
@@ -121,6 +124,12 @@
 }
 .k-wk .k-cmp-tiles li.is-err b {
   color: var(--err);
+}
+
+.k-wk .k-cmp-tiles li.is-few b {
+  color: var(--tx-98);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 /* 동작 셋 */
@@ -206,6 +215,10 @@
 .k-wk .k-cmp-chip.is-warn {
   color: var(--warn);
   background: var(--warn-bg);
+}
+.k-wk .k-cmp-chip.is-few {
+  color: var(--tx-98);
+  background: var(--ink-1f);
 }
 .k-wk .k-cmp-sec > ul {
   display: grid;

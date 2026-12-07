@@ -91,7 +91,7 @@ describe('비교', () => {
   })
   test('전체 점수는 값이 있는 칸 비율의 평균, 값이 하나도 없으면 null', () => {
     expect(compareStyle(samples({}), d, '').score).toBeNull()
-    const c = compareStyle(samples({ radii: [d.radius], spacing: [8, 5] }), d, '')
+    const c = compareStyle(samples({ radii: [d.radius, d.radius, d.radius], spacing: [8, 8, 8, 8, 8, 8, 5, 5, 5, 5, 5, 5] }), d, '')
     // 모서리 100%, 간격 50%
     expect(c.score).toBe(75)
     expect(c.ok).toBe(2)
@@ -110,5 +110,39 @@ describe('고친 값 내보내기', () => {
     expect(f.css).toMatch(/--fix-color-e65014: var\(--[a-z0-9-]+\)/)
     expect(JSON.parse(f.json).version).toBe(1)
     expect(hexOf([1, 2, 3])).toBe('#010203')
+  })
+})
+
+describe('표본 부족과 모서리 0', () => {
+  const few = samples({
+    colors: [
+      { rgb: [255, 255, 255], weight: 100 },
+      { rgb: [17, 17, 17], weight: 10 },
+      { rgb: [0, 100, 255], weight: 5 },
+    ],
+    fonts: [{ px: 16, weight: 10 }, { px: 16, weight: 5 }],
+    radii: [0, 0],
+    spacing: [8, 16],
+  })
+  test('표본이 적은 칸은 비율은 내되 점수에서 뺀다', () => {
+    const c = compareStyle(few, d, '')
+    expect(c.font.enough).toBe(false)
+    expect(c.font.count).toBe(2)
+    expect(c.font.ratio).not.toBeNull()
+    expect(c.color.enough).toBe(true)
+    expect(c.score).toBe(Math.round(c.color.ratio! * 100))
+  })
+  test('모든 칸이 부족하면 점수가 없고 sparse', () => {
+    const c = compareStyle(samples({ fonts: [{ px: 16, weight: 3 }], spacing: [8] }), d, '')
+    expect(c.score).toBeNull()
+    expect(c.sparse).toBe(true)
+    expect(compareStyle(samples({}), d, '').sparse).toBe(false)
+  })
+  test('0 아닌 모서리가 있으면 0 의 비중은 1/4', () => {
+    const bad = compareStyle(samples({ radii: [0, 0, 0, 0, 0, 0, 0, 0, 13, 13] }), d, '')
+    // 예전: 0 이 80% 라 맞는 비율 80%. 지금: 0 비중 8*0.25=2 대 13 이 2 라 50%
+    expect(bad.radius.ratio).toBeCloseTo(0.5, 2)
+    const allZero = compareStyle(samples({ radii: [0, 0, 0] }), d, '')
+    expect(allZero.radius.ratio).toBe(1)
   })
 })

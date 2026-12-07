@@ -69,6 +69,19 @@ export function flatten(layers: Rgba[], base: [number, number, number]): [number
   return c
 }
 
+/** 바탕색: 조상으로 올라가며 첫 불투명 배경까지 합친다. 중간에 이미지, 그라데이션이 있으면(ignoreImage 가 아닐 때) 판단 불가 null */
+export function backdropColor(el: Element, style: (e: Element) => CSSStyleDeclaration, resolve: (css: string) => Rgba | null, canvas: [number, number, number] | null, ignoreImage = false): [number, number, number] | null {
+  const layers: Rgba[] = []
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    const cs = style(n)
+    if (!ignoreImage && cs.backgroundImage !== 'none') return null
+    const c = resolve(cs.backgroundColor)
+    if (c && c[3] >= 0.99) return flatten(layers, [c[0], c[1], c[2]])
+    if (c && c[3] > 0) layers.push(c)
+  }
+  return canvas ? flatten(layers, canvas) : null
+}
+
 /** 넘치는 요소 중 원인으로 볼 것: 부모는 폭 안에 있는데 자기는 벗어난 것 */
 export function overflowCulprits<T extends { rect: Rect; parentRight: number }>(items: T[], clientWidth: number, limit = 6): T[] {
   return items.filter((i) => i.rect[0] + i.rect[2] > clientWidth + 1 && i.parentRight <= clientWidth + 1).slice(0, limit)
@@ -123,18 +136,7 @@ export function auditDom(doc: Document, env: AuditEnv): AuditReport {
     return v === undefined ? null : Number(v)
   }
 
-  // 바탕색: 조상으로 올라가며 첫 불투명 배경까지. 중간에 이미지, 그라데이션이 있으면 판단 불가
-  const backdrop = (el: Element): [number, number, number] | null => {
-    const layers: Rgba[] = []
-    for (let n: Element | null = el; n; n = n.parentElement) {
-      const cs = style(n)
-      if (cs.backgroundImage !== 'none') return null
-      const c = env.resolve(cs.backgroundColor)
-      if (c && c[3] >= 0.99) return flatten(layers, [c[0], c[1], c[2]])
-      if (c && c[3] > 0) layers.push(c)
-    }
-    return env.canvas ? flatten(layers, env.canvas) : null
-  }
+  const backdrop = (el: Element) => backdropColor(el, style, env.resolve, env.canvas)
 
   const seenTarget = new Set<Element>()
   const rects: { el: Element; rect: Rect; parentRight: number }[] = []

@@ -7,7 +7,9 @@
 //   글자 크기 값이 내 글자 단계(TYPE_STEPS, 큰 숫자 단계는 내 크기 다이얼 배율)에 들어가면 맞음
 //   간격     값이 내 간격 단계(단위 x 1 2 3 4 6 8 12 16 24 32)에 들어가면 맞음(배수라도 단계에 없는 20·40 은 다름)
 // 한 칸의 비율 = 맞는 값의 비중 합 / 전체 비중 합(비중 MIN_SHARE 미만인 값은 줄과 계산에서 뺀다).
-// 전체 점수 = 값이 있는 칸들의 비율 평균(반올림). 맞음, 다름 개수는 줄 수.
+//   표본   칸마다 표본 수를 센다(색은 서로 다른 색 수, 나머지는 요소 값 개수). MIN_SAMPLES 미만인 칸은 비율은 내되 「표본 부족」으로 점수 평균에서 뺀다.
+//   모서리 0(각진 요소)은 0 아닌 값이 있으면 비중 ZERO_WEIGHT 만 센다(꽉 찬 띠가 많아 둥근 요소의 어긋남을 가리는 일을 막음).
+// 전체 점수 = 표본이 충분한 칸들의 비율 평균(반올림). 모든 칸이 부족하면 점수 없음(sparse). 맞음, 다름 개수는 줄 수.
 import { hexToOklch } from '../lint/vendor/src/tokens/color.ts'
 import { NUMBER_STEPS, TYPE_STEPS } from '../lint/vendor/src/tokens/engine.ts'
 import type { StyleSamples } from './read'
@@ -19,6 +21,10 @@ export const CLUSTER: ColorTol = { l: 0.015, c: 0.006, h: 0.006 }
 export const COLOR_TOL: ColorTol = { l: 0.02, c: 0.008, h: 0.008 }
 export const MIN_SHARE = 0.02
 export const MAX_ROWS = 8
+/** 칸마다 점수에 넣는 데 필요한 최소 표본 수 */
+export const MIN_SAMPLES: Record<'color' | 'radius' | 'font' | 'space', number> = { color: 3, radius: 3, font: 5, space: 5 }
+/** 0 아닌 모서리가 있을 때 0 의 비중 */
+export const ZERO_WEIGHT = 0.25
 
 export type CatKey = 'color' | 'radius' | 'font' | 'space'
 export const CATS: CatKey[] = ['color', 'radius', 'font', 'space']
@@ -46,14 +52,20 @@ export interface Cat<R> {
   ratio: number | null
   ok: number
   off: number
+  /** 표본 수와 기준. enough 가 false 면 점수 평균에서 빠진다 */
+  count: number
+  min: number
+  enough: boolean
 }
 export interface Compare {
   color: Cat<ColorRow>
   radius: Cat<NumRow>
   font: Cat<NumRow>
   space: Cat<NumRow>
-  /** 0..100, 값이 있는 칸이 없으면 null */
+  /** 0..100, 표본이 충분한 칸이 없으면 null */
   score: number | null
+  /** 값은 있으나 모든 칸이 표본 부족 */
+  sparse: boolean
   ok: number
   off: number
   steps: { radius: number[]; font: number[]; unit: number }
@@ -118,15 +130,15 @@ function groupNums(items: { v: number; w: number }[]): { value: number; w: numbe
   return [...m].map(([value, w]) => ({ value, w })).sort((a, b) => b.w - a.w || a.value - b.value)
 }
 
-function catOf<R extends { share: number; match: boolean }>(raw: { w: number; make: (share: number) => R }[]): Cat<R> {
+function catOf<R extends { share: number; match: boolean }>(raw: { w: number; make: (share: number) => R }[], count: number, min: number): Cat<R> {
   const total = raw.reduce((a, r) => a + r.w, 0)
   const kept = raw.filter((r) => total > 0 && r.w / total >= MIN_SHARE)
   const sum = kept.reduce((a, r) => a + r.w, 0)
   const rows = kept.map((r) => r.make(r.w / sum))
-  if (!rows.length) return { rows: [], ratio: null, ok: 0, off: 0 }
+  if (!rows.length) return { rows: [], ratio: null, ok: 0, off: 0, count, min, enough: false }
   const ratio = rows.reduce((a, r) => a + (r.match ? r.share : 0), 0)
   const ok = rows.filter((r) => r.match).length
-  return { rows, ratio, ok, off: rows.length - ok }
+  return { rows, ratio, ok, off: rows.length - ok, count, min, enough: count >= min }
 }
 
 export function radiusSteps(d: StyleDials): number[] {
@@ -140,8 +152,9 @@ export function fontSteps(d: StyleDials): number[] {
 
 export function compareStyle(samples: StyleSamples, d: StyleDials, accent: string): Compare {
   const pal = paletteOf(d, accent)
+  const clusters = clusterColors(samples.colors)
   const color = catOf(
-    clusterColors(samples.colors).map((c) => {
+    clusters.map((c) => {
       const hex = hexOf(c.rgb)
       const l = lab(hex)
       const near = (ps: typeof pal) => ps.reduce((a, p) => (dist(p.lab, l) < dist(a.lab, l) ? p : a), ps[0])
@@ -150,13 +163,19 @@ export function compareStyle(samples: StyleSamples, d: StyleDials, accent: strin
       const dd = dist(best.lab, l)
       return { w: c.weight, make: (share: number): ColorRow => ({ hex, share, match: fits.length > 0, token: best.token, tokenHex: best.hex, dist: dd, theme: best.theme }) }
     }),
+    clusters.length,
+    MIN_SAMPLES.color,
   )
   const rs = radiusSteps(d)
+  const radii = samples.radii.map((v) => (v >= 999 ? 999 : Math.round(v)))
+  const zeroW = radii.some((v) => v > 0) ? ZERO_WEIGHT : 1
   const radius = catOf(
-    groupNums(samples.radii.map((v) => ({ v: v >= 999 ? 999 : Math.round(v), w: 1 }))).map((g) => {
+    groupNums(radii.map((v) => ({ v, w: v === 0 ? zeroW : 1 }))).map((g) => {
       const snap = nearest(g.value, rs)
       return { w: g.w, make: (share: number): NumRow => ({ value: g.value, share, match: snap === g.value, snap }) }
     }),
+    radii.length,
+    MIN_SAMPLES.radius,
   )
   const fs = fontSteps(d)
   const font = catOf(
@@ -164,6 +183,8 @@ export function compareStyle(samples: StyleSamples, d: StyleDials, accent: strin
       const snap = nearest(g.value, fs)
       return { w: g.w, make: (share: number): NumRow => ({ value: g.value, share, match: snap === g.value, snap }) }
     }),
+    samples.fonts.length,
+    MIN_SAMPLES.font,
   )
   const u = d.unit
   const ss = spaceSteps(d)
@@ -172,14 +193,17 @@ export function compareStyle(samples: StyleSamples, d: StyleDials, accent: strin
       const snap = nearest(g.value, ss)
       return { w: g.w, make: (share: number): NumRow => ({ value: g.value, share, match: snap === g.value, snap }) }
     }),
+    samples.spacing.length,
+    MIN_SAMPLES.space,
   )
   const cats = [color, radius, font, space]
-  const have = cats.filter((c) => c.ratio !== null)
+  const have = cats.filter((c) => c.ratio !== null && c.enough)
   return {
     color,
     radius,
     font,
     space,
+    sparse: !have.length && cats.some((c) => c.ratio !== null),
     score: have.length ? Math.round((have.reduce((a, c) => a + c.ratio!, 0) / have.length) * 100) : null,
     ok: cats.reduce((a, c) => a + c.ok, 0),
     off: cats.reduce((a, c) => a + c.off, 0),

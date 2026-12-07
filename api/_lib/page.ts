@@ -4,6 +4,7 @@ import dns from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
+import { looksClientRendered } from './spa'
 
 export const MAX_BYTES = 2 * 1024 * 1024
 export const TIMEOUT_MS = 8000
@@ -206,7 +207,7 @@ function decode(body: Buffer, contentType: string): string {
 }
 
 /** 주소를 받아 걸러진 HTML 을 돌려준다. 이동은 직접 최대 세 번 따라가며 매번 다시 검사한다 */
-export async function fetchPage(raw: string, opts: PageOptions = {}): Promise<{ html: string; finalUrl: string; title: string }> {
+export async function fetchPage(raw: string, opts: PageOptions = {}): Promise<{ html: string; finalUrl: string; title: string; spa?: true }> {
   const deadline = Date.now() + TIMEOUT_MS
   let u = checkUrl(raw, opts)
   for (let hop = 0; ; hop++) {
@@ -221,7 +222,7 @@ export async function fetchPage(raw: string, opts: PageOptions = {}): Promise<{ 
       continue
     }
     const { html, title } = sanitizeHtml(decode(r.body, r.contentType), u.href)
-    return { html, finalUrl: u.href, title }
+    return { html, finalUrl: u.href, title, ...(looksClientRendered(html) ? { spa: true as const } : {}) }
   }
 }
 
@@ -352,7 +353,7 @@ type Res = { statusCode: number; setHeader(k: string, v: string): void; end(b: s
 
 const STATUS: Record<PageErrorCode, number> = { 'bad-url': 400, blocked: 403, timeout: 504, 'too-big': 413, 'not-html': 415, 'too-many-redirects': 502, 'http-error': 502, 'fetch-failed': 502 }
 
-/** GET ?url=... 한 번을 처리한다. 성공은 {html, finalUrl, title}, 실패는 {error: 코드} */
+/** GET ?url=... 한 번을 처리한다. 성공은 {html, finalUrl, title, spa?}, 실패는 {error: 코드} */
 export async function pageHandler(req: Req, res: Res, opts: PageOptions = {}): Promise<void> {
   const send = (status: number, body: unknown) => {
     res.statusCode = status
