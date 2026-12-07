@@ -96,6 +96,7 @@ export function Wk({ id }: { id: string }) {
   const [fix, setFix] = useState<{ fixed: number; text: string; busy: boolean }>({ fixed: 0, text: '', busy: true })
   const [editing, setEditing] = useState(false)
   const [tip, setTip] = useState(false)
+  const [mob, setMob] = useState<null | 'left' | 'right'>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [exTarget, setExTarget] = useState<Finding | null>(null)
@@ -583,8 +584,11 @@ export function Wk({ id }: { id: string }) {
   )
 
   return (
-    <div className={`kiln-app k-wk ${isUrl ? 'is-url' : ''}`}>
+    <div className={`kiln-app k-wk ${isUrl ? 'is-url' : ''} ${mob ? `is-m-${mob}` : ''}`}>
       <header className="k-top">
+        <button type="button" className="k-mbtn" aria-label={t('wk.mMenu')} aria-expanded={mob === 'left'} onClick={() => setMob(mob === 'left' ? null : 'left')}>
+          <Icon name="layers" />
+        </button>
         <Link to="/" className="k-brand">
           <BrandLogo />
           <span className="k-sr"> {t('wk.home')}</span>
@@ -667,9 +671,16 @@ export function Wk({ id }: { id: string }) {
           {failMsg}
         </p>
       )}
+      {mob && <button type="button" className="k-mscrim" aria-label={t('wk.mClose')} onClick={() => setMob(null)} />}
+      {mob && (
+        <button type="button" className="k-mclose" onClick={() => setMob(null)}>
+          <Icon name="close" />
+          {t('wk.mClose')}
+        </button>
+      )}
       <div className={`k-main ${isUrl ? 'is-cmp' : ''}`}>
         {composer && <TaskComposer rules={RULES.length} has={hasKey} onStart={startTask} onClose={() => (clearTaskDraft(), setComposer(false))} />}
-        <aside className="k-left">
+        <aside className="k-left" onClick={(e) => (e.target as HTMLElement).closest('.k-vitem') && setMob(null)}>
           <TaskRail tasks={tasks} selId={selTask ?? taskOfWork?.id ?? null} onOpen={openTask} onNew={() => setComposer(!composer)} />
           <Panel title={t('wk.versions')} icon="layers" count={versions.length} className="k-boards">
             <div className="k-pb">
@@ -873,8 +884,14 @@ export function Wk({ id }: { id: string }) {
         {pendingTask ? (
           <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} onKeys={goKeys} />
         ) : (
-        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
+      </div>
+      <div className="k-mdock">
+        <button type="button" className="k-mdock-b" aria-expanded={mob === 'right'} onClick={() => setMob('right')}>
+          <Icon name="checks" />
+          {t('wk.mPanel')} <span className="k-m">{open.length}</span>
+        </button>
       </div>
       <StatusBar
         right={
