@@ -21,6 +21,8 @@ export type StartInput =
 export interface StartRoute {
   to: string
   entry?: DeepEntry
+  /** 주소를 받지 못함. 프로젝트를 만들지 않았고, 부른 쪽이 입력칸 아래에 알린다 */
+  error?: string
 }
 
 const stripExt = (s: string) => s.replace(/\.[^.]+$/, '')
@@ -61,17 +63,18 @@ export function routeFor(i: StartInput, projectId: string, result?: { workId?: s
   }
 }
 
-/** 기본 스타일 프로젝트를 만들고 입력을 가져와 갈 곳을 돌려준다. 코드와 주소는 결과 화면으로, 그림은 가져오기 시트로 간다 */
+/** 입력을 가져와 갈 곳을 돌려준다. 주소는 먼저 받아 보고 성공했을 때만 프로젝트를 만든다(실패하면 error 만 돌려줌). 코드와 주소는 결과 화면으로, 그림은 가져오기 시트로 간다 */
 export async function startFromInput(i: StartInput): Promise<StartRoute> {
+  if (i.kind === 'url' && !parseFigmaUrl(i.url)) {
+    const r = await importFromUrl(i.url)
+    if (!r.ok) return { to: '/', error: r.error }
+    const p = await createProject(projectNameFor(i))
+    const w = await importInto(p.id, r.input)
+    return routeFor(i, p.id, { workId: w.id })
+  }
   const p = await createProject(projectNameFor(i))
   if (i.kind === 'code') {
     const w = await importInto(p.id, { lang: i.lang, code: i.code, name: i.name ? stripExt(i.name) : guessName(i.lang, i.code) || t('im.untitled') })
-    return routeFor(i, p.id, { workId: w.id })
-  }
-  if (i.kind === 'url' && !parseFigmaUrl(i.url)) {
-    const r = await importFromUrl(i.url)
-    if (!r.ok) return routeFor(i, p.id, { urlError: r.error })
-    const w = await importInto(p.id, r.input)
     return routeFor(i, p.id, { workId: w.id })
   }
   return routeFor(i, p.id)

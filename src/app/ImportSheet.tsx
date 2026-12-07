@@ -70,6 +70,7 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
   const [pick, setPick] = useState<Pick>(pickOf(prefill?.agents))
   const imgRef = useRef<HTMLInputElement>(null)
   const [imgRead, setImgRead] = useState<StyleRead | null>(null)
+  const [swatches, setSwatches] = useState<string[]>([])
   const [applying, setApplying] = useState(false)
   // AI 읽기는 저장된 진짜 키가 있을 때만 보인다(시험용 가짜 레인은 키가 없으므로 뺌)
   const [realKeys, setRealKeys] = useState<Partial<Record<Provider, string>>>({})
@@ -95,9 +96,15 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
   useEffect(() => {
     let dead = false
     setImgRead(null)
+    setSwatches([])
     setAiDone(false)
     setAiErr('')
-    if (image) readImageStyle(image).then((r) => !dead && setImgRead(r))
+    if (image)
+      readImageStyle(image).then((r) => {
+        if (dead) return
+        setImgRead(r?.read ?? null)
+        setSwatches(r?.swatches ?? [])
+      })
     return () => {
       dead = true
     }
@@ -259,7 +266,7 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
           <input className="k-input" aria-label={t('c.name')} value={name} placeholder={t('im.imgName')} onChange={(e) => setName(e.target.value)} />
         </label>
         <p className="k-hm-zip">{t('im.imgNote')}</p>
-        {imgRead && onApplyStyle && <StyleReadCard read={imgRead} source="image" busy={applying} onApply={applyStyle} onDismiss={() => setImgRead(null)} ai={visionProvider(realKeys) ? { onRead: aiRead, busy: aiBusy, error: aiErr, done: aiDone } : undefined} />}
+        {imgRead && onApplyStyle && <StyleReadCard read={imgRead} swatches={swatches} source="image" busy={applying} onApply={applyStyle} onDismiss={() => setImgRead(null)} ai={visionProvider(realKeys) ? { onRead: aiRead, busy: aiBusy, error: aiErr, done: aiDone } : undefined} />}
         {imgErr && (
           <p className="k-hm-zip is-err" role="alert">
             {imgErr === 'type' ? t('im.imgType') : imgErr === 'size' ? t('im.imgBig') : t('wk.actionFail')}
@@ -270,7 +277,7 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
             {error}
           </p>
         )}
-        {image && missing.length > 0 && <p className="k-hm-zip is-err">{t('tk.keyMissing', { who: whoOf(missing) })}</p>}
+        {image && missing.length > 0 && <p className="k-hm-zip">{t('tk.keyMissing', { who: whoOf(missing) })}</p>}
           </>
         ) : web ? (
           <>
@@ -392,7 +399,7 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
         <div className="k-modal-actions">
           <Button onClick={onClose}>{t('c.cancel')}</Button>
           {img ? (
-            <Button variant="primary" disabled={!image || busy} onClick={() => onImage({ ref: image, agents, name: name.trim() || t('im.imgName') })}>
+            <Button variant={missing.length ? undefined : 'primary'} disabled={!image || busy} onClick={() => onImage({ ref: image, agents, name: name.trim() || t('im.imgName') })}>
               {t('im.imgGo')}
             </Button>
           ) : web ? (

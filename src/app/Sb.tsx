@@ -2,11 +2,14 @@
 // 이전 사이드 프로젝트 스튜디오의 프로필 화면은 단계형이었으나 킬른 시안 결(어두운 도구형, 왼쪽 메뉴 + 가운데 편집 + 오른쪽 미리보기)에 맞춰 한 화면에 모았다.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLang, t } from '../i18n'
-import { Link } from '../router'
+import { Link, useLeaveGuard } from '../router'
 import { COLOR_PAIRS } from '../profile/pairs'
 import { PROFILE_LIMITS as L, profileOf, stripControl, validateProfile, type ProjectProfile, type StoryList } from '../profile/model'
 import { getProject, type Project } from '../store/db'
-import { saveProfile, stepsOf, styleOf } from '../store/projects'
+import { fixedCount, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
+import { saveDials, saveProfile, stepsOf, styleOf } from '../store/projects'
+import { restyleProject } from './restyle'
+import { StyleTab } from './Sy'
 import { PjRail } from './Pj'
 import { Icon } from './icons'
 import { Dot, Panel, StatusBar, StatusItem, StatusSep } from './kit'
@@ -48,6 +51,8 @@ export function Sb({ id }: { id: string }) {
   const [p, setP] = useState<ProjectProfile | null>(null)
   const [save, setSave] = useState<Save>('idle')
   const [error, setError] = useState('')
+  const [draftDials, setDraftDials] = useState<StyleDials | null>(null)
+  const [dialSaving, setDialSaving] = useState(false)
   const latest = useRef<{ project: Project | null; p: ProjectProfile | null; dirty: boolean }>({ project: null, p: null, dirty: false })
 
   useEffect(() => {
@@ -100,6 +105,26 @@ export function Sb({ id }: { id: string }) {
 
   const style = useMemo(() => styleOf(project && p ? { ...project, profile: p } : undefined), [project, p])
   const steps = useMemo(() => stepsOf(style.tokensCss), [style])
+  const accent = p ? p.accent : ''
+  const dials = draftDials ?? style.dials
+  const edited = !sameDials(dials, style.dials)
+  useLeaveGuard(edited, t('sy.leaveUnsaved'))
+  const previewCss = edited ? tokensCssOf(dials, accent) : style.tokensCss
+  const saveStyleDials = async () => {
+    if (!project || !draftDials) return
+    setDialSaving(true)
+    try {
+      const next = await saveDials(project, draftDials)
+      await restyleProject(next)
+      setProject(next)
+      setDraftDials(null)
+    } catch (e) {
+      setSave('error')
+      setError(e instanceof Error ? e.message : t('sb.saveFail'))
+    } finally {
+      setDialSaving(false)
+    }
+  }
 
   if (missing) {
     return (
@@ -146,6 +171,12 @@ export function Sb({ id }: { id: string }) {
                 {error}
               </p>
             )}
+            <p className="k-note k-sb-lead">{t('sb.dialLead')}</p>
+            <div className="k-sb-dials">
+              <StyleTab dials={dials} onChange={setDraftDials} accent={accent} edited={edited} saving={dialSaving} onReset={() => setDraftDials(null)} onSave={saveStyleDials} score={null} fixed={fixedCount(dials, accent)} noScore />
+            </div>
+            <details className="k-sb-biz">
+              <summary>{t('sb.bizTitle')}</summary>
             <p className="k-note k-sb-lead">{t('sb.lead')}</p>
 
             <div className="k-sec k-hm-sec">
@@ -261,6 +292,7 @@ export function Sb({ id }: { id: string }) {
                 </label>
               ))}
             </div>
+            </details>
           </div>
         </main>
 
@@ -270,7 +302,7 @@ export function Sb({ id }: { id: string }) {
             <span className="k-pj-rhs">{style.name}</span>
           </div>
           <Panel title={t('sb.drawn')} icon="eye" className="k-hm-card2">
-            <iframe className="k-sb-frame" title={t('sb.previewTitle')} sandbox="" srcDoc={sampleDoc(style.tokensCss, p)} />
+            <iframe className="k-sb-frame" title={t('sb.previewTitle')} sandbox="" srcDoc={sampleDoc(previewCss, p)} />
           </Panel>
           <Panel title={t('pj.csp')} icon="sliders" className="k-hm-card2">
             <div className="k-pj-sw2" aria-label={t('pj.color')}>

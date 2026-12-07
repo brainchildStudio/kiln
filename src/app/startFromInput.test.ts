@@ -50,11 +50,18 @@ describe('startFromInput', () => {
     expect(await startFromInput({ kind: 'url', url: 'https://x.dev/p' })).toEqual({ to: '/w/w1' })
     expect(createProject).toHaveBeenCalledWith('x.dev')
   })
-  it('주소 가져오기가 실패하면 가져오지 않고 오류를 들고 첫 화면으로', async () => {
+  it('주소 가져오기가 실패하면 프로젝트를 만들지 않고 오류만 돌려준다', async () => {
     importFromUrl.mockResolvedValue({ ok: false, error: 'boom' })
     const r = await startFromInput({ kind: 'url', url: 'https://x.dev/' })
+    expect(createProject).not.toHaveBeenCalled()
     expect(importInto).not.toHaveBeenCalled()
-    expect(r).toEqual({ to: '/p/p1', entry: { kind: 'url', url: 'https://x.dev/', error: 'boom' } })
+    expect(r).toEqual({ to: '/', error: 'boom' })
+  })
+  it('Figma 주소는 가져오지 않고 프로젝트를 만들어 Figma 시트로', async () => {
+    const fig = 'https://www.figma.com/design/AbC123/Login?node-id=12-34'
+    const r = await startFromInput({ kind: 'url', url: fig })
+    expect(importFromUrl).not.toHaveBeenCalled()
+    expect(r).toEqual({ to: '/p/p1', entry: { kind: 'figma', url: fig } })
   })
   it('그림과 스타일은 가져오기 없이 프로젝트만 만든다', async () => {
     expect((await startFromInput({ kind: 'style' })).to).toBe('/p/p1/style')

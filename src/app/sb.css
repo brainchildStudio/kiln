@@ -173,3 +173,34 @@
   background: var(--line-05);
   color: var(--tx-98);
 }
+
+.k-sb-dials .k-rbody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+}
+.k-sb-dials .k-rbody > * {
+  flex: none;
+}
+.k-sb-biz {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+.k-sb-biz > summary {
+  cursor: pointer;
+  color: var(--tx-98);
+  font-size: var(--fs-sm);
+  padding: 6px 0;
+}
+.k-sb-biz[open] > summary {
+  margin-bottom: 8px;
+}
+.k-sb-dials .k-sy-foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--ink-14);
+  border-radius: var(--r-l);
+}

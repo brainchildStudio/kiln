@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
-import { Link, navigate } from '../router'
+import { Link, navigate, useLeaveGuard } from '../router'
 import { analyzeCode, autofixCode } from '../lint/client'
 import type { Finding } from '../lint/analyze'
 import { sourceName, ZIP_NAME, buildZip, checkerCommitOf } from '../fire/bundle'
@@ -152,6 +152,7 @@ export function Wk({ id }: { id: string }) {
   const accent = profileOf(project ?? undefined).accent
   const dials = draftDials ?? style.dials
   const edited = !sameDials(dials, style.dials)
+  useLeaveGuard(edited, t('sy.leaveUnsaved'))
   const previewCss = edited ? tokensCssOf(dials, accent) : style.tokensCss
   const dialKey = JSON.stringify(dials)
   const liveA = useAnalysis(cur, lintConfigOf(dials, accent), dialKey, edited)
@@ -536,6 +537,7 @@ export function Wk({ id }: { id: string }) {
   const parsed = parse?.id === cur.id
   const fireOk = canFire(cur) && parsed && !parse.err && !edited
   const step = fired ? 3 : cur.id === original?.id ? 0 : fireOk ? 2 : 1
+  const fireWhy = edited ? t('sy.fireHold') : open.length > 0 ? t('wk.fireWhy', { n: open.length }) : parse?.err ? t('wk.parseFail') : t('wk.checking')
   const count = (v: Version | undefined) => {
     const o = v ? openFindings(v) : []
     const must = o.filter((f) => f.severity === 'error').length
@@ -635,6 +637,12 @@ export function Wk({ id }: { id: string }) {
             <span>
               {t('wk.issues')} <b className="k-m">{open.length}</b>
             </span>
+            {/* 예외로 둔 것이 있으면 점수가 그만큼 후해졌다는 걸 같이 보인다 */}
+            {(liveCur ?? cur).exceptions.length > 0 && (
+              <span title={t('wk.exceptedTip')}>
+                {t('wk.excepted')} <b className="k-m">{(liveCur ?? cur).exceptions.length}</b>
+              </span>
+            )}
             <span>
               <Dot sev="err" />
               <b className="k-m">{errors}</b>
@@ -643,10 +651,14 @@ export function Wk({ id }: { id: string }) {
             </span>
           </div>
           <span className="k-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
-            <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)}>
+            <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)} title={!fireOk && !fired ? fireWhy : undefined} aria-describedby={!fireOk && !fired ? 'k-fire-why' : undefined}>
               {fired ? t('wk.fired') : t('hm.step3')}
             </Button>
-            {tip && !fireOk && !fired && <span className="k-tip">{edited ? t('sy.fireHold') : open.length > 0 ? t('wk.left', { n: open.length }) : parse?.err ? t('wk.parseFail') : t('wk.checking')}</span>}
+            {!fireOk && !fired && (
+              <span id="k-fire-why" className={tip ? 'k-tip' : 'k-sr'}>
+                {fireWhy}
+              </span>
+            )}
           </span>
         </div>
       </header>

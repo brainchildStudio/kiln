@@ -14,8 +14,16 @@ const load = (src: string) =>
     im.src = src
   })
 
+export interface ImageRead {
+  read: StyleRead
+  /** 그림에서 가장 많이 쓰인 색(#rrggbb), 많은 순 */
+  swatches: string[]
+}
+
+const hex = ([r, g, b]: [number, number, number]) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`
+
 /** data URL 그림을 작게 줄여 색 군집으로 읽는다. 읽지 못하면 null */
-export async function readImageStyle(dataUrl: string): Promise<StyleRead | null> {
+export async function readImageStyle(dataUrl: string): Promise<ImageRead | null> {
   try {
     const im = await load(dataUrl)
     const k = Math.min(1, SIDE / Math.max(im.naturalWidth, im.naturalHeight))
@@ -28,7 +36,7 @@ export async function readImageStyle(dataUrl: string): Promise<StyleRead | null>
     if (!g) return null
     g.drawImage(im, 0, 0, w, h)
     const colors = clusterPixels(g.getImageData(0, 0, w, h).data)
-    return readStyle({ ...emptySamples(), colors }, { maxConfidence: 'medium' })
+    return { read: readStyle({ ...emptySamples(), colors }, { maxConfidence: 'medium' }), swatches: colors.slice(0, 6).map((c) => hex(c.rgb)) }
   } catch {
     return null
   }

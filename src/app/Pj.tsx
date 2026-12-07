@@ -447,7 +447,7 @@ export function Pj({ id }: { id: string }) {
       </StatusBar>
 
       {dragging && <DropOverlay />}
-      {sheet && <ImportSheet initial={sheetSrc} prefill={prefill} has={hasKey} onApplyStyle={applyRead} busy={busy} error={imgFail} onClose={() => (clearTaskDraft(), setSheet(false), setPrefill(undefined), setImgFail(''))} onImport={doImport} onImage={startImage} />}
+      {sheet && <ImportSheet initial={sheetSrc} prefill={prefill} has={hasKey} onApplyStyle={async (o) => (await applyRead(o), navigate(`/p/${p.id}/style`))} busy={busy} error={imgFail} onClose={() => (clearTaskDraft(), setSheet(false), setPrefill(undefined), setImgFail(''))} onImport={doImport} onImage={startImage} />}
       {renP && (
         <div className="k-scrim">
           <form

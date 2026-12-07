@@ -224,6 +224,9 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
                 {t('pn.autofix', { n: fix.fixed })}
               </Button>
             </>
+          ) : open.length > 0 ? (
+            // 자동으로 고칠 게 없는데 남은 것이 있으면, 굽기까지 갈 다음 행동을 알려 준다
+            <span className="k-rnext">{t('pn.nextSteps', { n: open.length })}</span>
           ) : (
             <span>{t('pn.noAutofix')}</span>
           )}

@@ -20,6 +20,8 @@ export interface StyleTabProps {
   score: { score: number; must: number; review: number; dMust: number; dReview: number } | null
   /** 엔진이 대비를 맞추려고 고친 토큰 수 */
   fixed: number
+  /** 점수 요약을 감춘다(시안이 없는 스타일 화면) */
+  noScore?: boolean
 }
 
 const Delta = ({ n }: { n: number }) => <span className={`k-sy-d ${n > 0 ? 'is-up' : n < 0 ? 'is-dn' : ''}`}>{n > 0 ? `+${n}` : n}</span>
@@ -37,7 +39,7 @@ function Dial({ id, name, tag, value, min, max, onChange, label }: { id: string;
   )
 }
 
-export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onSave, score, fixed }: StyleTabProps) {
+export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onSave, score, fixed, noScore }: StyleTabProps) {
   const [kind, setKind] = useState<ExportKind>('css')
   const [copied, setCopied] = useState(false)
   const timer = useRef<number>(0)
@@ -72,7 +74,7 @@ export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onS
   return (
     <>
       <div className="k-rbody k-sy">
-        <div className="k-sy-sum" data-testid="sy-score">
+        {!noScore && <div className="k-sy-sum" data-testid="sy-score">
           {score ? (
             <>
               <span className={`k-sy-big k-m is-${sevOfScore(score.score)}`}>{score.score}</span>
@@ -100,7 +102,7 @@ export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onS
           ) : (
             <span className="k-sy-of">{t('wk.checking')}</span>
           )}
-        </div>
+        </div>}
 
         <Dial id="hue" name={t('sy.hue')} tag="accent.hue" min={R.hue[0]} max={R.hue[1]} value={dials.hue} onChange={(hue) => set({ hue })} label={`${dials.hue}°`} />
         <Dial id="radius" name={t('sy.radius')} tag="radius" min={R.radius[0]} max={R.radius[1]} value={dials.radius} onChange={(radius) => set({ radius })} label={`${dials.radius}px`} />

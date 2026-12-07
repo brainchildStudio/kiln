@@ -1261,3 +1261,4 @@
   z-index: 5;
   width: min(340px, calc(100% - 24px));
 }
+.k-wk .k-rfoot .k-rnext{white-space:normal;line-height:1.45;color:var(--tx-98);font-size:var(--fs-xs)}

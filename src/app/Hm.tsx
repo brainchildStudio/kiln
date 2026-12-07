@@ -36,6 +36,11 @@ const Arrow = () => (
   </svg>
 )
 
+const badImage = (f: File) => {
+  const p = imageProblem(f)
+  return p === 'size' ? t('home.imgBig') : p ? t('home.imgBad') : ''
+}
+
 const pinsOf = (r: Row) => r.works.reduce((n, w) => n + (curOf(w, r.vs)?.violations.length ?? 0), 0)
 
 export function Hm() {
@@ -67,6 +72,10 @@ export function Hm() {
   const start = (i: StartInput) =>
     run(async () => {
       const r = await startFromInput(i)
+      if (r.error) {
+        setBusy(false)
+        return setNotice(r.error)
+      }
       navigate(r.to, false, r.entry ? { entry: r.entry } : {})
     })
 
@@ -74,7 +83,8 @@ export function Hm() {
   const onPasted = async (p: Exclude<Pasted, null>, files: File[]) => {
     if (p.kind === 'code') return start({ kind: 'code', lang: p.lang, code: p.code })
     const f = files[p.index]
-    if (imageProblem(f)) return setNotice(t('home.imgBad'))
+    const bad = badImage(f)
+    if (bad) return setNotice(bad)
     start({ kind: 'image', image: await readDataUrl(f), name: f.name })
   }
   usePasteImport(!busy, onPasted)
@@ -90,7 +100,8 @@ export function Hm() {
     if (!d) return setNotice(t('home.fileBad'))
     if (d.kind === 'big') return setNotice(t('dnd.big'))
     if (d.kind === 'image') {
-      if (imageProblem(f)) return setNotice(t('home.imgBad'))
+      const bad = badImage(f)
+      if (bad) return setNotice(bad)
       setImage(await readDataUrl(f))
       setImageName(f.name)
       return setNotice('')
@@ -113,7 +124,7 @@ export function Hm() {
       return url ? start({ kind: 'url', url }) : setNotice(t('im.urlErr.bad-url'))
     }
     if (image) return start({ kind: 'image', image, name: imageName })
-    if (!text.trim()) return setNotice(t('home.empty'))
+    if (!text.trim()) return setNotice(t('home.emptyScreen'))
     if (isDesignMd(text)) return start({ kind: 'design', text })
     if (!looksLikeCode(text)) return setNotice(t('home.notCode'))
     start({ kind: 'code', lang: detectLang(text) ?? 'react', code: text })
@@ -125,7 +136,8 @@ export function Hm() {
     if (p?.kind !== 'image') return
     e.preventDefault()
     const f = files[p.index]
-    if (imageProblem(f)) return setNotice(t('home.imgBad'))
+    const bad = badImage(f)
+    if (bad) return setNotice(bad)
     setImage(await readDataUrl(f))
     setImageName(f.name)
     setNotice('')
