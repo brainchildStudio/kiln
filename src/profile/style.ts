@@ -138,5 +138,87 @@ export function exportsOf(d: StyleDials, accent: string): Record<ExportKind, str
   const r = resolve(d, accent)
   for (const k of Object.keys(json.space)) json.space[k].$value = r.light[`--space-${k}`]
   json.$extensions.dials = { ...json.$extensions.dials, unit: d.unit, fix: d.fix }
-  return { md, css: tokensCssOf(d, accent), json: JSON.stringify(json, null, 2) + '\n' }
+  return { md: designFrontmatter(d, r.light) + md, css: tokensCssOf(d, accent), json: JSON.stringify(json, null, 2) + '\n' }
+}
+
+/** DESIGN.md 머리말(Google Stitch 꼴의 YAML 토큰). 이 꼴을 읽는 다른 AI 도구와 킬른의 DESIGN.md 가져오기가 같은 값을 읽는다 */
+export function designFrontmatter(d: StyleDials, v: Record<string, string>): string {
+  const q = (s: string) => `"${s.replace(/"/g, "'")}"`
+  const colors: [string, string][] = [
+    ['primary', '--accent-default'],
+    ['on-primary', '--accent-on'],
+    ['accent', '--accent-500'],
+    ['accent-text', '--accent-text'],
+    ['accent-soft', '--accent-soft'],
+    ['canvas', '--surface-canvas'],
+    ['surface', '--surface-raised'],
+    ['surface-sunken', '--surface-sunken'],
+    ['ink', '--text-default'],
+    ['ink-muted', '--text-muted'],
+    ['ink-subtle', '--text-subtle'],
+    ['hairline', '--line-default'],
+    ['hairline-strong', '--line-strong'],
+    ['positive', '--status-positive'],
+    ['negative', '--status-negative'],
+    ['warning', '--status-warning'],
+  ]
+  const type: [string, string, number][] = [
+    ['display', '--text-3xl', 700],
+    ['heading-lg', '--text-2xl', 700],
+    ['heading-md', '--text-xl', 600],
+    ['lead', '--text-lg', 500],
+    ['body', '--text-base', 400],
+    ['body-sm', '--text-sm', 400],
+    ['caption', '--text-xs', 400],
+  ]
+  const rounded: [string, string][] = [
+    ['xs', '--radius-1'],
+    ['sm', '--radius-2'],
+    ['md', '--radius-3'],
+    ['lg', '--radius-4'],
+  ]
+  const spacing = ['xxs', 'xs', 'sm', 'md', 'lg', 'xl', 'xxl', 'section'].map((k, i): [string, string] => [k, `--space-${i + 1}`])
+  const font = v['--font-body'] ?? 'system-ui, sans-serif'
+  const lines = [
+    '---',
+    'version: alpha',
+    'name: kiln-style',
+    `description: ${q(`Kiln style. Accent hue ${d.hue}, corner radius ${d.radius}px, type scale ${d.scale}%, spacing unit ${d.unit}px. Use only these tokens.`)}`,
+    '',
+    'colors:',
+    ...colors.filter(([, t]) => /^#[0-9a-f]{6}$/i.test(v[t] ?? '')).map(([k, t]) => `  ${k}: ${q(v[t])}`),
+    '',
+    'typography:',
+    ...type.flatMap(([k, t, w]) => [`  ${k}:`, `    fontFamily: ${q(font)}`, `    fontSize: ${v[t]}`, `    fontWeight: ${w}`]),
+    '',
+    'rounded:',
+    '  none: 0px',
+    ...rounded.map(([k, t]) => `  ${k}: ${v[t]}`),
+    '  full: 9999px',
+    '',
+    'spacing:',
+    ...spacing.filter(([, t]) => v[t]).map(([k, t]) => `  ${k}: ${v[t]}`),
+    '',
+    'components:',
+    '  button-primary:',
+    '    backgroundColor: "{colors.primary}"',
+    '    textColor: "{colors.on-primary}"',
+    '    typography: "{typography.body}"',
+    '    rounded: "{rounded.sm}"',
+    '  card:',
+    '    backgroundColor: "{colors.surface}"',
+    '    textColor: "{colors.ink}"',
+    '    rounded: "{rounded.lg}"',
+    '  input:',
+    '    backgroundColor: "{colors.canvas}"',
+    '    textColor: "{colors.ink}"',
+    '    rounded: "{rounded.sm}"',
+    '  badge:',
+    '    backgroundColor: "{colors.accent-soft}"',
+    '    textColor: "{colors.accent-text}"',
+    '    rounded: "{rounded.full}"',
+    '---',
+    '',
+  ]
+  return lines.join('\n')
 }
