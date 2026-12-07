@@ -1,6 +1,7 @@
 // 스타일 자동 읽기: 측정값(색, 모서리, 글자 크기, 간격)에서 다이얼 넷(hue, radius, scale, unit)을 추정한다.
 // 순수 함수만 둔다. 측정은 미리보기 런타임(코드)이나 픽셀 군집(그림)이 맡고, 여기는 값만 받는다.
 import { DIAL_RANGE, type StyleOverrides } from './style'
+import { hexToOklch } from '../lint/vendor/src/tokens/color.ts'
 
 export type Confidence = 'high' | 'medium' | 'low'
 export type ReadKey = 'hue' | 'radius' | 'scale' | 'unit'
@@ -71,11 +72,15 @@ const SAT_MIN = 0.28
 const LIGHT_MIN = 0.1
 const LIGHT_MAX = 0.92
 
+const hx = (n: number) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0')
+const oklchHue = ([r, g, b]: [number, number, number]) => hexToOklch(`#${hx(r)}${hx(g)}${hx(b)}`).h
+
 function readHue(colors: ColorSample[], max: Confidence): Part {
   const pts = colors
     .map((c) => ({ c, hsl: toHsl(c.rgb) }))
     .filter(({ hsl: [, s, l], c }) => c.weight > 0 && s >= SAT_MIN && l >= LIGHT_MIN && l <= LIGHT_MAX)
-    .map(({ c, hsl: [h, s] }) => ({ h, w: c.weight * s }))
+    // 거르기는 HSL 채도·밝기로 하고, 각도는 다이얼과 같은 OKLCH 색상각으로 잰다(HSL 각도는 최대 30도 넘게 어긋남)
+    .map(({ c, hsl: [, s] }) => ({ h: oklchHue(c.rgb), w: c.weight * s }))
   const total = pts.reduce((a, p) => a + p.w, 0)
   if (!total) return { evidence: { code: 'hue.none', vars: {} }, confidence: 'low' }
   // 30도 폭 칸에 모아 가장 무거운 곳(양옆 칸 포함)을 고르고, 그 둘레의 가중 평균을 색상각으로 삼는다

@@ -20,7 +20,7 @@ describe('readStyle', () => {
     colors: [
       { rgb: [255, 255, 255], weight: 5000 },
       { rgb: [20, 20, 20], weight: 600 },
-      { rgb: [79, 70, 229], weight: 900 }, // 남보라, 색상각 약 243
+      { rgb: [79, 70, 229], weight: 900 }, // 남보라, OKLCH 색상각 약 277(HSL 로는 243)
       { rgb: [99, 102, 241], weight: 300 },
     ],
     radii: [...rep(12, 9), 8, 8, 0, 0, 9999],
@@ -30,8 +30,9 @@ describe('readStyle', () => {
   const r = readStyle(page)
 
   test('색상각은 채도 높은 색을 면적으로 가중해 고른다', () => {
-    expect(r.overrides.hue).toBeGreaterThan(235)
-    expect(r.overrides.hue).toBeLessThan(250)
+    // 다이얼과 같은 OKLCH 색상각
+    expect(r.overrides.hue).toBeGreaterThan(270)
+    expect(r.overrides.hue).toBeLessThan(285)
     expect(r.confidence.hue).toBe('high')
     expect(r.evidence.hue?.code).toBe('hue.found')
   })
@@ -119,6 +120,7 @@ describe('clusterPixels', () => {
   test('군집에서 읽은 색상각', () => {
     const colors = clusterPixels(fill([...Array(60).fill([250, 250, 250]), ...Array(40).fill([220, 38, 38])]))
     const r = readStyle({ ...emptySamples(), colors }, { maxConfidence: 'medium' })
-    expect(r.overrides.hue).toBe(0)
+    // 빨강 #dc2626 의 OKLCH 색상각
+    expect(Math.abs((r.overrides.hue ?? 0) - 27)).toBeLessThanOrEqual(2)
   })
 })
