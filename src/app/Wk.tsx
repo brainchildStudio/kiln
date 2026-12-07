@@ -68,7 +68,12 @@ function CvdDefs() {
   )
 }
 const GAP = 40
-const STEPS = () => [t('hm.step1'), t('hm.step2'), t('hm.step3')]
+const STEPS = () => [
+  [t('hm.step1'), t('hm.step1.body')],
+  [t('hm.step2'), t('hm.step2.body')],
+  [t('hm.stepFix'), t('hm.stepFix.body')],
+  [t('hm.step3'), t('hm.step3.body')],
+]
 const ICON: Record<Version['source'], IconName> = { original: 'clip', autofix: 'wand', 'lane:claude': 'spark', 'lane:gpt': 'spark', manual: 'code', fired: 'flame', image: 'eye', site: 'search' }
 
 const depthOf = (v: Version, byId: Map<string, Version>) => {
@@ -595,7 +600,8 @@ export function Wk({ id }: { id: string }) {
   const fired = cur.source === 'fired'
   const parsed = parse?.id === cur.id
   const fireOk = canFire(cur) && parsed && !parse.err && !edited
-  const step = fired ? 3 : cur.id === original?.id ? 0 : fireOk ? 2 : 1
+  // 원본을 보는 중이면 가져오기는 끝나고 점검 중, 고친 판이면 고치기, 굽기 가능하면 굽기
+  const step = fired ? 4 : cur.id === original?.id ? 1 : fireOk ? 3 : 2
   const fireWhy = edited ? t('sy.fireHold') : open.length > 0 ? t('wk.fireWhy', { n: open.length }) : parse?.err ? t('wk.parseFail') : t('wk.checking')
   const count = (v: Version | undefined) => {
     const o = v ? openFindings(v) : []
@@ -674,8 +680,8 @@ export function Wk({ id }: { id: string }) {
         )}
         <i className="k-topsep">/</i>
         <ol className="k-steps" aria-label={t('wk.steps')}>
-          {STEPS().map((s, i) => (
-            <li key={s} title={t(`hm.step${i + 1}.body` as 'hm.step1.body')} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
+          {STEPS().map(([s, body], i) => (
+            <li key={s} title={body} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 3) ? 'is-now' : ''}`}>
               <i>{i + 1}</i>
               {s}
             </li>

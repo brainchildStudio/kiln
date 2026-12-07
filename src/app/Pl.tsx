@@ -365,6 +365,11 @@ export function Pl() {
                 </li>
                 <li>
                   <i className="k-m">3</i>
+                  <b>{t('hm.stepFix')}</b>
+                  <span>{t('hm.stepFix.body')}</span>
+                </li>
+                <li>
+                  <i className="k-m">4</i>
                   <b>{t('hm.step3')}</b>
                   <span>{t('hm.step3.body')}</span>
                 </li>

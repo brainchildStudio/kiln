@@ -336,7 +336,7 @@ export function Pj({ id }: { id: string }) {
                           {t('hm.baked')}
                         </span>
                       ) : (
-                        <span className="k-pj-chip">{t('hm.step2')}</span>
+                        <span className="k-pj-chip">{t('hm.stepFix')}</span>
                       )}
                       {cur && (
                         <span className={`k-pj-p is-${sevOfScore(cur.score)} k-m`} title={t('pj.issues', { n: openFindings(cur).length })}>
