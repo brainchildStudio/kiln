@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { looksClientRendered } from '../../api/_lib/spa.ts'
 import { t } from '../i18n'
 import { CATS, compareStyle, fixesOf, pct, type CatKey, type Compare, type ColorRow, type NumRow } from '../profile/compare'
+import { tokenLabel } from '../profile/tokenName'
 import { READ_KEYS, readStyle, type StyleSamples } from '../profile/read'
 import type { StyleDials, StyleOverrides } from '../profile/style'
 import type { AuditItem, AuditReport } from '../preview/measure'
@@ -118,7 +119,7 @@ function ColorRows({ rows }: { rows: ColorRow[] }) {
           <span className="k-cmp-mine">
             <Sw hex={r.tokenHex} />
             <span className="k-cmp-txt">
-              <b>{r.token}</b>
+              <b title={r.token}>{tokenLabel(r.token)}</b>
               <small className="k-m">
                 {r.match ? '' : '→ '}
                 {r.tokenHex}

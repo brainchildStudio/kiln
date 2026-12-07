@@ -407,8 +407,7 @@
     padding: 4px 8px 8px;
   }
   .k-wk.is-url .k-left,
-  .k-wk.is-url .k-steps,
-  .k-wk.is-url .k-badge {
+  .k-wk.is-url .k-steps {
     display: none;
   }
   .k-wk.is-url .k-canvas {
