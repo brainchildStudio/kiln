@@ -5,6 +5,7 @@ import type { DeepEntry } from './deeplink'
 import { importInto } from './example'
 import { importFromUrl } from './urlImport'
 import { parseFigmaUrl } from '../figma/rest'
+import { readDesignMd } from '../profile/designMd'
 
 /** 입력 하나로 시작하는 길. 홈의 붙여넣기 상자와 주소줄 시작(deeplink)이 같이 쓴다 */
 export type StartInput =
@@ -13,6 +14,8 @@ export type StartInput =
   | { kind: 'image'; image: string; name?: string }
   | { kind: 'paste' }
   | { kind: 'style' }
+  /** DESIGN.md 글. 프로젝트를 만들고 읽은 스타일 카드를 띄운다 */
+  | { kind: 'design'; text: string }
 
 /** 시작한 뒤 갈 곳. entry 는 프로젝트 첫 화면이 가져오기 시트를 어떻게 열지 */
 export interface StartRoute {
@@ -32,6 +35,7 @@ export function projectNameFor(i: StartInput): string {
       return ''
     }
   }
+  if (i.kind === 'design') return readDesignMd(i.text)?.name.replace(/[-_ ]?design[-_ ]?analysis$/i, '').trim() ?? ''
   if ((i.kind === 'code' || i.kind === 'image') && i.name) return stripExt(i.name).trim()
   return ''
 }
@@ -42,6 +46,8 @@ export function routeFor(i: StartInput, projectId: string, result?: { workId?: s
   switch (i.kind) {
     case 'style':
       return { to: `${home}/style` }
+    case 'design':
+      return { to: home, entry: { kind: 'design', text: i.text } }
     case 'paste':
       return { to: home, entry: { kind: 'paste' } }
     case 'image':

@@ -16,6 +16,9 @@ import { fakeLanes, fixWith, makeWith } from './taskLanes'
 import { clearTaskDraft, loadTaskDraft, saveTaskDraft, type TaskDraft } from './Tk'
 import { imageProblem, readDataUrl } from './image'
 import type { DeepEntry } from './deeplink'
+import { StyleReadCard } from './StyleReadCard'
+import { readDesignMd } from '../profile/designMd'
+import { readStyle, type StyleRead } from '../profile/read'
 import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import type { StyleOverrides } from '../profile/style'
@@ -87,7 +90,14 @@ export function Pj({ id }: { id: string }) {
     if (e) window.history.replaceState({}, '')
     return e
   })
-  const [sheet, setSheet] = useState(!!draft || !!entry)
+  const [sheet, setSheet] = useState(!!draft || (!!entry && entry.kind !== 'design'))
+  // DESIGN.md 로 시작했으면 읽은 스타일 카드를 띄운다(적용은 사용자가)
+  const [design, setDesign] = useState<{ read: StyleRead; kind: 'yaml' | 'prose' } | null>(() => {
+    if (entry?.kind !== 'design') return null
+    const r = readDesignMd(entry.text)
+    return r ? { read: readStyle(r.samples, r.kind === 'prose' ? { maxConfidence: 'medium' } : {}), kind: r.kind } : null
+  })
+  const [designBusy, setDesignBusy] = useState(false)
   const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : entry?.kind === 'url' ? { url: entry.url, urlError: entry.error } : entry?.kind === 'image' ? { image: entry.image } : entry?.kind === 'figma' && entry.url ? { figmaUrl: entry.url } : undefined)
   const [sheetSrc, setSheetSrc] = useState<'code' | 'image' | 'url' | 'figma'>(entry?.kind === 'url' ? 'url' : entry?.kind === 'figma' ? 'figma' : entry?.kind === 'paste' || entry?.kind === 'image' ? 'image' : 'code')
   const [imgTask, setImgTask] = useState<string | null>(null)
@@ -218,6 +228,23 @@ export function Pj({ id }: { id: string }) {
         <PjRail p={p} active="overview" />
 
         <main className="k-panel k-hm-center">
+          {design && (
+            <StyleReadCard
+              read={design.read}
+              source={design.kind === 'yaml' ? 'design' : 'design-prose'}
+              busy={designBusy}
+              onApply={async () => {
+                setDesignBusy(true)
+                try {
+                  await applyRead(design.read.overrides)
+                  setDesign(null)
+                } finally {
+                  setDesignBusy(false)
+                }
+              }}
+              onDismiss={() => setDesign(null)}
+            />
+          )}
           {notice && (
             <p className="k-hm-zip is-err k-pj-notice" role="alert">
               {notice}

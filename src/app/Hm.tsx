@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { Link, navigate } from '../router'
 import { createProject } from '../store/projects'
+import { isDesignMd } from '../profile/designMd'
 import { detectLang } from '../store/works'
 import { BrandLogo } from './BrandLogo'
 import { createExampleWork } from './example'
@@ -21,7 +22,7 @@ import './home.css'
 
 type Mode = 'screen' | 'site'
 const RECENT = 3
-const FILE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,.tsx,.jsx,.html,.htm'
+const FILE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,.tsx,.jsx,.html,.htm,.md'
 
 const ENTRIES: { key: Mode | 'style'; icon: IconName; label: () => string; hint: () => string }[] = [
   { key: 'screen', icon: 'eye', label: () => t('home.in.screen'), hint: () => t('home.in.screen.hint') },
@@ -81,6 +82,10 @@ export function Hm() {
 
   const pickFile = async (f: File | undefined) => {
     if (!f) return
+    if (/\.md$/i.test(f.name)) {
+      const text = await f.text()
+      return isDesignMd(text) ? start({ kind: 'design', text }) : setNotice(t('home.mdBad'))
+    }
     const d = classifyDrop([f])
     if (!d) return setNotice(t('home.fileBad'))
     if (d.kind === 'big') return setNotice(t('dnd.big'))
@@ -109,6 +114,7 @@ export function Hm() {
     }
     if (image) return start({ kind: 'image', image, name: imageName })
     if (!text.trim()) return setNotice(t('home.empty'))
+    if (isDesignMd(text)) return start({ kind: 'design', text })
     if (!looksLikeCode(text)) return setNotice(t('home.notCode'))
     start({ kind: 'code', lang: detectLang(text) ?? 'react', code: text })
   }

@@ -6,13 +6,13 @@ const LABEL: Record<ReadKey, Key> = { hue: 'sy.hue', radius: 'sy.radius', scale:
 const UNIT: Record<ReadKey, string> = { hue: '°', radius: 'px', scale: '%', unit: 'px' }
 
 /** 가져온 시안에서 읽은 스타일. 값마다 근거 한 줄을 보이고, 한 번에 스타일 기준으로 적용한다 */
-export function StyleReadCard({ read, source, busy, onApply, onDismiss, ai }: { read: StyleRead; source: 'code' | 'image'; busy: boolean; onApply: () => void; onDismiss: () => void; /** 키가 있을 때만 준다. 누르면 AI 에 그림을 보내 나머지를 읽음 */ ai?: { onRead: () => void; busy: boolean; error: string; done: boolean } }) {
+export function StyleReadCard({ read, source, busy, onApply, onDismiss, ai }: { read: StyleRead; source: 'code' | 'image' | 'design' | 'design-prose'; busy: boolean; onApply: () => void; onDismiss: () => void; /** 키가 있을 때만 준다. 누르면 AI 에 그림을 보내 나머지를 읽음 */ ai?: { onRead: () => void; busy: boolean; error: string; done: boolean } }) {
   const any = Object.keys(read.overrides).length > 0
   return (
     <section className="k-sread" aria-label={t('sr.title')}>
       <div className="k-sr-head">
         <b>{t('sr.title')}</b>
-        <small>{source === 'image' ? t('sr.subImage') : t('sr.subCode')}</small>
+        <small>{source === 'image' ? t('sr.subImage') : source === 'design' ? t('sr.subDesign') : source === 'design-prose' ? t('sr.subDesignProse') : t('sr.subCode')}</small>
       </div>
       <ul className="k-sr-list">
         {READ_KEYS.map((k) => {
