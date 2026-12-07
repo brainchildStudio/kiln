@@ -1,0 +1,6 @@
+{
+  "name": "kiln",
+  "version": "0.1.0",
+  "description": "Check UI code against your DESIGN.md and fix what is off. Bundles the Kiln MCP server and a check skill.",
+  "license": "MIT"
+}

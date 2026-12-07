@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "kiln": { "command": "npx", "args": ["-y", "@brainchild/kiln", "mcp"] }
+  }
+}

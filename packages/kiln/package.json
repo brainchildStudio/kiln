@@ -1,0 +1,23 @@
+{
+  "name": "@brainchild/kiln",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Check code against your DESIGN.md. CLI and local MCP server.",
+  "license": "MIT",
+  "type": "module",
+  "mcpName": "io.github.OWNER/kiln",
+  "bin": { "kiln": "dist/cli.js" },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist", "plugin", "action", "server.json", "README.md"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "vite build --config vite.config.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "oxc-parser": "^0.161.0",
+    "zod": "^3.25.0"
+  }
+}

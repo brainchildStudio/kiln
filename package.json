@@ -13,7 +13,9 @@
     "predev": "node scripts/build-preview.mjs",
     "prebuild": "node scripts/build-preview.mjs",
     "sync:lint": "node scripts/sync-lint.mjs",
-    "figma:build": "node scripts/build-figma.mjs"
+    "figma:build": "node scripts/build-figma.mjs",
+    "pkg:install": "pnpm install --ignore-workspace --dir packages/kiln",
+    "pkg:build": "vite build --config packages/kiln/vite.config.ts && chmod +x packages/kiln/dist/cli.js"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

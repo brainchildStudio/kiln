@@ -1,0 +1,11 @@
+{
+  "name": "kiln",
+  "owner": { "name": "Brainchild" },
+  "plugins": [
+    {
+      "name": "kiln",
+      "source": "./packages/kiln/plugin",
+      "description": "Check UI code against your DESIGN.md and fix what is off."
+    }
+  ]
+}

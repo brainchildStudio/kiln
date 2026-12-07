@@ -1,0 +1,83 @@
+name: Kiln design check
+description: Check changed UI files against a DESIGN.md and write a Markdown report to the job summary.
+inputs:
+  files:
+    description: Files or globs to check (space separated, .tsx .jsx .html).
+    required: true
+  design:
+    description: Path to DESIGN.md. Leave empty to use the default style.
+    default: ''
+  style:
+    description: A Kiln style code. Used when design is empty.
+    default: ''
+  package:
+    description: The npm package to run.
+    default: '@brainchild/kiln'
+  comment:
+    description: Post the report as a pull request comment (needs pull-requests write permission).
+    default: 'false'
+  github-token:
+    description: Token used when comment is true.
+    default: ${{ github.token }}
+  fail-on-violations:
+    description: Fail the step when violations are found.
+    default: 'true'
+outputs:
+  report:
+    description: Path to the Markdown report.
+    value: ${{ steps.check.outputs.report }}
+  violations:
+    description: Number of violations.
+    value: ${{ steps.check.outputs.violations }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - id: check
+      shell: bash
+      env:
+        KILN_FILES: ${{ inputs.files }}
+        KILN_DESIGN: ${{ inputs.design }}
+        KILN_STYLE: ${{ inputs.style }}
+        KILN_PKG: ${{ inputs.package }}
+      run: |
+        set -u
+        args=()
+        if [ -n "$KILN_DESIGN" ]; then args=(--design "$KILN_DESIGN"); elif [ -n "$KILN_STYLE" ]; then args=(--style "$KILN_STYLE"); fi
+        files=()
+        for g in $KILN_FILES; do for f in $g; do [ -f "$f" ] && files+=("$f"); done; done
+        report="${RUNNER_TEMP}/kiln-report.md"
+        if [ "${#files[@]}" -eq 0 ]; then
+          printf '## Kiln design check\n\nNo matching files.\n' > "$report"
+          echo "report=$report" >> "$GITHUB_OUTPUT"; echo "violations=0" >> "$GITHUB_OUTPUT"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"; exit 0
+        fi
+        json="${RUNNER_TEMP}/kiln.json"
+        npx -y "$KILN_PKG" check "${files[@]}" ${args[@]+"${args[@]}"} --json > "$json" || true
+        node -e '
+          const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+          const rows = [];
+          for (const f of j.files) {
+            for (const v of f.violations.slice(0, 20)) rows.push(`| \`${f.file}:${v.line}\` | ${v.severity} | \`${v.rule}\` | ${v.message.replace(/\|/g, "\\|")} |`);
+            if (f.violations.length > 20) rows.push(`| \`${f.file}\` | | | ${f.violations.length - 20} more |`);
+          }
+          let out = "## Kiln design check\n\n| File | Score | Errors | Warnings |\n|---|---|---|---|\n";
+          for (const f of j.files) out += `| \`${f.file}\` | ${f.score} | ${f.errors} | ${f.warnings} |\n`;
+          out += j.violations ? `\n${j.violations} violations\n\n| Where | Level | Rule | Message |\n|---|---|---|---|\n${rows.join("\n")}\n` : "\nNo violations.\n";
+          require("fs").writeFileSync(process.argv[2], out);
+          require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `report=${process.argv[2]}\nviolations=${j.violations}\n`);
+        ' "$json" "$report"
+        cat "$report" >> "$GITHUB_STEP_SUMMARY"
+    - if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPORT: ${{ steps.check.outputs.report }}
+      run: gh pr comment "${{ github.event.pull_request.number }}" --body-file "$REPORT" --repo "${{ github.repository }}"
+    - if: ${{ inputs.fail-on-violations == 'true' && steps.check.outputs.violations != '0' }}
+      shell: bash
+      run: |
+        echo "Kiln found ${{ steps.check.outputs.violations }} violations."
+        exit 1
