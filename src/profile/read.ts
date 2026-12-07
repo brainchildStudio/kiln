@@ -1,6 +1,7 @@
 // 스타일 자동 읽기: 측정값(색, 모서리, 글자 크기, 간격)에서 다이얼 넷(hue, radius, scale, unit)을 추정한다.
 // 순수 함수만 둔다. 측정은 미리보기 런타임(코드)이나 픽셀 군집(그림)이 맡고, 여기는 값만 받는다.
 import { DIAL_RANGE, SPACE_MULT, type StyleOverrides } from './style'
+import { TYPE_STEPS } from '../lint/vendor/src/tokens/engine.ts'
 import { hexToOklch } from '../lint/vendor/src/tokens/color.ts'
 
 export type Confidence = 'high' | 'medium' | 'low'
@@ -30,8 +31,8 @@ export const emptySamples = (): StyleSamples => ({ colors: [], radii: [], fonts:
 
 /** 근거. 화면 문구는 code 로 고르고 vars 를 채운다 */
 export interface Evidence {
-  code: 'hue.found' | 'hue.none' | 'radius.found' | 'radius.square' | 'radius.none' | 'radius.clamped' | 'scale.found' | 'scale.clamped' | 'scale.none' | 'unit.found' | 'unit.none' | 'hue.ai' | 'radius.ai' | 'scale.ai' | 'unit.ai'
-  vars: Record<string, number>
+  code: 'hue.found' | 'hue.none' | 'radius.found' | 'radius.square' | 'radius.none' | 'radius.clamped' | 'scale.found' | 'scale.clamped' | 'scale.none' | 'scale.bodyIn' | 'scale.bodyOff' | 'unit.found' | 'unit.none' | 'hue.ai' | 'radius.ai' | 'scale.ai' | 'unit.ai'
+  vars: Record<string, number | string>
   /** AI 가 덧붙인 짧은 이유(AI 추정일 때만) */
   note?: string
 }
@@ -144,16 +145,14 @@ function readRadius(radii: number[]): Part {
   }
 }
 
+/** 글자 다이얼은 엔진에서 큰 숫자 단계만 키우고 줄인다(본문·제목 단계는 고정). 화면에서 그 값을 믿을 만하게 읽을 길이 없어
+ *  값은 내지 않고, 본문 크기가 내 글자 단계 안인지만 근거로 남긴다(확신 낮음이라 적용되지 않음) */
 function readScale(fonts: FontSample[]): Part {
   const ok = fonts.filter((f) => f.px >= 8 && f.px <= 40 && f.weight > 0).map((f) => ({ v: Math.round(f.px), w: f.weight }))
   const mode = weightedMode(ok)
   if (!mode) return { evidence: { code: 'scale.none', vars: {} }, confidence: 'low' }
-  const raw = Math.round((mode.v / 16) * 100)
-  const value = clamp(raw, DIAL_RANGE.scale)
-  const clamped = value !== raw
-  let conf: Confidence = mode.share >= 0.4 ? 'high' : mode.share >= 0.2 ? 'medium' : 'low'
-  if (clamped) conf = cap(conf, 'medium')
-  return { value, evidence: { code: clamped ? 'scale.clamped' : 'scale.found', vars: { px: mode.v, value } }, confidence: conf }
+  const inStep = TYPE_STEPS.some((s) => s.px === mode.v)
+  return { evidence: { code: inStep ? 'scale.bodyIn' : 'scale.bodyOff', vars: { px: mode.v, steps: TYPE_STEPS.map((s) => s.px).join(' ') } }, confidence: 'low' }
 }
 
 const UNIT_TOLERANCE = 0.05

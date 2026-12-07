@@ -1,7 +1,8 @@
 // DESIGN.md(머리말에 YAML 토큰을 둔 꼴, Google Stitch 형식)를 스타일 측정값으로 바꾼다.
 // 머리말의 colors, typography, rounded, spacing 을 읽고, components 가 토큰을 가리키는 횟수를 비중으로 더한다
 // (많이 쓰는 값이 기준이 되도록). YAML 묶음을 들이지 않고, 이 꼴에 필요한 만큼만 읽는다.
-import type { StyleSamples } from './read'
+import { readStyle, type StyleRead, type StyleSamples } from './read'
+import { DIAL_RANGE } from './style'
 
 type Tree = Record<string, Record<string, string | Record<string, string>>>
 
@@ -157,4 +158,19 @@ export function readDesignMd(text: string): DesignMdRead | null {
     samples,
     counts: { colors: samples.colors.length, fonts: samples.fonts.length, radii: Object.keys(t.rounded ?? {}).length, spacing: Object.keys(t.spacing ?? {}).length },
   }
+}
+
+/** DESIGN.md 를 스타일 읽기로. 화면에서는 못 읽는 글자 다이얼은, 킬른이 내보낸 파일이면 설명 줄의 값(type scale N%)을 되살린다 */
+export function readDesignStyle(text: string): { read: StyleRead; kind: 'yaml' | 'prose' } | null {
+  const r = readDesignMd(text)
+  if (!r) return null
+  const read = readStyle(r.samples, r.kind === 'prose' ? { maxConfidence: 'medium' } : {})
+  const m = /type scale (\d+)%/i.exec(frontmatter(text) ?? '')
+  const n = m ? Number(m[1]) : NaN
+  if (n >= DIAL_RANGE.scale[0] && n <= DIAL_RANGE.scale[1]) {
+    read.overrides.scale = n
+    read.evidence.scale = { code: 'scale.found', vars: { px: 16, value: n } }
+    read.confidence.scale = 'high'
+  }
+  return { read, kind: r.kind }
 }

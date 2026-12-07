@@ -35,11 +35,12 @@ describe('mergeVision', () => {
     const base = pixelRead([79, 70, 229])
     const v = parseVision('{"radiusPx": 12, "bodyFontPx": 14, "spacingPx": [8, 16, 24, 8, 32], "reasons": {"font": "small body"}}')!
     const r = mergeVision(base, v)
-    expect(r.overrides).toMatchObject({ hue: base.overrides.hue, radius: 12, scale: 90, unit: 8 })
+    expect(r.overrides).toMatchObject({ hue: base.overrides.hue, radius: 12, unit: 8 })
     expect(r.confidence.radius).toBe('medium')
-    expect(r.confidence.scale).toBe('medium')
     expect(r.evidence.radius?.code).toBe('radius.ai')
-    expect(r.evidence.scale).toMatchObject({ code: 'scale.ai', note: 'small body' })
+    // 글자 다이얼은 큰 숫자 크기라 AI 본문 크기로도 정하지 않는다
+    expect(r.overrides.scale).toBeUndefined()
+    expect(r.evidence.scale?.code).toBe('scale.bodyIn')
     expect(validateOverrides(r.overrides)).toBeNull()
   })
   test('범위를 넘는 모서리는 맞춰 넣고, 각진 화면은 0', () => {

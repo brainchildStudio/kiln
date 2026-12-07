@@ -40,8 +40,9 @@ describe('readStyle', () => {
     expect(r.overrides.radius).toBe(12)
     expect(r.confidence.radius).toBe('high')
   })
-  test('글자 크기 16px 은 100%', () => {
-    expect(r.overrides.scale).toBe(100)
+  test('글자 다이얼(큰 숫자 크기)은 화면에서 읽지 않고, 본문 16px 이 단계 안이라는 근거만 남긴다', () => {
+    expect(r.overrides.scale).toBeUndefined()
+    expect(r.evidence.scale?.code).toBe('scale.bodyIn')
   })
   test('간격 단위는 4', () => {
     expect(r.overrides.unit).toBe(4)
@@ -66,11 +67,10 @@ describe('readStyle', () => {
     expect(readStyle(samples({ radii: rep(0, 8) })).overrides.radius).toBe(0)
     expect(readStyle(samples({ radii: [0, 0] })).overrides.radius).toBeUndefined()
   })
-  test('큰 본문 글자는 130 으로 자른다', () => {
-    const c = readStyle(samples({ fonts: [{ px: 24, weight: 500 }] }))
-    expect(c.overrides.scale).toBe(130)
-    expect(c.confidence.scale).toBe('medium')
-    expect(readStyle(samples({ fonts: [{ px: 13, weight: 500 }] })).overrides.scale).toBe(90)
+  test('본문이 내 글자 단계 밖이면 그렇게만 알린다(다이얼은 그대로)', () => {
+    const c = readStyle(samples({ fonts: [{ px: 15, weight: 500 }] }))
+    expect(c.overrides.scale).toBeUndefined()
+    expect(c.evidence.scale).toMatchObject({ code: 'scale.bodyOff', vars: { px: 15 } })
   })
   test('8 의 배수만 쓰면 단위 8', () => {
     expect(readStyle(samples({ spacing: [8, 16, 24, 32, 16, 8, 24, 16, 8, 40] })).overrides.unit).toBe(8)

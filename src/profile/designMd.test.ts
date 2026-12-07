@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isDesignMd, readDesignMd, toPx } from './designMd'
+import { isDesignMd, readDesignMd, readDesignStyle, toPx } from './designMd'
 import { readStyle } from './read'
 import { defaultDials, exportsOf } from './style'
 import { routeFor, projectNameFor } from '../app/startFromInput'
@@ -93,7 +93,7 @@ describe('DESIGN.md 읽기', () => {
     expect(r.name).toBe('Harbor-design-analysis')
     const s = readStyle(r.samples)
     expect(s.overrides.radius).toBe(10)
-    expect(s.overrides.scale).toBe(100)
+    expect(s.overrides.scale).toBeUndefined()
     expect(s.overrides.unit).toBe(4)
     expect(Math.abs((s.overrides.hue ?? 0) - 197)).toBeLessThan(8)
   })
@@ -114,14 +114,15 @@ describe('DESIGN.md 읽기', () => {
   })
 
   test('킬른이 내보낸 DESIGN.md 를 다시 읽으면 같은 기준', () => {
-    const d = { ...defaultDials(''), hue: 220, unit: 4 }
+    const d = { ...defaultDials(''), hue: 220, unit: 4, scale: 120 }
     const md = exportsOf(d, '').md
     expect(md.startsWith('---\nversion: alpha\nname: kiln-style')).toBe(true)
     const r = readDesignMd(md)!
     expect(r.kind).toBe('yaml')
-    const s = readStyle(r.samples)
+    const s = readDesignStyle(md)!.read
     expect(Math.abs((s.overrides.hue ?? 0) - 220)).toBeLessThan(15)
-    expect(s.overrides.scale).toBe(100)
+    // 글자 다이얼은 설명 줄(type scale 120%)에서 되살린다
+    expect(s.overrides.scale).toBe(120)
     expect(s.overrides.unit).toBe(4)
   })
 

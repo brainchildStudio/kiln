@@ -17,8 +17,8 @@ import { clearTaskDraft, loadTaskDraft, saveTaskDraft, type TaskDraft } from './
 import { imageProblem, readDataUrl } from './image'
 import type { DeepEntry } from './deeplink'
 import { StyleReadCard } from './StyleReadCard'
-import { readDesignMd } from '../profile/designMd'
-import { readStyle, type StyleRead } from '../profile/read'
+import { readDesignStyle } from '../profile/designMd'
+import type { StyleRead } from '../profile/read'
 import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import type { StyleOverrides } from '../profile/style'
@@ -94,8 +94,7 @@ export function Pj({ id }: { id: string }) {
   // DESIGN.md 로 시작했으면 읽은 스타일 카드를 띄운다(적용은 사용자가)
   const [design, setDesign] = useState<{ read: StyleRead; kind: 'yaml' | 'prose' } | null>(() => {
     if (entry?.kind !== 'design') return null
-    const r = readDesignMd(entry.text)
-    return r ? { read: readStyle(r.samples, r.kind === 'prose' ? { maxConfidence: 'medium' } : {}), kind: r.kind } : null
+    return readDesignStyle(entry.text)
   })
   const [designBusy, setDesignBusy] = useState(false)
   const [prefill, setPrefill] = useState<Prefill | undefined>(draft ? { image: draft.refs[0], name: draft.name, agents: draft.agents } : entry?.kind === 'url' ? { url: entry.url, urlError: entry.error } : entry?.kind === 'image' ? { image: entry.image } : entry?.kind === 'figma' && entry.url ? { figmaUrl: entry.url } : undefined)
