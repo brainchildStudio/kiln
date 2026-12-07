@@ -245,6 +245,26 @@
 .k-wk .k-badge .k-m {
   color: var(--tx-f0);
 }
+.k-wk .k-badge > .k-badge-sub {
+  color: var(--tx-80);
+}
+/* 점수가 어느 기준으로 나왔는지 알리는 줄(점검 탭 맨 위) */
+.k-wk .k-basis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-m);
+  background: var(--ink-1f);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-wk .k-basis small {
+  font-size: var(--fs-xs);
+  color: var(--tx-80);
+}
 .k-wk .k-badge .k-m.is-err {
   color: var(--err);
 }
@@ -498,7 +518,7 @@
   display: grid;
   place-items: center;
   height: 16px;
-  font: 600 9px / 1 var(--mono);
+  font: 700 10px / 1 var(--mono);
   letter-spacing: -0.04em;
   transition: transform var(--ease), opacity var(--ease);
 }
@@ -508,7 +528,7 @@
   padding: 0 3px;
   border-radius: 8px;
   color: #fff;
-  background: var(--err);
+  background: var(--err-pin);
   box-shadow: 0 0 0 1.5px #fff, 0 1px 4px #11111466;
 }
 .k-wk .k-pin.is-left .k-pin-n {
@@ -520,6 +540,7 @@
 }
 .k-wk .k-pin-more {
   order: 1;
+  font-weight: 600;
   margin: 0 -6px 0 0;
   padding: 0 8px 0 5px;
   border-radius: 8px 0 0 8px;
@@ -915,13 +936,14 @@
   font-size: var(--fs-xs);
 }
 .k-wk .k-more {
-  width: 22px;
+  flex: none;
   height: 22px;
+  padding: 0 7px;
   border: 0;
   border-radius: var(--r-s);
   background: none;
-  color: var(--tx-80);
-  font-size: 14px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
   line-height: 1;
 }
 .k-wk .k-more:hover {

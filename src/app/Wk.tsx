@@ -23,6 +23,7 @@ import { DropOverlay } from './DropOverlay'
 import { useDropImport, usePasteImport } from './paste'
 import { StyleReadCard } from './StyleReadCard'
 import { Cmp } from './Cmp'
+import { compareStyle } from '../profile/compare'
 import { importFromUrl } from './urlImport'
 import { fetchFigmaFrame, figmaHtml, parseFigmaUrl } from '../figma/rest'
 import { samplesFromNodes } from '../profile/figmaSamples'
@@ -163,6 +164,9 @@ export function Wk({ id }: { id: string }) {
     const exceptions = carryExceptions(v, violations)
     return { ...v, violations, exceptions, score: scoreWith({ violations, exceptions }) }
   }
+  // 주소·Figma 작업의 머리 배지가 쓰는 일치율(비교 탭과 같은 계산)
+  const siteSamples = cur?.samples ?? (cur && site && site.key === `${cur.id}:${remeasure}` ? site.samples : null)
+  const cmpNow = useMemo(() => (work?.sourceUrl && siteSamples ? compareStyle(siteSamples, style.dials, accent) : null), [work?.sourceUrl, siteSamples, style.dials, accent])
   const liveCur = cur && edited && liveA ? asVersion(cur, liveA) : cur
   const baseCur = cur && edited && baseA ? asVersion(cur, baseA) : cur
 
@@ -323,6 +327,7 @@ export function Wk({ id }: { id: string }) {
   const onPin = useCallback(
     (n: number) => {
       setTab('check')
+      if (window.matchMedia('(max-width: 760px)').matches) setMob('right')
       setFocus((f) => (f === n ? null : n))
     },
     [],
@@ -563,7 +568,7 @@ export function Wk({ id }: { id: string }) {
   const measure = cur ? measureViewOf(auditOf(cur.id, 'light'), auditOf(cur.id, 'dark'), theme, open) : null
   const isUrl = !!work.sourceUrl
   const shownTab: Tab = tab === 'compare' && !isUrl ? 'check' : tab
-  const siteNow = cur.samples ?? (site && site.key === `${cur.id}:${remeasure}` ? site.samples : null)
+  const siteNow = siteSamples
   const auditNow = auditOf(cur.id, theme) ?? auditOf(cur.id, 'light')
   // 비교 탭에서는 걸린 곳 전부를 미리보기 핀으로 보인다(점검 탭은 정적 점검과 겹치는 것을 뺀 것)
   const measuredPins = shownTab === 'compare' ? auditNow?.items : measure?.pins
@@ -602,7 +607,7 @@ export function Wk({ id }: { id: string }) {
         <i className="k-topsep">/</i>
         <ol className="k-steps" aria-label={t('wk.steps')}>
           {STEPS().map((s, i) => (
-            <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
+            <li key={s} title={t(`hm.step${i + 1}.body` as 'hm.step1.body')} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>
               <i>{i + 1}</i>
               {s}
             </li>
@@ -635,24 +640,38 @@ export function Wk({ id }: { id: string }) {
         </div>
         <div className="k-right-tools">
           <div className="k-badge">
-            <span>
-              {t('wk.score')} <b className={`k-m is-${sevOfScore((liveCur ?? cur).score)}`}>{(liveCur ?? cur).score}</b>
-            </span>
-            <span>
-              {t('wk.issues')} <b className="k-m">{open.length}</b>
-            </span>
+            {isUrl ? (
+              // 주소·Figma 로 만든 작업은 비교 일치율이 주 숫자, 화면 점검 건수는 보조
+              <>
+                <span>
+                  {t('wk.match')} <b className={`k-m is-${cmpNow?.score != null ? sevOfScore(cmpNow.score) : 'warn'}`}>{cmpNow?.score != null ? `${cmpNow.score}%` : '-'}</b>
+                </span>
+                <span className="k-badge-sub">{auditNow ? t('cmp.issues', { n: auditNow.items.length }) : t('cmp.auditWait')}</span>
+              </>
+            ) : (
+              <>
+                <span>
+                  {t('wk.score')} <b className={`k-m is-${sevOfScore((liveCur ?? cur).score)}`}>{(liveCur ?? cur).score}</b>
+                </span>
+                <span>
+                  {t('wk.issues')} <b className="k-m">{open.length}</b>
+                </span>
+              </>
+            )}
             {/* 예외로 둔 것이 있으면 점수가 그만큼 후해졌다는 걸 같이 보인다 */}
             {(liveCur ?? cur).exceptions.length > 0 && (
               <span title={t('wk.exceptedTip')}>
                 {t('wk.excepted')} <b className="k-m">{(liveCur ?? cur).exceptions.length}</b>
               </span>
             )}
-            <span>
-              <Dot sev="err" />
-              <b className="k-m">{errors}</b>
-              <Dot sev="warn" />
-              <b className="k-m">{open.length - errors}</b>
-            </span>
+            {!isUrl && (
+              <span>
+                <Dot sev="err" />
+                <b className="k-m">{errors}</b>
+                <Dot sev="warn" />
+                <b className="k-m">{open.length - errors}</b>
+              </span>
+            )}
           </div>
           <span className="k-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
             <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)} title={!fireOk && !fired ? fireWhy : undefined} aria-describedby={!fireOk && !fired ? 'k-fire-why' : undefined}>
@@ -840,7 +859,7 @@ export function Wk({ id }: { id: string }) {
                     )}
                   </div>
                   <div className="k-frame">
-                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} onStyleRead={v.id === cur.id ? onStyleRead : undefined} measured={v.id === cur.id ? measuredPins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab(shownTab === 'compare' ? 'compare' : 'check'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
+                    <Frame version={v} tokensCss={previewCss} width={wOf(v.id)} pins={pins} focus={focus} openRule={openRule} theme={theme} onAudit={(r) => setAudits((a) => ({ ...a, [`${v.id}|${r.theme}|${r.width}`]: r }))} onStyleRead={v.id === cur.id ? onStyleRead : undefined} measured={v.id === cur.id ? measuredPins : undefined} measuredFocus={measureFocus} onMeasuredPin={(k) => (setTab(shownTab === 'compare' ? 'compare' : 'check'), window.matchMedia('(max-width: 760px)').matches && setMob('right'), setMeasureFocus(measureFocus === k ? null : k))} onPin={onPin} onShowCode={() => setTab('code')} />
                   </div>
                 </section>
               ))}
@@ -884,7 +903,7 @@ export function Wk({ id }: { id: string }) {
         {pendingTask ? (
           <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} onKeys={goKeys} />
         ) : (
-        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} basis={{ example: work.example, show: !style.custom && !fired, cardUp: !!readCard, ready: !!siteNow, onRead: () => siteNow && setReadCard(readStyle(siteNow)) }} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
       </div>
       <div className="k-mdock">

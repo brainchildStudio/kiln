@@ -206,11 +206,12 @@ function resultView() {
   const tiles = CATS.map((key) => {
     const v = pct(c[key].ratio)
     const on = key === k
-    return `<li><button class="tile ${v === null ? '' : `is-${sevOf(v)}`}${on ? ' on' : ''}" aria-pressed="${on}" data-act="cat" data-cat="${key}" style="width:100%"><span>${t(`cmp.cat.${key}`)}</span><b>${v === null ? '-' : `${v}%`}</b></button></li>`
+    const few = v !== null && !c[key].enough
+    return `<li><button class="tile ${v === null ? '' : few ? 'is-few' : `is-${sevOf(v)}`}${on ? ' on' : ''}" aria-pressed="${on}" data-act="cat" data-cat="${key}" style="width:100%"${few ? ` title="${esc(t('cmp.fewTip', { n: c[key].count, m: c[key].min }))}"` : ''}><span>${t(`cmp.cat.${key}`)}</span><b>${v === null ? '-' : few ? t('cmp.few') : `${v}%`}</b></button></li>`
   }).join('')
   const head =
     score === null
-      ? `<div class="card topc"><div class="head3">${frameName()}<h2>${t('cmp.headNone')}</h2></div></div>`
+      ? `<div class="card topc"><div class="head3">${frameName()}<h2>${t(c.sparse ? 'cmp.headFew' : 'cmp.headNone')}</h2></div></div>`
       : `<div class="card topc">${ring(score)}<div class="head3">${frameName()}<h2>${t('cmp.head', { n: score })}</h2><p>${t('cmp.sum', { n: c.ok + c.off, m: c.ok })}</p></div></div>`
   const one = S.picked ? fixOf(S.picked.key) : null
   const foot = S.picked

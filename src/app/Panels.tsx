@@ -44,6 +44,8 @@ interface CheckProps {
   measure?: MeasureView | null
   measureFocus?: string | null
   onMeasureFocus?: (key: string | null) => void
+  /** 점수가 어느 기준으로 나왔는지 알리는 줄. 예시 작업이면 example, 기본 스타일 기준이면 onRead 로 읽은 스타일을 다시 본다 */
+  basis?: { example: boolean; show: boolean; cardUp: boolean; ready: boolean; onRead: () => void }
 }
 
 export const measureText = (i: AuditItem, width: number) => {
@@ -72,7 +74,7 @@ function MeasureRows({ items, width, focusKey, onFocus }: { items: AuditItem[]; 
   )
 }
 
-function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule, measure, measureFocus, onMeasureFocus }: CheckProps) {
+function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule, measure, measureFocus, onMeasureFocus, basis }: CheckProps) {
   const ro = cur.source === 'fired'
   const open = openFindings(cur)
   const excepted = exceptedFindings(cur)
@@ -98,6 +100,19 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
   return (
     <>
       <div className="k-rbody">
+        {basis?.example && <p className="k-basis">{t('wk.exampleNote')}</p>}
+        {basis?.show && !basis.example && (
+          <div className="k-basis">
+            <span>{t('wk.basisNote')}</span>
+            {basis.cardUp ? (
+              <small>{t('wk.basisCardUp')}</small>
+            ) : (
+              <Button small disabled={!basis.ready} title={basis.ready ? undefined : t('wk.basisWait')} onClick={basis.onRead}>
+                {t('wk.basisBtn')}
+              </Button>
+            )}
+          </div>
+        )}
         <div className="k-sum">
           <span className={`k-score is-${scoreSev}`}>{cur.score}</span>
           <span className="k-of">/ 100</span>
@@ -160,7 +175,7 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
                                   onExcept(v)
                                 }}
                               >
-                                ⋯
+                                {t('pn.exceptShort')}
                               </button>
                             )}
                           </li>

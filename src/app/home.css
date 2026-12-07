@@ -143,6 +143,10 @@
   border-color: #f0875a;
   background: #17140f;
 }
+.k-home-drop:focus-within {
+  outline: 2px solid #f0875a;
+  outline-offset: 2px;
+}
 .kiln-app .k-home-drop textarea,
 .kiln-app .k-home-url {
   width: 100%;
@@ -243,7 +247,7 @@
   padding: 0 20px;
   border: 0;
   border-radius: 10px;
-  background: var(--accent);
+  background: var(--accent-solid);
   color: #fff;
   font-size: 15px;
   font-weight: 700;
@@ -251,7 +255,7 @@
   transition: background var(--ease), transform var(--ease);
 }
 .kiln-app .k-home-go:hover:not(:disabled) {
-  background: #e96231;
+  background: #a8360a;
   transform: translateY(-1px);
 }
 .kiln-app .k-home-go:disabled {

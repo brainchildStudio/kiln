@@ -14,6 +14,8 @@ export interface ResolvedStyle {
   colors: string[]
   /** 저장된 다이얼 값(기본값 위에 얹은 전체) */
   dials: StyleDials
+  /** 기본 스타일이 아니면 true(강조색을 넣었거나 다이얼을 바꿈) */
+  custom: boolean
   /** 검사 설정. 기본 스타일이면 없다(앱의 기본 검사) */
   lintConfig?: LintConfig
 }
@@ -23,7 +25,7 @@ export function styleOf(project: Pick<Project, 'style' | 'profile' | 'dials'> | 
   const dials = dialsOf(project, accent)
   const tokensCss = tokensCssOf(dials, accent)
   const custom = !!accent || !sameDials(dials, defaultDials(accent))
-  return { name: custom ? t('style.named', { name: name.trim() || t('pj.kind') }) : t('style.default'), tokensCss, rules: RULES, colors: colorsOf(tokensCss), dials, lintConfig: lintConfigOf(dials, accent) }
+  return { custom, name: custom ? t('style.named', { name: name.trim() || t('pj.kind') }) : t('style.default'), tokensCss, rules: RULES, colors: colorsOf(tokensCss), dials, lintConfig: lintConfigOf(dials, accent) }
 }
 
 /** 다이얼 값을 프로젝트에 저장한다(기본값과 다른 칸만). 꼴이 틀리면 던지고 아무것도 쓰지 않는다 */
