@@ -255,7 +255,9 @@ export function rewriteCss(css: string, base: string): string {
 
 const DROP_BLOCK = new Set(['script', 'iframe', 'object', 'noscript', 'applet', 'frameset'])
 const DROP_VOID = new Set(['embed', 'base', 'frame'])
-const URL_ATTRS = new Set(['href', 'src', 'poster', 'data-src', 'background', 'cite', 'longdesc'])
+const URL_ATTRS = new Set(['href', 'xlink:href', 'src', 'poster', 'data-src', 'background', 'cite', 'longdesc'])
+// SVG 애니메이션은 href 를 javascript: 로 바꿀 수 있어 href 를 건드리는 것은 통째로 버린다
+const SVG_ANIM = new Set(['animate', 'set', 'animatemotion', 'animatetransform'])
 const SRCSET_ATTRS = new Set(['srcset', 'data-srcset'])
 const DROP_ATTRS = new Set(['srcdoc', 'action', 'formaction', 'integrity', 'crossorigin', 'nonce', 'ping'])
 const ATTR = /([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
@@ -268,6 +270,7 @@ function rewriteTag(name: string, rest: string, base: string): string | null {
   const get = (k: string) => attrs.find(([n]) => n === k)?.[1] ?? ''
   if (name === 'meta' && attrs.some(([n]) => n === 'http-equiv')) return null
   if (name === 'link' && !/\bstylesheet\b/i.test(get('rel'))) return null
+  if (SVG_ANIM.has(name) && /href/i.test(get('attributename'))) return null
   const out: string[] = []
   for (const [n, v] of attrs) {
     if (n.startsWith('on') || DROP_ATTRS.has(n)) continue

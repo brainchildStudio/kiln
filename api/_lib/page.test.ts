@@ -162,3 +162,16 @@ describe('pageHandler', () => {
     expect((await call('POST', '/api/page?url=x')).statusCode).toBe(405)
   })
 })
+
+describe('sanitizeHtml: SVG 로 javascript 를 숨기는 길', () => {
+  test('xlink:href 의 javascript: 는 막고, 상대 주소는 절대로', () => {
+    const { html } = sanitizeHtml('<svg><a xlink:href="javascript:alert(1)"><text>x</text></a><use xlink:href="/i.svg#a"/></svg>', 'https://ex.com/p/')
+    expect(html).not.toMatch(/javascript/i)
+    expect(html).toContain('xlink:href="https://ex.com/i.svg#a"')
+  })
+  test('href 를 바꾸는 animate, set 은 버리고, 다른 애니메이션은 둔다', () => {
+    const { html } = sanitizeHtml('<svg><a href="#"><set attributeName="href" to="javascript:alert(1)"/><animate attributeName="xlink:href" values="javascript:alert(1)"/><animate attributeName="opacity" values="0;1"/></a></svg>', 'https://ex.com/')
+    expect(html).not.toMatch(/javascript/i)
+    expect(html).toContain('attributename="opacity"')
+  })
+})
