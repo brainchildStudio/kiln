@@ -75,7 +75,8 @@ export function engineDials(d: StyleDials, accent: string): Dials {
   return { ...b, hue: d.hue, radius: d.radius, scale: d.scale, motion: d.motion, primary: moved ? null : b.primary, secondary: moved ? null : b.secondary }
 }
 
-const SPACE_MULT = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32]
+/** 간격 단계(--space-1..10)는 단위의 이 배수들 */
+export const SPACE_MULT = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32]
 const varOf =(token: string) => '--' + token.replace(/\./g, '-').replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
 
 interface Resolved {
@@ -138,8 +139,17 @@ export function exportsOf(d: StyleDials, accent: string): Record<ExportKind, str
   const r = resolve(d, accent)
   for (const k of Object.keys(json.space)) json.space[k].$value = r.light[`--space-${k}`]
   json.$extensions.dials = { ...json.$extensions.dials, unit: d.unit, fix: d.fix }
-  return { md: designFrontmatter(d, r.light) + md, css: tokensCssOf(d, accent), json: JSON.stringify(json, null, 2) + '\n' }
+  ;(json as { $description?: string }).$description = 'Kiln style tokens, made with the style dials.'
+  return { md: designFrontmatter(d, r.light) + cleanMd(md), css: cleanCss(tokensCssOf(d, accent)), json: JSON.stringify(json, null, 2) + '\n' }
 }
+
+// 엔진(다른 프로젝트 사본)이 붙이는 출처·프리셋 안내는 사용자에게 내보낼 파일에서 뺀다
+const cleanCss = (css: string) => css.replace(/^(?:\s*\/\*[\s\S]*?\*\/)+\s*(?=:root)/, '/* Kiln style tokens, made with the style dials */\n')
+const cleanMd = (md: string) =>
+  md
+    .replace(/^.*하네스에서 내보낸 디자인 규칙이에요\.$/m, '킬른 스타일 다이얼로 만든 디자인 규칙이에요.')
+    .replace(/^- 프리셋: .*\n/m, '')
+    .replace(/^- 다시 만드는 주소: .*\n/m, '')
 
 /** DESIGN.md 머리말(Google Stitch 꼴의 YAML 토큰). 이 꼴을 읽는 다른 AI 도구와 킬른의 DESIGN.md 가져오기가 같은 값을 읽는다 */
 export function designFrontmatter(d: StyleDials, v: Record<string, string>): string {

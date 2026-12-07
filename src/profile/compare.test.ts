@@ -71,12 +71,18 @@ describe('비교', () => {
   test('큰 숫자 단계는 내 크기 다이얼을 따른다', () => {
     expect(fontSteps({ ...d, scale: 130 })).not.toEqual(fontSteps({ ...d, scale: 100 }))
   })
-  test('간격은 단위의 배수가 맞음. 단위를 8 로 바꾸면 12 는 다름', () => {
+  test('간격은 내 간격 단계에 들면 맞음. 단위를 8 로 바꾸면 12 는 다름', () => {
     const s = samples({ spacing: [8, 8, 12, 12, 12, 16] })
     expect(compareStyle(s, d, '').space.off).toBe(0)
     const c8 = compareStyle(s, { ...d, unit: 8 }, '')
     expect(c8.space.rows.find((x) => x.value === 12)!.match).toBe(false)
-    expect(c8.space.rows.find((x) => x.value === 12)!.snap).toBe(16)
+    expect([8, 16]).toContain(c8.space.rows.find((x) => x.value === 12)!.snap)
+  })
+  test('단위의 배수라도 단계에 없는 값(20, 40)은 다름, 가까운 단계로', () => {
+    const c = compareStyle(samples({ spacing: [16, 20, 40] }), { ...d, unit: 4 }, '')
+    expect(c.space.rows.find((x) => x.value === 16)!.match).toBe(true)
+    expect(c.space.rows.find((x) => x.value === 20)!.match).toBe(false)
+    expect(c.space.rows.find((x) => x.value === 40)!.snap).toBe(32)
   })
   test('비중 2% 미만은 줄에서 빼고 남은 것으로 다시 나눈다', () => {
     const c = compareStyle(samples({ spacing: [...Array(99).fill(8), 5] }), d, '')

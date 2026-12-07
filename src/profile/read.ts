@@ -1,6 +1,6 @@
 // 스타일 자동 읽기: 측정값(색, 모서리, 글자 크기, 간격)에서 다이얼 넷(hue, radius, scale, unit)을 추정한다.
 // 순수 함수만 둔다. 측정은 미리보기 런타임(코드)이나 픽셀 군집(그림)이 맡고, 여기는 값만 받는다.
-import { DIAL_RANGE, type StyleOverrides } from './style'
+import { DIAL_RANGE, SPACE_MULT, type StyleOverrides } from './style'
 import { hexToOklch } from '../lint/vendor/src/tokens/color.ts'
 
 export type Confidence = 'high' | 'medium' | 'low'
@@ -164,10 +164,15 @@ function readUnit(spacing: number[]): Part {
   if (vs.length < MIN_SPACING) return { evidence: { code: 'unit.none', vars: {} }, confidence: 'low' }
   const [lo, hi] = DIAL_RANGE.unit
   const scores: { u: number; s: number }[] = []
-  for (let u = lo; u <= hi; u++) scores.push({ u, s: vs.filter((v) => v % u === 0).length / vs.length })
+  // 단위의 배수가 아니라 실제 간격 단계(단위 x 1 2 3 4 6 8 12 16 24 32)에 드는 비율로 잰다
+  for (let u = lo; u <= hi; u++) {
+    const steps = new Set(SPACE_MULT.map((m) => m * u))
+    scores.push({ u, s: vs.filter((v) => steps.has(v)).length / vs.length })
+  }
   const top = Math.max(...scores.map((x) => x.s))
-  // 점수가 거의 같으면 큰 단위(8 의 배수만 쓰는 화면은 4 가 아니라 8)
-  const pick = scores.filter((x) => x.s >= top - UNIT_TOLERANCE).reduce((a, b) => (b.u > a.u ? b : a))
+  // 거의 같으면 8(8 그리드만 쓰는 화면), 다음은 흔한 4, 그 밖은 큰 단위
+  const ties = scores.filter((x) => x.s >= top - UNIT_TOLERANCE)
+  const pick = ties.find((x) => x.u === 8) ?? ties.find((x) => x.u === 4) ?? ties.reduce((a, b) => (b.u > a.u ? b : a))
   const conf: Confidence = pick.s >= 0.85 && vs.length >= 8 ? 'high' : pick.s >= 0.7 ? 'medium' : 'low'
   return { value: pick.u, evidence: { code: 'unit.found', vars: { unit: pick.u, fit: Math.round(pick.s * 100), n: vs.length } }, confidence: conf }
 }

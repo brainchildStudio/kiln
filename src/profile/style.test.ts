@@ -71,7 +71,8 @@ describe('검사에 기준을 넘긴다', () => {
 describe('내보내기 세 파일', () => {
   test('세 파일이 같은 다이얼에서 나온다', () => {
     const f = exportsOf(turned, '')
-    expect(f.css).toBe(tokensCssOf(turned, ''))
+    // 머리 주석만 킬른 것으로 바꾸고 :root 부터는 같다
+    expect(f.css.slice(f.css.indexOf(':root'))).toBe(tokensCssOf(turned, '').slice(tokensCssOf(turned, '').indexOf(':root')))
     expect(f.md).toMatch('8px')
     const j = JSON.parse(f.json)
     expect(j.space['1'].$value).toBe('8px')
@@ -95,5 +96,12 @@ describe('프로젝트에 저장', () => {
   })
   test('범위 밖 값은 저장하지 않고 던진다', async () => {
     await expect(saveDials(base, { ...turned, hue: 500 })).rejects.toThrow('hue')
+  })
+})
+
+describe('내보내기에 내부 이름이 새지 않는다', () => {
+  test('tokens.css, DESIGN.md, tokens.json', () => {
+    const e = exportsOf(defaultDials(''), '')
+    expect(e.css + e.md + e.json).not.toMatch(/harness|하네스|preset|프리셋/i)
   })
 })

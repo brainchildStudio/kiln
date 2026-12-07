@@ -124,3 +124,10 @@ describe('clusterPixels', () => {
     expect(Math.abs((r.overrides.hue ?? 0) - 27)).toBeLessThanOrEqual(2)
   })
 })
+
+describe('간격 단위 읽기', () => {
+  test('12·24·48 만 쓰면 4(흔한 단위), 8 그리드만 쓰면 8', () => {
+    expect(readStyle({ ...emptySamples(), spacing: [12, 24, 48, 12, 24, 48, 12, 24] }).evidence.unit?.vars.unit).toBe(4)
+    expect(readStyle({ ...emptySamples(), spacing: [8, 16, 24, 32, 8, 16, 24, 48] }).evidence.unit?.vars.unit).toBe(8)
+  })
+})

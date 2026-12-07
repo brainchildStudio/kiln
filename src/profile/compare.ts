@@ -5,13 +5,13 @@
 //            세 차이가 모두 COLOR_TOL 안인 것이 있으면 맞음. 가까운 토큰은 그 안에서, 없으면 OKLab 거리로 고른다
 //   모서리   값이 내 모서리 단계(0, 반경 절반, 반경, 1.5배, 2배, 알약)에 반올림해서 들어가면 맞음
 //   글자 크기 값이 내 글자 단계(TYPE_STEPS, 큰 숫자 단계는 내 크기 다이얼 배율)에 들어가면 맞음
-//   간격     값이 내 간격 단위(unit)의 배수이면 맞음
+//   간격     값이 내 간격 단계(단위 x 1 2 3 4 6 8 12 16 24 32)에 들어가면 맞음(배수라도 단계에 없는 20·40 은 다름)
 // 한 칸의 비율 = 맞는 값의 비중 합 / 전체 비중 합(비중 MIN_SHARE 미만인 값은 줄과 계산에서 뺀다).
 // 전체 점수 = 값이 있는 칸들의 비율 평균(반올림). 맞음, 다름 개수는 줄 수.
 import { hexToOklch } from '../lint/vendor/src/tokens/color.ts'
 import { NUMBER_STEPS, TYPE_STEPS } from '../lint/vendor/src/tokens/engine.ts'
 import type { StyleSamples } from './read'
-import { exportsOf, resolve, type StyleDials } from './style'
+import { SPACE_MULT, exportsOf, resolve, type StyleDials } from './style'
 
 /** 칸별 허용 폭: l 밝기, c 채도, h 색상각 차이(ΔH, 채도를 곱한 길이라 무채색 근처에선 저절로 작다) */
 export interface ColorTol { l: number; c: number; h: number }
@@ -133,6 +133,7 @@ export function radiusSteps(d: StyleDials): number[] {
   const r = d.radius
   return [...new Set([0, Math.round(r * 0.5), r, Math.round(r * 1.5), r * 2, 999])].sort((a, b) => a - b)
 }
+export const spaceSteps = (d: StyleDials): number[] => SPACE_MULT.map((m) => m * d.unit)
 export function fontSteps(d: StyleDials): number[] {
   return [...new Set([...TYPE_STEPS.map((s) => s.px as number), ...NUMBER_STEPS.map((s) => Math.round((s.px * d.scale) / 100))])].sort((a, b) => a - b)
 }
@@ -165,10 +166,11 @@ export function compareStyle(samples: StyleSamples, d: StyleDials, accent: strin
     }),
   )
   const u = d.unit
+  const ss = spaceSteps(d)
   const space = catOf(
     groupNums(samples.spacing.map((v) => ({ v: Math.round(v), w: 1 }))).map((g) => {
-      const snap = Math.max(u, Math.round(g.value / u) * u)
-      return { w: g.w, make: (share: number): NumRow => ({ value: g.value, share, match: g.value % u === 0, snap }) }
+      const snap = nearest(g.value, ss)
+      return { w: g.w, make: (share: number): NumRow => ({ value: g.value, share, match: snap === g.value, snap }) }
     }),
   )
   const cats = [color, radius, font, space]
