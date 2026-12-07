@@ -257,7 +257,10 @@ export function mergeVision(base: StyleRead, v: VisionEstimate): StyleRead {
     put('unit', part, { code: 'unit.ai', vars: { unit: part.value ?? 0, n: v.spacingPx.length }, note: v.reasons.spacing })
   }
   if (v.accentHex) {
-    const [h, s, l] = toHsl(hexRgb(v.accentHex))
+    // 거르기는 HSL 채도·밝기, 각도는 다이얼과 같은 OKLCH(픽셀 읽기와 같은 기준)
+    const rgb = hexRgb(v.accentHex)
+    const [, s, l] = toHsl(rgb)
+    const h = Math.round(oklchHue(rgb))
     const have = out.overrides.hue
     if (s >= SAT_MIN && l >= LIGHT_MIN && l <= LIGHT_MAX && (have === undefined || hueGap(h, have) > HUE_DIFF)) {
       out.overrides.hue = h
