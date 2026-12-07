@@ -6,6 +6,7 @@ import { compareStyle, paletteOf, pct, type CatKey, type ColorRow, type Compare,
 import { colorsOfRow, samplesFromNodes, type FNode, type Refs } from '../profile/figmaSamples'
 import { defaultDials, type StyleDials } from '../profile/style'
 import { decodeStyle, encodeStyle } from '../profile/styleCode'
+import { tokenLabel } from '../profile/tokenName'
 import type { FixItem, ToMain, ToUi } from './protocol'
 
 if (/^ko\b/i.test(navigator.language)) setLang('ko')
@@ -124,7 +125,7 @@ function colorRow(r: ColorRow, key: string, ids: number) {
   const sel = S.picked?.key === key
   const mark = r.match ? `<em aria-hidden="true" style="background:var(--ok-bg);color:var(--ok)">=</em><span class="sr">${t('cmp.same')}</span>` : `<em aria-hidden="true">≠</em><span class="sr">${t('cmp.differs')}</span>`
   const s = Math.round(r.share * 100)
-  return `<li><button class="row${sel ? ' sel' : ''}" aria-pressed="${sel}" data-act="pick" data-key="${key}"><i class="sw" style="background:${r.hex}"></i><span class="v"><b class="mono">${r.hex}</b>${mark}</span><span class="share mono">${s}%<i style="width:${Math.max(2, s * 0.9)}px${r.match ? ';background:var(--ok)' : ''}"></i></span><span class="near"><span class="arr" aria-hidden="true">→</span><i class="sw" style="background:${r.tokenHex}"></i><span class="tk">${esc(r.token)}</span><span class="mono">${r.tokenHex}</span><span class="n">${t('fg.layers', { n: ids })}</span></span></button></li>`
+  return `<li><button class="row${sel ? ' sel' : ''}" aria-pressed="${sel}" data-act="pick" data-key="${key}"><i class="sw" style="background:${r.hex}"></i><span class="v"><b class="mono">${r.hex}</b>${mark}</span><span class="share mono">${s}%<i style="width:${Math.max(2, s * 0.9)}px${r.match ? ';background:var(--ok)' : ''}"></i></span><span class="near"><span class="arr" aria-hidden="true">→</span><i class="sw" style="background:${r.tokenHex}"></i><span class="tk" title="${esc(r.token)}">${esc(tokenLabel(r.token))}</span><span class="mono">${r.tokenHex}</span><span class="n">${t('fg.layers', { n: ids })}</span></span></button></li>`
 }
 function numRow(cat: Exclude<CatKey, 'color'>, r: NumRow, key: string, ids: number) {
   const sel = S.picked?.key === key
