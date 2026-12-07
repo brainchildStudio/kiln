@@ -4,7 +4,7 @@ import dns from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
-import { looksClientRendered } from './spa'
+import { looksClientRendered } from './spa.js'
 
 export const MAX_BYTES = 2 * 1024 * 1024
 export const TIMEOUT_MS = 8000
