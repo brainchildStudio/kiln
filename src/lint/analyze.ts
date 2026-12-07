@@ -117,11 +117,17 @@ const deepest = (els: El[], off: number) => {
   return hit
 }
 
+// 앞에서부터 조각을 모아 한 번에 잇는다(뒤에서 잘라 붙이면 표시마다 글 전체를 다시 만들어 큰 HTML 에서 수 초)
 function instrument(code: string, els: El[]): string {
-  const marks = els.map((e, id) => ({ at: e.insertAt, id })).filter((m) => m.at >= 0)
-  let out = code
-  for (const m of marks.sort((a, b) => b.at - a.at)) out = out.slice(0, m.at) + ` data-kiln-el="${m.id}"` + out.slice(m.at)
-  return out
+  const marks = els.map((e, id) => ({ at: e.insertAt, id })).filter((m) => m.at >= 0).sort((a, b) => a.at - b.at || a.id - b.id)
+  const parts: string[] = []
+  let prev = 0
+  for (const m of marks) {
+    parts.push(code.slice(prev, m.at), ` data-kiln-el="${m.id}"`)
+    prev = m.at
+  }
+  parts.push(code.slice(prev))
+  return parts.join('')
 }
 
 const toFinding = (v: Violation, n: number, el: number | null): Finding => ({
