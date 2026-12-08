@@ -125,7 +125,7 @@
   background: var(--ink-1f);
   border-radius: 18px;
   padding: 6px;
-  box-shadow: 0 0 0 1px var(--line-12), 0 30px 60px -30px #000, 0 0 100px -50px #de532066;
+  box-shadow: 0 0 0 1px var(--line-12), 0 30px 60px -30px #000, 0 0 100px -50px #ff7a2f66;
 }
 .k-home-drop {
   display: flex;
@@ -140,11 +140,11 @@
 }
 .k-home-drop:focus-within,
 .k-home-drop.is-on {
-  border-color: #f0875a;
+  border-color: #ff9d62;
   background: #17140f;
 }
 .k-home-drop:focus-within {
-  outline: 2px solid #f0875a;
+  outline: 2px solid #ff9d62;
   outline-offset: 2px;
 }
 .kiln-app .k-home-drop textarea,
@@ -248,14 +248,14 @@
   border: 0;
   border-radius: 10px;
   background: var(--accent-solid);
-  color: #fff;
+  color: var(--accent-on);
   font-size: 15px;
   font-weight: 700;
-  box-shadow: 0 10px 24px -12px #de5320;
+  box-shadow: 0 10px 24px -12px #ff7a2f;
   transition: background var(--ease), transform var(--ease);
 }
 .kiln-app .k-home-go:hover:not(:disabled) {
-  background: #a8360a;
+  background: #f06a1b;
   transform: translateY(-1px);
 }
 .kiln-app .k-home-go:disabled {
@@ -376,7 +376,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 10px;
-  color: #f0875a;
+  color: #ff9d62;
   font-size: 13px;
   font-style: normal;
   font-weight: 650;

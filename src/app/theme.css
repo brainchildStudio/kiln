@@ -33,10 +33,11 @@
   --line-18: #f0f0f02e;
   --sheen: #ffffff14;
   /* 강조: 굽기 하나 */
-  --accent: #de5320;
-  --accent-bg: #de53201f;
-  /* 흰 글자를 얹는 주황 면(점검 시작, 굽기). 흰 글자 대비 5.18:1 */
-  --accent-solid: #c2410c;
+  --accent: #ff7a2f;
+  --accent-bg: #ff7a2f1f;
+  /* 글자를 얹는 주황 면(점검 시작, 굽기). 어두운 글자(--accent-on) 대비 7.33:1. 흰 글자는 2.60:1 이라 쓰지 않는다 */
+  --accent-solid: #ff7a2f;
+  --accent-on: #1f0a02;
   /* 핀 숫자 바탕. 흰 글자 대비 5.48:1 */
   --err-pin: #c2304f;
   /* 심각도 */
