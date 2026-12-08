@@ -12,7 +12,7 @@ inputs:
     default: ''
   package:
     description: The npm package to run.
-    default: '@brainchild/kiln'
+    default: '@brainchildstudio/kiln@0.1.0'
   comment:
     description: Post the report as a pull request comment (needs pull-requests write permission).
     default: 'false'

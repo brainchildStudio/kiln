@@ -1,5 +1,5 @@
 // 실제 플러그인 패널(figma-plugin/dist/ui.html)을 헤드리스로 띄워 상태별로 캡처한다. 먼저 pnpm figma:build.
-import { chromium } from '/Users/jiyu/Works_jiyu/lab/kiln/node_modules/playwright-core/index.mjs'
+import { chromium } from 'playwright-core'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'

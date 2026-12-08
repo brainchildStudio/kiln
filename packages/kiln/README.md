@@ -1,4 +1,4 @@
-# @brainchild/kiln
+# @brainchildstudio/kiln
 
 Check UI code against your `DESIGN.md`. A CLI and a local MCP server.
 
@@ -60,13 +60,13 @@ Local, over stdio. Tools:
 ### Claude Code
 
 ```bash
-claude mcp add --transport stdio kiln -- npx -y @brainchild/kiln mcp
+claude mcp add --transport stdio kiln -- npx -y @brainchildstudio/kiln@0.1.0 mcp
 ```
 
 To share it with a project, put it in `.mcp.json`:
 
 ```json
-{ "mcpServers": { "kiln": { "command": "npx", "args": ["-y", "@brainchild/kiln", "mcp"] } } }
+{ "mcpServers": { "kiln": { "command": "npx", "args": ["-y", "@brainchildstudio/kiln@0.1.0", "mcp"] } } }
 ```
 
 ### Cursor
@@ -74,7 +74,7 @@ To share it with a project, put it in `.mcp.json`:
 `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global):
 
 ```json
-{ "mcpServers": { "kiln": { "command": "npx", "args": ["-y", "@brainchild/kiln", "mcp"] } } }
+{ "mcpServers": { "kiln": { "command": "npx", "args": ["-y", "@brainchildstudio/kiln@0.1.0", "mcp"] } } }
 ```
 
 Then ask your agent to check the screen against `DESIGN.md` after it writes code.

@@ -1,4 +1,4 @@
-import { chromium } from '/Users/jiyu/Works_jiyu/lab/kiln/node_modules/playwright-core/index.mjs'
+import { chromium } from 'playwright-core'
 import path from 'path'; import { fileURLToPath } from 'url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1920, height: 1080 } })

@@ -1,5 +1,5 @@
 {
-  "name": "@brainchild/kiln",
+  "name": "@brainchildstudio/kiln",
   "version": "0.1.0",
   "private": true,
   "description": "Check code against your DESIGN.md. CLI and local MCP server.",

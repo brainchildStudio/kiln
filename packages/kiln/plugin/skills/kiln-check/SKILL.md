@@ -16,7 +16,7 @@ Kiln checks code against a design style: hardcoded colors, off-scale spacing and
 ## How
 
 1. Find the style source: a `DESIGN.md` at the repo root (or where the user says). If none exists, use the default style and say so.
-2. Run the check. With the MCP server, call `check_code` with `code`, `lang` (`react` or `html`) and `design` (the DESIGN.md text). From a shell, run `npx -y @brainchild/kiln check <files> --design DESIGN.md --json`.
+2. Run the check. With the MCP server, call `check_code` with `code`, `lang` (`react` or `html`) and `design` (the DESIGN.md text). From a shell, run `npx -y @brainchildstudio/kiln@0.1.0 check <files> --design DESIGN.md --json`.
 3. Read the result. Each issue has a rule, a line, a message and a `fix` value.
 
 ## Fixing

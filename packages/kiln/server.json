@@ -8,7 +8,7 @@
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "@brainchild/kiln",
+      "identifier": "@brainchildstudio/kiln",
       "version": "0.1.0",
       "runtimeHint": "npx",
       "packageArguments": [{ "type": "positional", "value": "mcp" }],
