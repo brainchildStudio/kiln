@@ -15,7 +15,7 @@
 - 키 저장: IndexedDB 의 `keys` store(db 버전 2). 올릴 때 기존 works·versions 는 그대로 두고 없는 칸만 만든다(테스트로 확인). localStorage 는 쓰지 않는다.
 - 「이 기기 데이터 지우기」: IA 에 키 언급이 없어 키도 함께 지우기로 했다. 시트에 「저장한 키도 함께 지워져요」를 적었다. 키만 지우려면 설정 키 칸의 「지우기」.
 - 어댑터(`src/agent/`): 인터페이스 하나(`fix`, `check`), 구현은 `api`(Anthropic Messages, OpenAI Chat Completions, fetch 만)뿐이다. `local-cli` 는 앱 단계. 실패 종류는 `bad-key` · `limit` · `not-code` · `truncated` · `network` · `aborted`. `truncated` 는 토큰 상한에 걸려 끊긴 응답(Anthropic `stop_reason: max_tokens`, OpenAI `finish_reason: length`)으로, 판을 만들지 않는다(12-05). 401·403 은 bad-key, 429 는 limit, 그 밖의 비정상 응답과 네트워크 오류는 network 로 묶었다.
-- 모델 이름은 `src/agent/models.ts` 한 곳. Anthropic 은 `claude-sonnet-5-5`. OpenAI 는 확인하지 못해 임시값 `gpt-5` 를 두고 「실제 키 확인 때 정함」 주석을 달았다. OpenAI 요청에도 12-05 부터 `max_completion_tokens` 16000 을 넣는다(추론 모델이 받는 이름, 추론 토큰 포함).
+- 모델 이름은 `src/agent/models.ts` 한 곳. Anthropic 은 `claude-sonnet-5-5`. OpenAI 는 처음 임시값 `gpt-5` 였다가, `gpt-5` 가 2026-12-11 에 꺼져 12-09 문서의 권장 대체 `gpt-6.2-sol` 로 바꿨다(실제 키 호출 확인은 남음). OpenAI 요청에도 12-05 부터 `max_completion_tokens` 16000 을 넣는다(추론 모델이 받는 이름, 추론 토큰 포함).
 - 코드가 아닌 응답: 코드 블록이 없거나 코드처럼 보이지 않거나, 검사기가 코드를 읽지 못하면 `not-code` 로 보고 판을 만들지 않는다(IA 7절 3).
 - 진행 단계: 응답이 오기 시작하는 시점(헤더 도착)을 「받는 중」으로 삼았다. 스트리밍은 쓰지 않는다.
 - 연결 확인: 모델 목록 호출(Anthropic `GET /v1/models?limit=1`, OpenAI `GET /v1/models`). 키를 넣으면 곧바로 한 번 확인한다. 설정을 다시 열었을 때는 확인한 결과를 저장하지 않아 상태가 「키 있음」으로 보인다.
