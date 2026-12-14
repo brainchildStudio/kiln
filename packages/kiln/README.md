@@ -89,7 +89,7 @@ Then ask your agent to check the screen against `DESIGN.md` after it writes code
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: OWNER/kiln/packages/kiln/action@main   # placeholder
+- uses: brainchildStudio/kiln/packages/kiln/action@main
   with:
     files: 'src/**/*.tsx'
     design: DESIGN.md

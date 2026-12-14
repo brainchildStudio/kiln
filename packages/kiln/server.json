@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.OWNER/kiln",
+  "name": "io.github.brainchildStudio/kiln",
   "title": "Kiln",
   "description": "Check UI code against your DESIGN.md. Violations, score, safe fixes and tokens.",
   "version": "0.1.0",
-  "repository": { "url": "https://github.com/OWNER/kiln", "source": "github" },
+  "repository": { "url": "https://github.com/brainchildStudio/kiln", "source": "github" },
   "packages": [
     {
       "registryType": "npm",
