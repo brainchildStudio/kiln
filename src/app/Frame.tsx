@@ -13,7 +13,8 @@ import { cvdFilter, type Cvd } from '../preview/cvd'
 import type { TryEdit } from './fixPick'
 import type { StyleSamples } from '../profile/read'
 import { itemKey, type Theme } from './measureView'
-import { cleanAudit, cleanError, cleanSamples } from './frameMsg'
+import { cleanAudit, cleanError, cleanRects, cleanSamples } from './frameMsg'
+import { PreviewBoundary } from './PreviewBoundary'
 
 interface Report {
   rects: Record<string, [number, number, number, number]>
@@ -59,8 +60,17 @@ interface Props {
   onShowCode: () => void
 }
 
+// 미리보기 쪽 오류(받은 값이 어긋나 그리다 터지는 경우)가 앱 전체를 내리지 않도록 에러 경계로 감싼다. 판이 바뀌면 경계도 새로 시작한다
+export function Frame(props: Props) {
+  return (
+    <PreviewBoundary key={props.version.id}>
+      <FrameView {...props} />
+    </PreviewBoundary>
+  )
+}
+
 // 샌드박스 iframe(allow-scripts 만, 부모 origin 접근 없음). 핀은 iframe 위에 겹친 층에 그린다
-export function Frame({ version, width, pins, focus, openRule, tokensCss, locked = false, theme = 'light', level = 'AA', cvd = 'none', tryEdit = null, onAudit, onStyleRead, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
+function FrameView({ version, width, pins, focus, openRule, tokensCss, locked = false, theme = 'light', level = 'AA', cvd = 'none', tryEdit = null, onAudit, onStyleRead, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
   const [built, setBuilt] = useState<Built | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
@@ -126,8 +136,10 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, locked
         const s = cleanSamples(e.data.samples)
         if (s) onStyleReadRef.current?.(s)
       }
-      if (e.data.type === 'rects') setReport({ rects: e.data.rects, height: e.data.height })
-      else if (e.data.type === 'error') {
+      if (e.data.type === 'rects') {
+        const r = cleanRects(e.data)
+        if (r) setReport(r)
+      } else if (e.data.type === 'error') {
         const m = cleanError(e.data.message)
         if (m) setRunError(m)
       }

@@ -17,6 +17,8 @@ export const en: Record<keyof typeof ko, string> = {
   'frame.line': ' (line {n})',
   'frame.code': 'View code',
   'frame.wait': 'Rendering',
+  'frame.crash': 'Error while showing the preview',
+  'frame.crashNote': 'Only this preview stopped. The rest of the app keeps working',
   'frame.title': 'Preview of {id}',
   'frame.pinMore': 'Issue {n} and {k} more',
   'frame.pin': 'Issue {n}',

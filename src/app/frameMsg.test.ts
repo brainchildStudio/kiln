@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { cleanAudit, cleanError, cleanSamples, MAX_AUDIT_ITEMS, MAX_ERROR, MAX_SAMPLES } from './frameMsg'
+import { cleanAudit, cleanError, cleanRects, cleanSamples, MAX_AUDIT_ITEMS, MAX_ERROR, MAX_FRAME_HEIGHT, MAX_RECTS, MAX_SAMPLES } from './frameMsg'
 
 const item = { kind: 'contrast', el: 3, rect: [1, 2, 3, 4], tag: 'p', ratio: 2.5, need: 4.5 }
 const report = { items: [item], truncated: false, skipped: 0, width: 390, theme: 'light', level: 'AA' }
@@ -12,6 +12,53 @@ describe('cleanError', () => {
   })
   test('글자가 아니거나 비면 버린다', () => {
     for (const v of [undefined, null, 5, {}, ['a'], '']) expect(cleanError(v)).toBeNull()
+  })
+})
+
+describe('cleanRects', () => {
+  const ok = { rects: { '0': [1, 2, 30, 40], '7': [0, 0, 5, 5] }, height: 640 }
+  test('올바른 값은 그대로 받는다', () => {
+    expect(cleanRects({ type: 'rects', ...ok })).toEqual(ok)
+    expect(cleanRects({ rects: {}, height: 0 })).toEqual({ rects: {}, height: 0 })
+  })
+  test('rects 가 null, 배열, 글자, 숫자이면 버린다', () => {
+    for (const v of [null, undefined, [], [[1, 2, 3, 4]], 'x', 5]) expect(cleanRects({ rects: v, height: 10 })).toBeNull()
+  })
+  test('메시지 자체가 객체가 아니면 버린다', () => {
+    for (const v of [null, undefined, 3, 'x', []]) expect(cleanRects(v)).toBeNull()
+  })
+  test('값이 숫자 넷이 아니거나 숫자가 아니면 버린다', () => {
+    expect(cleanRects({ ...ok, rects: { '0': [1, 2, 3] } })).toBeNull()
+    expect(cleanRects({ ...ok, rects: { '0': [1, 2, 3, 4, 5] } })).toBeNull()
+    expect(cleanRects({ ...ok, rects: { '0': ['1', 2, 3, 4] } })).toBeNull()
+    expect(cleanRects({ ...ok, rects: { '0': null } })).toBeNull()
+    expect(cleanRects({ ...ok, rects: { '0': { x: 1, y: 2, w: 3, h: 4 } } })).toBeNull()
+  })
+  test('NaN, Infinity 는 버린다', () => {
+    expect(cleanRects({ ...ok, rects: { '0': [NaN, 2, 3, 4] } })).toBeNull()
+    expect(cleanRects({ ...ok, rects: { '0': [1, 2, Infinity, 4] } })).toBeNull()
+    expect(cleanRects({ ...ok, height: NaN })).toBeNull()
+    expect(cleanRects({ ...ok, height: Infinity })).toBeNull()
+  })
+  test('높이는 유한수이고 0 이상 상한 이하여야 한다', () => {
+    expect(cleanRects({ ...ok, height: -1 })).toBeNull()
+    expect(cleanRects({ ...ok, height: '640' })).toBeNull()
+    expect(cleanRects({ ...ok, height: undefined })).toBeNull()
+    expect(cleanRects({ ...ok, height: MAX_FRAME_HEIGHT + 1 })).toBeNull()
+    expect(cleanRects({ ...ok, height: MAX_FRAME_HEIGHT })?.height).toBe(MAX_FRAME_HEIGHT)
+  })
+  test('키가 너무 많으면 버린다', () => {
+    const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i), [0, 0, 1, 1]]))
+    expect(cleanRects({ rects: many(MAX_RECTS + 1), height: 10 })).toBeNull()
+    expect(Object.keys(cleanRects({ rects: many(MAX_RECTS), height: 10 })!.rects)).toHaveLength(MAX_RECTS)
+  })
+  test('요소 번호가 아닌 키는 버린다', () => {
+    expect(cleanRects({ ...ok, rects: JSON.parse('{"__proto__":[1,2,3,4]}') })).toBeNull()
+    expect(cleanRects({ ...ok, rects: { a: [1, 2, 3, 4] } })).toBeNull()
+  })
+  test('모르는 칸과 배열 길이 밖은 복사하지 않는다', () => {
+    const out = cleanRects({ ...ok, evil: '<img>', rects: { '1': [1, 2, 3, 4] } })
+    expect(out).toEqual({ rects: { '1': [1, 2, 3, 4] }, height: 640 })
   })
 })
 

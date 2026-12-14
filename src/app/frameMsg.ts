@@ -11,6 +11,10 @@ export const MAX_AUDIT_ITEMS = MAX_ELEMENTS * 3
 /** 스타일 측정 배열 하나의 상한 */
 export const MAX_SAMPLES = 8000
 const MAX_TAG = 40
+/** 핀 위치 보고에 담기는 요소 수 상한 */
+export const MAX_RECTS = 20000
+/** 미리보기 문서 높이 상한(px). 이보다 크면 보고를 버린다 */
+export const MAX_FRAME_HEIGHT = 100000
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -19,6 +23,20 @@ const nums = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.len
 /** 오류 글. 글자가 아니거나 비면 null, 길면 자른다 */
 export function cleanError(v: unknown): string | null {
   return typeof v === 'string' && v ? v.slice(0, MAX_ERROR) : null
+}
+
+/** 핀 위치 보고(요소 번호별 x, y, w, h 와 문서 높이). 키는 요소 번호(0 이상 정수), 값은 유한수 넷. 어긋나면 null */
+export function cleanRects(v: unknown): { rects: Record<string, [number, number, number, number]>; height: number } | null {
+  if (!obj(v) || !obj(v.rects) || !num(v.height) || v.height < 0 || v.height > MAX_FRAME_HEIGHT) return null
+  const keys = Object.keys(v.rects)
+  if (keys.length > MAX_RECTS) return null
+  const rects: Record<string, [number, number, number, number]> = {}
+  for (const k of keys) {
+    const r = v.rects[k]
+    if (!/^\d+$/.test(k) || !nums(r, 4)) return null
+    rects[k] = [r[0], r[1], r[2], r[3]]
+  }
+  return { rects, height: v.height }
 }
 
 /** 스타일 측정값. 숫자는 유한값, 색은 0 에서 255 */

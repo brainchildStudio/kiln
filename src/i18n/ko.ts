@@ -15,6 +15,8 @@ export const ko = {
   'frame.line': ' ({n}행)',
   'frame.code': '코드 보기',
   'frame.wait': '그리는 중',
+  'frame.crash': '미리보기 표시 중 오류',
+  'frame.crashNote': '이 미리보기만 멈춤. 나머지 화면은 그대로 사용 가능',
   'frame.title': '{id} 미리보기',
   'frame.pinMore': '고칠 곳 {n} 외 {k}개',
   'frame.pin': '고칠 곳 {n}',
