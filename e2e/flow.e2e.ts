@@ -358,3 +358,17 @@ test.describe('흐름 8: 가져오기 시트와 스타일 한 곳', () => {
     expect(y1).toBeLessThan(y2)
   })
 })
+
+test.describe('흐름 9: 미리보기가 실제로 그려진다', () => {
+  test('네트워크 제한 meta 가 붙은 미리보기에서 런타임이 돌고 핀 위치 보고가 앱에 도착한다', async ({ page }) => {
+    await openExample(page)
+    const frame = page.locator('iframe[sandbox="allow-scripts"]').first()
+    await expect(frame).toBeVisible()
+    // 제한 meta 는 문서에 들어 있고, 문서 안에서는 런타임이 요소에 번호를 붙였다(런타임 스크립트가 막히지 않았다)
+    await expect(frame).toHaveAttribute('srcdoc', /connect-src 'none'; worker-src 'none'; form-action 'none'/)
+    const inner = page.frameLocator('iframe[sandbox="allow-scripts"]').first()
+    await expect(inner.locator('[data-kiln-el]').first()).toBeAttached()
+    // 런타임이 보낸 rects 를 앱이 받아 핀을 그린다
+    await expect(page.locator('.k-pin').first()).toBeVisible()
+  })
+})

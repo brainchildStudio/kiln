@@ -12,6 +12,7 @@ import { restyleProject } from './restyle'
 import { StyleTab } from './Sy'
 import { PjRail } from './Pj'
 import { Icon } from './icons'
+import { SAMPLE_SANDBOX } from './sandbox'
 import { Dot, Panel, StatusBar, StatusItem, StatusSep } from './kit'
 import './theme.css'
 import './kit.css'
@@ -302,7 +303,7 @@ export function Sb({ id }: { id: string }) {
             <span className="k-pj-rhs">{style.name}</span>
           </div>
           <Panel title={t('sb.drawn')} icon="eye" className="k-hm-card2">
-            <iframe className="k-sb-frame" title={t('sb.previewTitle')} sandbox="" srcDoc={sampleDoc(previewCss, p)} />
+            <iframe className="k-sb-frame" title={t('sb.previewTitle')} sandbox={SAMPLE_SANDBOX} srcDoc={sampleDoc(previewCss, p)} />
           </Panel>
           <Panel title={t('pj.csp')} icon="sliders" className="k-hm-card2">
             <div className="k-pj-sw2" aria-label={t('pj.color')}>

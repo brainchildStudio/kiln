@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { PREVIEW_SANDBOX } from './sandbox'
 
 // 동시에 떠 있을 수 있는 미리보기 프레임 수. 프레임마다 작은 페이지 하나를 돌리므로 카드가 많아도 이 수까지만 띄운다
 // (이전 사이드 프로젝트 스튜디오의 목록 썸네일 방식을 옮김: 보이는 동안만, 동시에 몇 개까지)
@@ -65,7 +66,7 @@ export function Thumb({ lang, code, scale = 0.5, label = true, locked = false }:
       {label && <span className="k-hm-lang k-m">{lang === 'html' ? 'HTML' : 'React'}</span>}
       {doc && slot && (
         <div className="k-hm-ph">
-          <iframe title="" aria-hidden tabIndex={-1} sandbox="allow-scripts" srcDoc={doc} />
+          <iframe title="" aria-hidden tabIndex={-1} sandbox={PREVIEW_SANDBOX} srcDoc={doc} />
         </div>
       )}
     </div>

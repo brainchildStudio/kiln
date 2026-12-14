@@ -623,7 +623,9 @@
   color: var(--err);
   font-weight: 600;
 }
-.k-wk .k-perr p {
+.k-wk .k-perr p,
+.k-wk .k-perr pre {
+  margin: 0;
   padding: 8px 10px;
   border-radius: var(--r-m);
   background: var(--ink-14);
@@ -631,6 +633,17 @@
   font: 450 11px / 17px var(--mono);
   color: var(--tx-98);
   word-break: break-word;
+}
+.k-wk .k-perr pre {
+  white-space: pre-wrap;
+}
+.k-wk .k-perr-src {
+  display: grid;
+  gap: 4px;
+}
+.k-wk .k-perr-src small {
+  font: 500 11px / 16px var(--sans);
+  color: var(--tx-80);
 }
 .k-wk .k-perr .k-btn {
   justify-self: start;

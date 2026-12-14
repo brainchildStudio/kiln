@@ -44,6 +44,16 @@ describe('미리보기 Frame 이 받는 메시지', () => {
     fromFrame(f, { kiln: true, type: 'rects', rects: { '0': [1, 2, 3, 4] }, height: 900 })
     expect(wrapHeight(f)).toBe('900px')
   })
+  test('미리보기가 보낸 오류는 라벨 아래 코드체로 보인다', async () => {
+    mount()
+    const f = await iframe()
+    fromFrame(f, { kiln: true, type: 'error', message: 'ReferenceError: x is not defined' })
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toContain(t('frame.runErr'))
+    const code = alert.querySelector('pre > code')
+    expect(code?.textContent).toBe('ReferenceError: x is not defined')
+    expect(alert.querySelector('p')).toBeNull()
+  })
 })
 
 describe('미리보기 에러 경계', () => {

@@ -15,6 +15,7 @@ import type { StyleSamples } from '../profile/read'
 import { itemKey, type Theme } from './measureView'
 import { cleanAudit, cleanError, cleanRects, cleanSamples } from './frameMsg'
 import { PreviewBoundary } from './PreviewBoundary'
+import { PREVIEW_SANDBOX } from './sandbox'
 
 interface Report {
   rects: Record<string, [number, number, number, number]>
@@ -149,6 +150,8 @@ function FrameView({ version, width, pins, focus, openRule, tokensCss, locked = 
   }, [])
 
   const error = built && !built.ok ? built : runError ? { message: runError, line: undefined } : null
+  // 미리보기 코드가 보낸 글은 앱 문구와 구별되게 라벨 아래 코드체로 보인다
+  const fromPreview = !(built && !built.ok) && runError !== null
   if (error) {
     return (
       <div className="k-perr" role="alert">
@@ -156,7 +159,16 @@ function FrameView({ version, width, pins, focus, openRule, tokensCss, locked = 
           <Icon name="alert" size="s" />
           {t('frame.fail')}
         </b>
-        <p>{error.message}{error.line ? t('frame.line', { n: error.line }) : ''}</p>
+        {fromPreview ? (
+          <div className="k-perr-src">
+            <small>{t('frame.runErr')}</small>
+            <pre>
+              <code>{error.message}</code>
+            </pre>
+          </div>
+        ) : (
+          <p>{error.message}{error.line ? t('frame.line', { n: error.line }) : ''}</p>
+        )}
         <Button small onClick={onShowCode}>
           {t('frame.code')}
         </Button>
@@ -177,7 +189,7 @@ function FrameView({ version, width, pins, focus, openRule, tokensCss, locked = 
   const fr = focused && focused.el !== null ? report?.rects[focused.el] : undefined
   return (
     <div className="k-ifwrap" style={{ width, height: h }}>
-      <iframe ref={ref} title={t('frame.title', { id: version.id })} sandbox="allow-scripts" srcDoc={built.srcdoc} style={{ width: '100%', height: h, filter: cvdFilter(cvd) }} />
+      <iframe ref={ref} title={t('frame.title', { id: version.id })} sandbox={PREVIEW_SANDBOX} srcDoc={built.srcdoc} style={{ width: '100%', height: h, filter: cvdFilter(cvd) }} />
       {pins && report && (
         <div className={`k-pinlayer ${focus !== null ? 'has-focus' : ''}`}>
           {pins && fr && (

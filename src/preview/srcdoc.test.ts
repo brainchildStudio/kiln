@@ -27,11 +27,13 @@ describe('미리보기 문서', () => {
     const b = await buildPreview('html', analyze('html', '<body><p>a</p></body>'), O)
     expect(b.ok && b.srcdoc).toContain('runtime.js"></script></body>')
   })
-  test('주소로 가져온 판(locked)은 맨 앞에 스크립트 제한을 붙이고 런타임은 그대로 둔다', async () => {
-    const policy = `<meta http-equiv="Content-Security-Policy" content="script-src ${O}/preview/runtime.js; object-src 'none'; base-uri 'none'">`
+  const NET = `connect-src 'none'; worker-src 'none'; form-action 'none'`
+  const meta = (extra = '') => `<meta http-equiv="Content-Security-Policy" content="${extra}${NET}">`
+  const lockPart = `script-src ${O}/preview/runtime.js; object-src 'none'; base-uri 'none'; `
+  test('주소로 가져온 판(locked)은 맨 앞에 스크립트 제한과 네트워크 제한을 한 meta 로 붙이고 런타임은 그대로 둔다', async () => {
     const b = await buildPreview('html', analyze('html', '<body><p>a</p></body>'), O, undefined, undefined, true)
     if (!b.ok) throw new Error(b.message)
-    expect(b.srcdoc.startsWith(policy)).toBe(true)
+    expect(b.srcdoc.startsWith(meta(lockPart))).toBe(true)
     expect(b.srcdoc).toContain(`<script src="${O}/preview/runtime.js"></script></body>`)
     // 제한은 내용보다 앞에 있어 내용이 먼저 돌 수 없다
     expect(b.srcdoc.indexOf('Content-Security-Policy')).toBeLessThan(b.srcdoc.indexOf('<p'))
@@ -41,11 +43,22 @@ describe('미리보기 문서', () => {
     if (!b.ok) throw new Error(b.message)
     expect(b.srcdoc.startsWith('<!DOCTYPE html><meta http-equiv="Content-Security-Policy"')).toBe(true)
   })
-  test('locked 가 아니면 제한을 붙이지 않고, React 판에도 붙이지 않는다', async () => {
+  test('HTML 판(locked 아님)에도 네트워크 제한이 맨 앞에 들어가고 스크립트 제한은 없다', async () => {
     const h = await buildPreview('html', analyze('html', '<body><p>a</p></body>'), O)
-    expect(h.ok && h.srcdoc).not.toContain('Content-Security-Policy')
-    const r = await buildPreview('react', analyze('react', 'export default () => <div />'), O, undefined, async () => null, true)
-    expect(r.ok && r.srcdoc).not.toContain('Content-Security-Policy')
+    if (!h.ok) throw new Error(h.message)
+    expect(h.srcdoc.startsWith(meta())).toBe(true)
+    expect(h.srcdoc).not.toContain('script-src')
+    const d = await buildPreview('html', analyze('html', '<!doctype html><body><p>a</p></body>'), O)
+    expect(d.ok && d.srcdoc.startsWith('<!doctype html>' + meta())).toBe(true)
+  })
+  test('React 판에는 네트워크 제한이 문자셋 선언 바로 뒤에 항상 들어간다(locked 여도 같다)', async () => {
+    for (const locked of [false, true]) {
+      const r = await buildPreview('react', analyze('react', 'export default () => <div />'), O, undefined, async () => null, locked)
+      if (!r.ok) throw new Error(r.message)
+      expect(r.srcdoc).toContain(`<meta charset="utf-8">${meta()}`)
+      expect(r.srcdoc).not.toContain('script-src')
+      expect(r.srcdoc.indexOf('Content-Security-Policy')).toBeLessThan(r.srcdoc.indexOf('<script'))
+    }
   })
 })
 
