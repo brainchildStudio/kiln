@@ -207,7 +207,7 @@ export function Pl() {
               const cur = w && curOf(w, r.vs)
               return (
                 <div key={i} className="k-pj-cell">
-                  {cur ? <Thumb lang={cur.lang} code={cur.code} scale={0.3} label={false} /> : <span className="k-pj-ghost">{i === screens.length ? t('hm.noDraft') : ''}</span>}
+                  {cur ? <Thumb lang={cur.lang} code={cur.code} scale={0.3} label={false} locked={!!w.sourceUrl} /> : <span className="k-pj-ghost">{i === screens.length ? t('hm.noDraft') : ''}</span>}
                 </div>
               )
             })}

@@ -13,6 +13,7 @@ import { cvdFilter, type Cvd } from '../preview/cvd'
 import type { TryEdit } from './fixPick'
 import type { StyleSamples } from '../profile/read'
 import { itemKey, type Theme } from './measureView'
+import { cleanAudit, cleanError, cleanSamples } from './frameMsg'
 
 interface Report {
   rects: Record<string, [number, number, number, number]>
@@ -36,6 +37,8 @@ interface Props {
   openRule?: string
   /** 프로젝트 스타일 기준의 토큰 CSS. 바뀌면 미리보기는 다시 그리지 않고 토큰만 갈아 끼운다 */
   tokensCss?: string
+  /** 주소로 가져온 판(work.sourceUrl). 미리보기 문서 앞에 스크립트 제한을 붙인다 */
+  locked?: boolean
   /** 미리보기 안 화면 모드 */
   theme?: Theme
   /** 렌더 실측의 대비 기준 단계 */
@@ -57,7 +60,7 @@ interface Props {
 }
 
 // 샌드박스 iframe(allow-scripts 만, 부모 origin 접근 없음). 핀은 iframe 위에 겹친 층에 그린다
-export function Frame({ version, width, pins, focus, openRule, tokensCss, theme = 'light', level = 'AA', cvd = 'none', tryEdit = null, onAudit, onStyleRead, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
+export function Frame({ version, width, pins, focus, openRule, tokensCss, locked = false, theme = 'light', level = 'AA', cvd = 'none', tryEdit = null, onAudit, onStyleRead, measured = [], measuredFocus = null, onMeasuredPin, onPin, onShowCode }: Props) {
   const [built, setBuilt] = useState<Built | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [runError, setRunError] = useState<string | null>(null)
@@ -74,7 +77,7 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, theme 
     analysisOf(version)
       .then((a) => {
         appliedRef.current = cssRef.current
-        return buildPreview(version.lang, a, undefined, cssRef.current)
+        return buildPreview(version.lang, a, undefined, cssRef.current, undefined, locked)
       })
       .then((b) => !dead && setBuilt(b))
       .catch((e) => !dead && setBuilt({ ok: false, message: String(e) }))
@@ -114,13 +117,20 @@ export function Frame({ version, width, pins, focus, openRule, tokensCss, theme 
         if (themeRef.current === 'dark') sendTheme()
         if (levelRef.current !== 'AA') sendLevel()
       }
+      // iframe 안은 가져온 코드가 도는 곳이라 모양과 길이를 확인한 값만 받는다
       if (e.data.type === 'audit') {
-        const { type: _t, kiln: _k, ...r } = e.data
-        onAuditRef.current?.(r as AuditReport)
+        const r = cleanAudit(e.data)
+        if (r) onAuditRef.current?.(r)
       }
-      if (e.data.type === 'styleread') onStyleReadRef.current?.(e.data.samples as StyleSamples)
+      if (e.data.type === 'styleread') {
+        const s = cleanSamples(e.data.samples)
+        if (s) onStyleReadRef.current?.(s)
+      }
       if (e.data.type === 'rects') setReport({ rects: e.data.rects, height: e.data.height })
-      else if (e.data.type === 'error') setRunError(e.data.message)
+      else if (e.data.type === 'error') {
+        const m = cleanError(e.data.message)
+        if (m) setRunError(m)
+      }
     }
     window.addEventListener('message', on)
     return () => window.removeEventListener('message', on)

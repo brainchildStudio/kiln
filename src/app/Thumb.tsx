@@ -31,7 +31,7 @@ function useLiveSlot(visible: boolean): boolean {
 
 // 실제 작업 코드로 만든 미리보기. 화면에 들어오면 한 번 만들고(만든 결과는 보관), 프레임은 보이는 동안 자리를 얻었을 때만 띄운다.
 // 못 만들면 언어 표시만 남긴다. 샌드박스 iframe 은 클릭을 받지 않는다
-export function Thumb({ lang, code, scale = 0.5, label = true }: { lang: 'react' | 'html'; code: string; scale?: number; label?: boolean }) {
+export function Thumb({ lang, code, scale = 0.5, label = true, locked = false }: { lang: 'react' | 'html'; code: string; scale?: number; label?: boolean; locked?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [seen, setSeen] = useState(false)
@@ -53,13 +53,13 @@ export function Thumb({ lang, code, scale = 0.5, label = true }: { lang: 'react'
     let dead = false
     // 점검기(worker)와 미리보기 조립은 카드가 화면에 들어온 뒤에만 받는다. 홈 첫 번들에는 넣지 않는다
     Promise.all([import('../lint/client'), import('../preview/srcdoc')])
-      .then(async ([{ analyzeCode }, { buildPreview }]) => buildPreview(lang, await analyzeCode(lang, code)))
+      .then(async ([{ analyzeCode }, { buildPreview }]) => buildPreview(lang, await analyzeCode(lang, code), undefined, undefined, undefined, locked))
       .then((b) => !dead && b.ok && setDoc(b.srcdoc))
       .catch(() => {})
     return () => {
       dead = true
     }
-  }, [seen, lang, code])
+  }, [seen, lang, code, locked])
   return (
     <div ref={box} className="k-hm-thumb" style={{ ['--s' as string]: scale }}>
       {label && <span className="k-hm-lang k-m">{lang === 'html' ? 'HTML' : 'React'}</span>}

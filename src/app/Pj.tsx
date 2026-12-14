@@ -282,7 +282,7 @@ export function Pj({ id }: { id: string }) {
                   const cur = curOf(w, row.vs)
                   return cur ? (
                     <div key={w.id} className="k-pj-mcell">
-                      <Thumb lang={cur.lang} code={cur.code} scale={0.26} label={false} />
+                      <Thumb lang={cur.lang} code={cur.code} scale={0.26} label={false} locked={!!w.sourceUrl} />
                     </div>
                   ) : null
                 })}

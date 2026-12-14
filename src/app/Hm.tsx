@@ -284,7 +284,7 @@ export function Hm() {
                 return (
                   <li key={r.project.id}>
                     <Link to={`/p/${r.project.id}`} className="k-home-pc">
-                      <div className="k-home-th">{cur ? <Thumb lang={cur.lang} code={cur.code} scale={0.34} label={false} /> : <span className="k-home-none">{t('hm.noDraft')}</span>}</div>
+                      <div className="k-home-th">{cur ? <Thumb lang={cur.lang} code={cur.code} scale={0.34} label={false} locked={!!first.sourceUrl} /> : <span className="k-home-none">{t('hm.noDraft')}</span>}</div>
                       <b>{r.project.name}</b>
                       <span>{r.works.length ? t('home.meta', { n, when: ago(r.last) }) : `${t('hm.noDraft')} · ${ago(r.last)}`}</span>
                     </Link>

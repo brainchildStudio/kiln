@@ -20,12 +20,21 @@ const safeJson = (s: string) => JSON.stringify(s).replace(/</g, '\\u003c').repla
 
 const runtimeTag = (origin: string) => `<script src="${origin}/preview/runtime.js"></script>`
 
-/** tokensCss: 프로젝트 스타일 기준의 토큰 CSS(React 판의 미리보기에 들어간다). 없으면 앱 기본 묶음 */
-export async function buildPreview(lang: Lang, a: Analysis, origin = window.location.origin, tokensCss = defaultTokens, loadIcons: (origin: string) => Promise<LucideData | null> = fetchLucide): Promise<Built> {
+// 주소로 가져온 판은 서버가 거른 HTML 이라도 거르기를 빠져나간 스크립트가 있을 수 있다. 번들 런타임 하나 말고는 스크립트가 돌지 못하게 문서 맨 앞에서 막는다.
+// doctype 이 있으면 그 바로 뒤에 둔다(앞에 두면 doctype 이 무시되어 쿼크스 모드가 됨)
+const lockTag = (origin: string) => `<meta http-equiv="Content-Security-Policy" content="script-src ${origin}/preview/runtime.js; object-src 'none'; base-uri 'none'">`
+const lockScripts = (html: string, origin: string) => {
+  const head = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(html)?.[0] ?? ''
+  return head + lockTag(origin) + html.slice(head.length)
+}
+
+/** tokensCss: 프로젝트 스타일 기준의 토큰 CSS(React 판의 미리보기에 들어간다). 없으면 앱 기본 묶음. locked: 주소로 가져온 HTML 판이면 true(스크립트는 번들 런타임만 허용) */
+export async function buildPreview(lang: Lang, a: Analysis, origin = window.location.origin, tokensCss = defaultTokens, loadIcons: (origin: string) => Promise<LucideData | null> = fetchLucide, locked = false): Promise<Built> {
   if (lang === 'html') {
     const html = a.instrumented
     const tag = runtimeTag(origin)
-    return { ok: true, srcdoc: /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${tag}</body>`) : html + tag }
+    const doc = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${tag}</body>`) : html + tag
+    return { ok: true, srcdoc: locked ? lockScripts(doc, origin) : doc }
   }
   if (a.parseError) return { ok: false, message: t('pv.parse', { why: a.parseError.message }), line: a.parseError.line }
   if (a.badImports.length) {

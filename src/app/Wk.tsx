@@ -226,6 +226,7 @@ export function Wk({ id }: { id: string }) {
   const onMeasuredPin = (k: string) => (setTab(shownTab === 'compare' ? 'compare' : 'check'), isNarrow() && setMob('right'), setMeasureFocus(measureFocus === k ? null : k))
   const frameOf = (v: Version): Omit<FrameProps, 'version' | 'width'> => ({
     tokensCss: previewCss,
+    locked: isUrl,
     pins,
     focus,
     openRule,
