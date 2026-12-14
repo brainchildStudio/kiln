@@ -4,7 +4,7 @@ import { t } from '../../i18n'
 import type { Finding } from '../../lint/analyze'
 import { analyzeCode, autofixCode } from '../../lint/client'
 import type { ExceptionRec, Version, Work } from '../../store/db'
-import { addExceptions, openFindings, removeException } from '../../store/exceptions'
+import { addExceptions, openFindings, removeException, removeExceptions } from '../../store/exceptions'
 import type { ResolvedStyle } from '../../store/projects'
 import { addVersion, setExceptions } from '../../store/works'
 import { fixedCode } from '../fixPick'
@@ -45,9 +45,11 @@ interface Opts {
   setDraft: Set<string | null>
   /** 예외 시트를 닫고 초점을 푼다 */
   closeException: () => void
+  /** 방금 한 번에 예외로 둔 묶음(되돌리기 줄이 쓴다) */
+  setLastEx: Set<ExceptionRec[]>
 }
 
-export function editActions({ work, cur, lintConfig, guard }: Base, { liveCur, fixText, draft, exTarget, addAndShow, replaceVersion, setFix, setSaving, setPicking, setDraft, closeException }: Opts) {
+export function editActions({ work, cur, lintConfig, guard }: Base, { liveCur, fixText, draft, exTarget, addAndShow, replaceVersion, setFix, setSaving, setPicking, setDraft, closeException, setLastEx }: Opts) {
   const runFix = guard(async () => {
     if (!work || !cur) return
     setFix((f) => ({ ...f, busy: true }))
@@ -85,18 +87,25 @@ export function editActions({ work, cur, lintConfig, guard }: Base, { liveCur, f
       setPicking(false)
     }
   })
-  const except = guard(async (reason: string, whole: boolean) => {
+  const except = guard(async (reason: string, whole: boolean, all: boolean) => {
     if (!work || !cur || !exTarget) return
-    const next = addExceptions(cur, exTarget, reason, whole)
+    const next = addExceptions(cur, exTarget, reason, whole, all)
     if (!next) return
     const r = await setExceptions(work, cur, next)
     replaceVersion(r.version, r.work)
+    setLastEx(next.filter((e) => !cur.exceptions.includes(e)))
     closeException()
+  })
+  const unexceptMany = guard(async (recs: ExceptionRec[]) => {
+    if (!work || !cur) return
+    const r = await setExceptions(work, cur, removeExceptions(cur, recs))
+    replaceVersion(r.version, r.work)
+    setLastEx([])
   })
   const unexcept = guard(async (rec: ExceptionRec) => {
     if (!work || !cur) return
     const r = await setExceptions(work, cur, removeException(cur, rec))
     replaceVersion(r.version, r.work)
   })
-  return { runFix, saveDraft, applyPick, except, unexcept }
+  return { runFix, saveDraft, applyPick, except, unexcept, unexceptMany }
 }

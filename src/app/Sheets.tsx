@@ -15,16 +15,30 @@ const titleOf = (id: string) => {
 }
 
 // recent: 이 작업에서 쓴 직전 사유(최근 순). 첫 칸은 미리 채워 두어 같은 사유면 Enter 한 번으로 끝난다
-export function ExceptionSheet({ target, sameRule, recent: recentAll = [], onClose, onSubmit }: { target: Finding; sameRule: number; recent?: string[]; onClose: () => void; onSubmit: (reason: string, wholeRule: boolean) => void }) {
+// others: 이 규칙 밖에 남은 위반을 규칙별로 센 것. 「남은 규칙도」 를 켜면 이 전부가 같은 사유로 예외가 된다(기본 꺼짐, 목록과 건수가 먼저 보인다)
+interface ExceptionSheetProps {
+  target: Finding
+  sameRule: number
+  others?: { ruleId: string; n: number }[]
+  recent?: string[]
+  onClose: () => void
+  onSubmit: (reason: string, wholeRule: boolean, allRules: boolean) => void
+}
+
+export function ExceptionSheet({ target, sameRule, others = [], recent: recentAll = [], onClose, onSubmit }: ExceptionSheetProps) {
   const recent = recentAll.slice(0, 3)
   const [reason, setReason] = useState(recent[0] ?? '')
   const [whole, setWhole] = useState(true)
+  const [all, setAll] = useState(false)
+  const otherN = others.reduce((a, o) => a + o.n, 0)
+  // 남은 규칙까지 켜면 같은 규칙도 당연히 함께라서 앞 칸은 켜진 채 잠긴다
+  const total = all ? sameRule + otherN : whole ? sameRule : 1
   const input = useRef<HTMLInputElement>(null)
   // 미리 채운 사유는 선택해 두어, 새로 적으면 바로 바뀐다
   useEffect(() => input.current?.select(), [])
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (reason.trim()) onSubmit(reason, whole)
+    if (reason.trim()) onSubmit(reason, whole || all, all)
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return
@@ -60,18 +74,32 @@ export function ExceptionSheet({ target, sameRule, recent: recentAll = [], onClo
           </div>
         )}
         {sameRule > 1 && (
-          <label className={`k-check ${whole ? 'is-on' : ''}`}>
-            <input type="checkbox" className="k-sr" checked={whole} onChange={(e) => setWhole(e.target.checked)} />
+          <label className={`k-check ${whole || all ? 'is-on' : ''}`}>
+            <input type="checkbox" className="k-sr" checked={whole || all} disabled={all} onChange={(e) => setWhole(e.target.checked)} />
             <i />
             {t('sh.sameRule', { n: sameRule })}
           </label>
+        )}
+        {others.length > 0 && (
+          <>
+            <label className={`k-check ${all ? 'is-on' : ''}`}>
+              <input type="checkbox" className="k-sr" checked={all} onChange={(e) => setAll(e.target.checked)} />
+              <i />
+              {t('sh.allRules', { r: others.length, n: otherN })}
+            </label>
+            {all && (
+              <p className="k-note k-allnote" role="status">
+                {t('sh.allList', { list: others.map((o) => t('sh.allItem', { rule: titleOf(o.ruleId), n: o.n })).join(', ') })}
+              </p>
+            )}
+          </>
         )}
         <div className="k-modal-actions">
           <Button onClick={onClose}>
             {t('c.cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={!reason.trim()}>
-            {t('pn.except')}
+            {all ? t('sh.exceptTotal', { n: total }) : t('pn.except')}
           </Button>
         </div>
       </form>

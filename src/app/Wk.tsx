@@ -8,7 +8,7 @@ import type { Finding } from '../lint/analyze'
 import { carryNumbers } from '../lint/numbering'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import { DEFAULT_CONFIG } from '../lint/vendor/tools/ds-lint/types.ts'
-import type { Version, Work } from '../store/db'
+import type { ExceptionRec, Version, Work } from '../store/db'
 import { carryExceptions, exceptedFindings, openFindings, scoreWith } from '../store/exceptions'
 import { styleOf } from '../store/projects'
 import { DEFAULT_TARGET, stopTask, syncTaskWithWork } from '../store/tasks'
@@ -74,6 +74,7 @@ export function Wk({ id }: { id: string }) {
   const [mob, setMob] = useState<null | 'left' | 'right'>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [lastEx, setLastEx] = useState<ExceptionRec[]>([])
   const [draftDials, setDraftDials] = useState<StyleDials | null>(null)
   const [styleSaving, setStyleSaving] = useState(false)
   const [readCard, setReadCard] = useState<StyleRead | null>(null)
@@ -168,7 +169,7 @@ export function Wk({ id }: { id: string }) {
     sheets.setExTarget(null)
     setFocus(null)
   }
-  const { runFix, saveDraft, applyPick, except, unexcept } = editActions(base, { liveCur, fixText: fix.text, draft, exTarget: sheets.exTarget, addAndShow, replaceVersion, setFix, setSaving, setPicking, setDraft, closeException })
+  const { runFix, saveDraft, applyPick, except, unexcept, unexceptMany } = editActions(base, { liveCur, fixText: fix.text, draft, exTarget: sheets.exTarget, addAndShow, replaceVersion, setFix, setSaving, setPicking, setDraft, closeException, setLastEx })
   const { fire, redownload, fork } = fireActions(base, { tokensCss: style.tokensCss, addAndShow, setSaving, closeFire: () => sheets.setFireOpen(false), setTab })
   const closeRead = () => {
     setReadCard(null)
@@ -315,6 +316,8 @@ export function Wk({ id }: { id: string }) {
             onFocus={onFocus}
             onExcept={sheets.setExTarget}
             onUnexcept={unexcept}
+            lastEx={lastEx}
+            onUndoEx={unexceptMany}
             onOpenRule={setOpenRule}
             draft={draft}
             setDraft={setDraft}

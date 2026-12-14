@@ -27,12 +27,12 @@ export function scoreWith(v: Pick<Version, 'violations' | 'exceptions'>): number
 /** 굽기가 열리는가: 구운 판이 아니고, 남은 위반이 0 (예외로 둔 것은 사유가 있을 때만 뺀다) */
 export const canFire = (v: Pick<Version, 'violations' | 'exceptions' | 'source'>) => v.source !== 'fired' && openFindings(v).length === 0
 
-/** 위반 하나(또는 같은 규칙 전부)를 예외로 둔 새 exceptions. 이유가 비면 null */
-export function addExceptions(v: Pick<Version, 'violations' | 'exceptions'>, target: Finding, reason: string, wholeRule: boolean): ExceptionRec[] | null {
+/** 위반 하나(같은 규칙 전부, 남은 규칙 전부)를 예외로 둔 새 exceptions. 이유가 비면 null */
+export function addExceptions(v: Pick<Version, 'violations' | 'exceptions'>, target: Finding, reason: string, wholeRule: boolean, allRules = false): ExceptionRec[] | null {
   const r = reason.trim()
   if (!r) return null
-  // 같은 규칙 모두: 이미 사유가 있는 것은 건드리지 않고, 아직 열린 것에만 붙인다
-  const picks = wholeRule ? v.violations.filter((f) => f === target || (f.ruleId === target.ruleId && !exceptionFor(v, f))) : [target]
+  // 같은 규칙 모두, 남은 규칙 모두: 이미 사유가 있는 것은 건드리지 않고, 아직 열린 것에만 붙인다
+  const picks = wholeRule || allRules ? v.violations.filter((f) => f === target || ((allRules || f.ruleId === target.ruleId) && !exceptionFor(v, f))) : [target]
   const kept = v.exceptions.filter((e) => !picks.some((f) => same(e, f)))
   return [...kept, ...picks.map((f) => ({ ruleId: f.ruleId, line: f.line, col: f.col, reason: r }))]
 }
@@ -63,3 +63,21 @@ export function carryExceptions(parent: Pick<Version, 'violations' | 'exceptions
   }
   return out
 }
+
+/** 남은 위반을 규칙별로 센 것. 예외 시트가 「남은 규칙도」 에 무엇이 함께 예외가 되는지 보여 주는 데 쓴다 */
+export function openByRule(v: Pick<Version, 'violations' | 'exceptions'>, exceptRule?: string): { ruleId: string; n: number }[] {
+  const out: { ruleId: string; n: number }[] = []
+  for (const f of openFindings(v)) {
+    if (f.ruleId === exceptRule) continue
+    const row = out.find((x) => x.ruleId === f.ruleId)
+    if (row) row.n++
+    else out.push({ ruleId: f.ruleId, n: 1 })
+  }
+  return out
+}
+
+/** 이미 쓴 묶음 중 지금도 예외로 남아 있는 것(방금 처리 되돌리기 줄이 쓴다) */
+export const stillExcepted = (v: Pick<Version, 'exceptions'>, batch: ExceptionRec[]): ExceptionRec[] => batch.filter((b) => v.exceptions.includes(b))
+
+/** 묶음을 한 번에 풀어 낸 새 exceptions */
+export const removeExceptions = (v: Pick<Version, 'exceptions'>, batch: ExceptionRec[]): ExceptionRec[] => v.exceptions.filter((e) => !batch.includes(e))

@@ -767,3 +767,7 @@
   justify-content: flex-end;
   gap: 8px;
 }
+/* 예외 시트에서 남은 규칙까지 켰을 때 함께 예외가 되는 곳 목록 */
+.kiln-app .k-allnote {
+  margin-top: -2px;
+}

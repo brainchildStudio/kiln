@@ -1610,3 +1610,16 @@
   height: 0;
   overflow: hidden;
 }
+/* 방금 한 번에 예외로 둔 묶음: 결과를 알리고 한 번에 되돌린다 */
+.k-wk .k-exbatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 8px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+}

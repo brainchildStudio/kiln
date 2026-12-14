@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import type { Finding } from '../lint/analyze'
 import type { ExceptionRec, Version } from '../store/db'
-import { exceptedFindings, openFindings } from '../store/exceptions'
+import { exceptedFindings, openFindings, stillExcepted } from '../store/exceptions'
 import { lineDiff } from './diff'
 import { errorLine, LANE_OF, MODEL_OF, type Provider } from '../agent'
 import { PROVIDERS, useLanes, type Phase } from './useLanes'
@@ -53,6 +53,9 @@ interface CheckProps {
   /** 위반 하나를 예외로 두는 시트를 연다 */
   onExcept: (f: Finding) => void
   onUnexcept: (rec: ExceptionRec) => void
+  /** 방금 한 번에 예외로 둔 묶음과 그 묶음을 한 번에 푸는 동작 */
+  lastEx?: ExceptionRec[]
+  onUndoEx?: (recs: ExceptionRec[]) => void
   /** 펼친 규칙이 바뀌면 알린다(캔버스 핀을 번호와 점으로 가르는 데 쓴다) */
   onOpenRule?: (id: string | undefined) => void
   pick?: PickProps
@@ -129,10 +132,11 @@ function Cands({ f, open, pick }: { f: Finding; open: Finding[]; pick: PickProps
   )
 }
 
-function Check({ cur, focus, onFocus, onExcept, onUnexcept, onOpenRule, pick, level, onLevel, measure, measureFocus, onMeasureFocus, basis }: CheckProps) {
+function Check({ cur, focus, onFocus, onExcept, onUnexcept, lastEx = [], onUndoEx, onOpenRule, pick, level, onLevel, measure, measureFocus, onMeasureFocus, basis }: CheckProps) {
   const ro = cur.source === 'fired'
   const open = openFindings(cur)
   const excepted = exceptedFindings(cur)
+  const batch = stillExcepted(cur, lastEx)
   const [openG, setOpenG] = useState<string | undefined>(open[0]?.ruleId)
   const focused = open.find((v) => v.n === focus)
   useEffect(() => onOpenRule?.(openG), [openG])
@@ -269,6 +273,14 @@ function Check({ cur, focus, onFocus, onExcept, onUnexcept, onOpenRule, pick, le
         {excepted.length > 0 && (
           <section className="k-ex" aria-label={t('pn.exList')}>
             <h3>{t('wk.exceptions')} {excepted.length}</h3>
+            {!ro && batch.length > 1 && onUndoEx && (
+              <div className="k-exbatch" role="status">
+                <span>{t('pn.exBatch', { n: batch.length })}</span>
+                <Button small onClick={() => onUndoEx(batch)}>
+                  {t('pn.exBatchUndo')}
+                </Button>
+              </div>
+            )}
             {excepted.map(({ finding: v, rec }) => (
               <div key={`${v.n}`} className="k-exrow">
                 <div className="k-exline">

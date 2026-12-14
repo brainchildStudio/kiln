@@ -5,13 +5,52 @@ import { host } from '../lint/vendor/tools/ds-lint/host.ts'
 import { analyze, autofix, type Finding } from '../lint/analyze'
 import example from '../lint/vendor/transfer-confirm.example.tsx?raw'
 import { clearAll, listVersions, listWorks, type Version } from './db'
-import { addExceptions, canFire, carryExceptions, exceptedFindings, openFindings, recentReasons, removeException, scoreWith } from './exceptions'
+import { addExceptions, canFire, carryExceptions, exceptedFindings, openByRule, openFindings, recentReasons, removeException, removeExceptions, scoreWith, stillExcepted } from './exceptions'
 import { addVersion, createWork, fireVersion, removeVersion, setExceptions } from './works'
 
 host.parse = parseSync as never
 
 const f = (n: number, ruleId: string, severity: 'error' | 'warn', line: number): Finding => ({ n, ruleId, severity, message: `문구 ${n}`, how: '', line, col: 1, snippet: `s${n}`, fixable: false, el: null })
 const v = (violations: Finding[], exceptions: Version['exceptions'] = [], source: Version['source'] = 'manual') => ({ violations, exceptions, source })
+
+describe('남은 규칙 모두 예외', () => {
+  const a = f(1, 'copy/haeyo', 'warn', 5)
+  const b = f(2, 'copy/haeyo', 'warn', 8)
+  const c = f(3, 'a11y/label', 'error', 9)
+  const d = f(4, 'copy/no-emdash', 'warn', 11)
+
+  test('allRules 면 다른 규칙의 열린 위반까지 같은 사유로 붙는다', () => {
+    const ex = addExceptions(v([a, b, c, d]), a, '같은 사유', false, true)!
+    expect(ex.map((e) => e.ruleId).sort()).toEqual(['a11y/label', 'copy/haeyo', 'copy/haeyo', 'copy/no-emdash'])
+    expect(canFire(v([a, b, c, d], ex))).toBe(true)
+  })
+  test('이미 사유가 있는 것은 그대로 두고 아직 열린 것에만 붙는다', () => {
+    const first = addExceptions(v([a, b, c, d]), c, '먼저 적은 사유', false)!
+    const ex = addExceptions(v([a, b, c, d], first), a, '나중 사유', false, true)!
+    expect(ex.filter((e) => e.reason === '먼저 적은 사유')).toHaveLength(1)
+    expect(ex.filter((e) => e.reason === '나중 사유')).toHaveLength(3)
+  })
+  test('openByRule 은 고른 규칙을 빼고 규칙별 남은 건수를 센다', () => {
+    expect(openByRule(v([a, b, c, d]), 'copy/haeyo')).toEqual([
+      { ruleId: 'a11y/label', n: 1 },
+      { ruleId: 'copy/no-emdash', n: 1 },
+    ])
+    const ex = addExceptions(v([a, b, c, d]), c, '사유', false)!
+    expect(openByRule(v([a, b, c, d], ex), 'copy/haeyo').map((x) => x.ruleId)).toEqual(['copy/no-emdash'])
+  })
+  test('한 번에 둔 묶음은 한 번에 풀린다', () => {
+    const base = v([a, b, c, d])
+    const first = addExceptions(base, d, '앞서 둔 것', false)!
+    const all = addExceptions({ ...base, exceptions: first }, a, '한꺼번에', false, true)!
+    const batch = all.filter((e) => !first.includes(e))
+    expect(batch).toHaveLength(3)
+    expect(stillExcepted({ exceptions: all }, batch)).toHaveLength(3)
+    const after = removeExceptions({ exceptions: all }, batch)
+    expect(after).toEqual(first)
+    expect(stillExcepted({ exceptions: after }, batch)).toHaveLength(0)
+    expect(openFindings({ ...base, exceptions: after }).map((x) => x.n)).toEqual([1, 2, 3])
+  })
+})
 
 describe('예외와 점수', () => {
   const a = f(1, 'copy/haeyo', 'warn', 5)

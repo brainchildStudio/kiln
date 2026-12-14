@@ -35,21 +35,24 @@ test.describe('흐름 1: 예시 시작에서 굽기와 zip 까지', () => {
     const rest = bar.getByRole('button', { name: pattern('nb.rest') })
     await expect(rest).toBeVisible()
 
-    // 남은 곳은 사유를 적어 예외로 둔다. 바가 굽기로 바뀔 때까지 되풀이
+    // 남은 곳: 예외 시트 한 번으로 끝낸다. 자동 고침 직후(남은 규칙 여럿)에서 굽기 버튼이 나올 때까지 4동작
+    // 1) 첫 지적의 예외 단추  2) 사유 입력  3) 「남은 규칙도 같은 사유로」 켜기  4) Enter
     const fire = bar.getByRole('button', { name: k('hm.step3') })
-    for (let i = 0; i < 20 && !(await fire.isVisible()); i++) {
-      await rest.click()
-      await page.getByRole('button', { name: pattern('pn.exceptN') }).first().click()
-      const sheet = page.getByRole('dialog', { name: k('sh.exTitle') })
-      // 같은 규칙 모두는 기본 켜짐, 직전 사유는 미리 채워져 있다. 첫 규칙만 직접 적고 나머지는 Enter 한 번
-      const reason = sheet.getByRole('textbox', { name: k('sh.reason') })
-      if (!(await reason.inputValue())) await reason.fill('예시 화면이라 그대로 둠')
-      const whole = sheet.getByRole('checkbox')
-      if (await whole.count()) await expect(whole).toBeChecked()
-      await reason.press('Enter')
-      await expect(sheet).toBeHidden()
-      await expect(fire.or(rest)).toBeVisible()
-    }
+    await page.getByRole('button', { name: pattern('pn.exceptN') }).first().click()
+    const exSheet = page.getByRole('dialog', { name: k('sh.exTitle') })
+    const reason = exSheet.getByRole('textbox', { name: k('sh.reason') })
+    await reason.fill('예시 화면이라 그대로 둠')
+    // 같은 규칙 모두는 기본 켜짐, 남은 규칙도는 기본 꺼짐(켜기 전에는 굽기가 열리지 않는다)
+    await expect(exSheet.getByRole('checkbox', { name: pattern('sh.sameRule') })).toBeChecked()
+    const all = exSheet.getByRole('checkbox', { name: pattern('sh.allRules') })
+    await expect(all).not.toBeChecked()
+    await exSheet.getByText(pattern('sh.allRules')).click()
+    await expect(all).toBeChecked()
+    // 켜면 함께 예외가 되는 규칙 목록과 총 건수가 보인다
+    await expect(exSheet.getByRole('status')).toContainText(k('sh.allList', { list: '' }).trim())
+    await expect(exSheet.getByRole('button', { name: pattern('sh.exceptTotal') })).toBeEnabled()
+    await reason.press('Enter')
+    await expect(exSheet).toBeHidden()
 
     // 「지금 할 일」 바가 굽기로 바뀐다
     await expect(fire).toBeVisible()
@@ -69,6 +72,32 @@ test.describe('흐름 1: 예시 시작에서 굽기와 zip 까지', () => {
     // 굽고 나면 바가 끝났음과 다시 내려받기를 보인다
     await expect(bar.getByText(k('nb.done'))).toBeVisible()
     await expect(bar.getByRole('button', { name: k('nb.redownload') })).toBeVisible()
+  })
+})
+
+test.describe('흐름 1-2: 한꺼번에 둔 예외 되돌리기', () => {
+  test('남은 규칙도 같은 사유로 둔 뒤 모두 되돌리면 남은 곳이 그대로 돌아온다', async ({ page }) => {
+    await openExample(page)
+    const bar = nextBar(page)
+    await bar.getByRole('button', { name: pattern('pn.autofix') }).click()
+    const rest = bar.getByRole('button', { name: pattern('nb.rest') })
+    await expect(rest).toBeVisible()
+    const before = await rest.textContent()
+
+    await page.getByRole('button', { name: pattern('pn.exceptN') }).first().click()
+    const sheet = page.getByRole('dialog', { name: k('sh.exTitle') })
+    await sheet.getByRole('textbox', { name: k('sh.reason') }).fill('한꺼번에 둠')
+    await sheet.getByText(pattern('sh.allRules')).click()
+    await sheet.getByRole('textbox', { name: k('sh.reason') }).press('Enter')
+    await expect(bar.getByRole('button', { name: k('hm.step3') })).toBeVisible()
+
+    // 결과가 보이고 한 번에 되돌릴 수 있다
+    const undo = page.getByRole('status').filter({ hasText: pattern('pn.exBatch') }).getByRole('button', { name: k('pn.exBatchUndo') })
+    await expect(undo).toBeVisible()
+    await undo.click()
+    await expect(rest).toBeVisible()
+    expect(await rest.textContent()).toBe(before)
+    await expect(bar.getByRole('button', { name: k('hm.step3') })).toHaveCount(0)
   })
 })
 
