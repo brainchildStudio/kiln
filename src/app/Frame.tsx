@@ -40,7 +40,7 @@ interface Props {
   theme?: Theme
   /** 렌더 실측의 대비 기준 단계 */
   level?: ContrastLevel
-  /** 색약 보기: 미리보기에 씌우는 색 필터(정의는 Wk 의 CvdDefs) */
+  /** 색약 보기: 미리보기에 씌우는 색 필터(정의는 workbench/Canvas 의 CvdDefs) */
   cvd?: Cvd
   /** 고칠 값 후보를 잠깐 입혀 보는 덮어쓰기. null 이면 원래대로 */
   tryEdit?: TryEdit | null
