@@ -4,7 +4,8 @@ import { Link, navigate } from '../router'
 import { detectLang } from '../store/detectLang'
 import { BrandLogo } from './BrandLogo'
 import { DropOverlay } from './DropOverlay'
-import { Icon, type IconName } from './icons'
+import { Icon } from './icons'
+import { Button } from './kit'
 import { imageProblem, readDataUrl } from './image'
 import { classifyDrop, classifyPaste, looksLikeCode, useDropImport, usePasteImport, type Pasted } from './paste'
 import { curOf, loadRows, type Row } from './rows'
@@ -18,15 +19,13 @@ import './kit.css'
 import './hm.css'
 import './home.css'
 
-type Mode = 'screen' | 'site' | 'style'
 const RECENT = 3
 const FILE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,.tsx,.jsx,.html,.htm,.md'
 
-const ENTRIES: { key: Mode; icon: IconName; label: () => string; hint: () => string }[] = [
-  { key: 'screen', icon: 'eye', label: () => t('home.in.screen'), hint: () => t('home.in.screen.hint') },
-  { key: 'site', icon: 'link', label: () => t('home.in.site'), hint: () => t('home.in.site.hint') },
-  { key: 'style', icon: 'sliders', label: () => t('home.in.style'), hint: () => t('home.in.style.hint') },
-]
+/** 곁길(사이트 주소, 스타일 만들기)은 주 입력과 따로 쓰는 작은 입력칸이다 */
+type Side = 'site' | 'style'
+/** 알림이 어느 입력 아래에 뜨는지 */
+type Note = { msg: string; at: 'main' | Side } | null
 
 const Arrow = () => (
   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -37,7 +36,7 @@ const Arrow = () => (
 // 시작 길(프로젝트 만들기, 가져오기, 예시)은 누르는 순간에만 받는다. 홈 첫 번들에는 넣지 않는다
 const loadStart = () => import('./startFromInput')
 const loadProjects = () => import('../store/projects')
-const loadExample = () => import('./example')
+const loadStartExample = () => import('./startExample')
 const loadDesignMd = () => import('../profile/designMd')
 
 const badImage = (f: File) => {
@@ -49,74 +48,77 @@ const pinsOf = (r: Row) => r.works.reduce((n, w) => n + (curOf(w, r.vs)?.violati
 
 export function Hm() {
   const [rows, setRows] = useState<Row[] | null>(null)
-  const [mode, setMode] = useState<Mode>('screen')
+  const [side, setSide] = useState<Side | null>(null)
   const [text, setText] = useState('')
+  const [sideText, setSideText] = useState('')
   const [image, setImage] = useState('')
   const [imageName, setImageName] = useState('')
-  const [notice, setNotice] = useState('')
+  const [note, setNote] = useState<Note>(null)
   const [busy, setBusy] = useState(false)
+  const [exampleBusy, setExampleBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
+  const fail = (msg: string, at: 'main' | Side = 'main') => setNote({ msg, at })
 
   useEffect(() => {
     loadRows().then(setRows).catch(() => setRows([]))
   }, [])
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, at: 'main' | Side = 'main') => {
     if (busy) return
     setBusy(true)
-    setNotice('')
+    setNote(null)
     try {
       await fn()
     } catch (e) {
       setBusy(false)
-      setNotice((e as DOMException)?.name === 'QuotaExceededError' ? t('hm.fullBody') : t('home.err'))
+      fail((e as DOMException)?.name === 'QuotaExceededError' ? t('hm.fullBody') : t('home.err'), at)
     }
   }
   // run 안에서 쓰는 시작 길. 실패는 run 이 알림으로 바꾼다
-  const go = async (i: StartInput) => {
+  const go = async (i: StartInput, at: 'main' | Side = 'main') => {
     const r = await (await loadStart()).startFromInput(i)
     if (r.error) {
       setBusy(false)
-      return setNotice(r.error)
+      return fail(r.error, at)
     }
-    if (i.kind === 'url' && mode === 'style') {
+    if (i.kind === 'url' && at === 'style') {
       const w = /^\/w\/([^/?]+)/.exec(r.to)
       if (w) markStyleStart(w[1])
     }
     navigate(r.to, false, r.entry ? { entry: r.entry } : {})
   }
-  const start = (i: StartInput) => run(() => go(i))
+  const start = (i: StartInput, at: 'main' | Side = 'main') => run(() => go(i, at), at)
 
   // 붙여넣기와 끌어 놓기는 상자 안팎 어디서든 같은 길로 바로 시작한다
   const onPasted = async (p: Exclude<Pasted, null>, files: File[]) => {
     if (p.kind === 'code') return start({ kind: 'code', lang: p.lang, code: p.code })
     const f = files[p.index]
     const bad = badImage(f)
-    if (bad) return setNotice(bad)
+    if (bad) return fail(bad)
     start({ kind: 'image', image: await readDataUrl(f), name: f.name })
   }
   usePasteImport(!busy, onPasted)
-  const dragging = useDropImport(!busy, onPasted, () => setNotice(t('dnd.big')))
+  const dragging = useDropImport(!busy, onPasted, () => fail(t('dnd.big')))
 
   const pickFile = async (f: File | undefined) => {
     if (!f) return
     if (/\.md$/i.test(f.name)) {
       return run(async () => {
         const text = await f.text()
-        if (!(await loadDesignMd()).isDesignMd(text)) return (setBusy(false), setNotice(t('home.mdBad')))
+        if (!(await loadDesignMd()).isDesignMd(text)) return (setBusy(false), fail(t('home.mdBad')))
         return go({ kind: 'design', text })
       })
     }
     const d = classifyDrop([f])
-    if (!d) return setNotice(t('home.fileBad'))
-    if (d.kind === 'big') return setNotice(t('dnd.big'))
+    if (!d) return fail(t('home.fileBad'))
+    if (d.kind === 'big') return fail(t('dnd.big'))
     if (d.kind === 'image') {
       const bad = badImage(f)
-      if (bad) return setNotice(bad)
+      if (bad) return fail(bad)
       setImage(await readDataUrl(f))
       setImageName(f.name)
-      return setNotice('')
+      return setNote(null)
     }
     start({ kind: 'code', lang: d.lang, code: await f.text(), name: f.name })
   }
@@ -124,54 +126,65 @@ export function Hm() {
     area.current?.focus()
     try {
       const s = await navigator.clipboard.readText()
-      if (s) setText(s)
+      if (!s.trim()) return fail(t('home.pasteEmpty'))
+      setText(s)
+      setNote(null)
     } catch {
-      /* 권한이 없으면 칸에서 직접 붙여넣음 */
+      fail(t('home.pasteFail'))
     }
   }
   const submit = () => {
-    setNotice('')
-    if (mode === 'style') {
-      if (!text.trim()) return run(async () => navigate(`/p/${(await (await loadProjects()).createProject('')).id}/style`))
-      const url = normalizeUrl(text)
-      return url ? start({ kind: 'url', url }) : setNotice(t('im.urlErr.bad-url'))
-    }
-    if (mode === 'site') {
-      const url = normalizeUrl(text)
-      return url ? start({ kind: 'url', url }) : setNotice(t('im.urlErr.bad-url'))
-    }
+    setNote(null)
     if (image) return start({ kind: 'image', image, name: imageName })
-    if (!text.trim()) return setNotice(t('home.emptyScreen'))
+    if (!text.trim()) {
+      area.current?.focus()
+      return fail(t('home.emptyScreen'))
+    }
     run(async () => {
       if ((await loadDesignMd()).isDesignMd(text)) return go({ kind: 'design', text })
-      if (!looksLikeCode(text)) return (setBusy(false), setNotice(t('home.notCode')))
+      if (!looksLikeCode(text)) return (setBusy(false), fail(t('home.notCode')))
       return go({ kind: 'code', lang: detectLang(text) ?? 'react', code: text })
     })
   }
+  const submitSide = () => {
+    if (!side) return
+    setNote(null)
+    // 스타일 만들기는 주소가 없어도 시작한다(스타일 화면으로)
+    if (side === 'style' && !sideText.trim()) return run(async () => navigate(`/p/${(await (await loadProjects()).createProject('')).id}/style`), 'style')
+    const url = normalizeUrl(sideText)
+    return url ? start({ kind: 'url', url }, side) : fail(t('im.urlErr.bad-url'), side)
+  }
   const onBoxPaste = async (e: React.ClipboardEvent) => {
-    if (mode !== 'screen') return
     const files = [...e.clipboardData.files]
     const p = classifyPaste(files, '')
     if (p?.kind !== 'image') return
     e.preventDefault()
     const f = files[p.index]
     const bad = badImage(f)
-    if (bad) return setNotice(bad)
+    if (bad) return fail(bad)
     setImage(await readDataUrl(f))
     setImageName(f.name)
-    setNotice('')
+    setNote(null)
   }
-  const pick = (k: Mode) => {
-    setMode(k)
-    setText('')
-    setImage('')
-    setNotice('')
+  const openSide = (k: Side) => {
+    setSide(side === k ? null : k)
+    setSideText('')
+    setNote(null)
   }
-  const example = () =>
-    run(async () => {
-      const p = await (await loadProjects()).createProject(t('hm.exampleName'))
-      navigate(`/w/${(await (await loadExample()).createExampleWork(p.id)).id}`)
-    })
+  // 예시는 시안까지 만들어져야 열린다. 중간에 실패하면 시안 없는 프로젝트를 남기지 않고(startExample) 오류를 보인다
+  const example = async () => {
+    if (busy) return
+    setBusy(true)
+    setExampleBusy(true)
+    setNote(null)
+    try {
+      navigate(await (await loadStartExample()).startExample())
+    } catch (e) {
+      setBusy(false)
+      setExampleBusy(false)
+      fail((e as DOMException)?.name === 'QuotaExceededError' ? t('hm.fullBody') : t('home.exampleErr'))
+    }
+  }
 
   const recent = (rows ?? []).slice(0, RECENT)
   return (
@@ -197,19 +210,6 @@ export function Hm() {
           <h1>{t('home.title')}</h1>
           <p>{t('home.lead')}</p>
         </div>
-        <nav className="k-home-chips" aria-label={t('home.entries')}>
-          {ENTRIES.map((e) => (
-            <button key={e.key} type="button" className={`k-home-chip${mode === e.key ? ' is-on' : ''}`} aria-pressed={mode === e.key} disabled={busy} onClick={() => pick(e.key)}>
-              <span className="k-home-ci">
-                <Icon name={e.icon} />
-              </span>
-              <span>
-                <b>{e.label()}</b>
-                <small>{e.hint()}</small>
-              </span>
-            </button>
-          ))}
-        </nav>
         <form
           className="k-home-box"
           onSubmit={(e) => {
@@ -218,51 +218,82 @@ export function Hm() {
           }}
         >
           <div className={`k-home-drop${dragging ? ' is-on' : ''}`}>
-            {mode === 'site' || mode === 'style' ? (
-              <input className="k-home-url" type="text" inputMode="url" autoComplete="off" spellCheck={false} aria-label={mode === 'style' ? t('home.styleUrlLabel') : t('home.siteLabel')} placeholder={mode === 'style' ? t('home.styleUrlPh') : t('home.sitePh')} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
+            {image ? (
+              <div className="k-home-img">
+                <img src={image} alt={t('home.imgAlt')} />
+                <span>{imageName || t('home.imgAlt')}</span>
+                <button type="button" aria-label={t('home.imgRemove')} onClick={() => (setImage(''), setImageName(''))}>
+                  <Icon name="close" size="s" />
+                </button>
+              </div>
             ) : (
-              <>
-                {image ? (
-                  <div className="k-home-img">
-                    <img src={image} alt={t('home.imgAlt')} />
-                    <span>{imageName || t('home.imgAlt')}</span>
-                    <button type="button" aria-label={t('home.imgRemove')} onClick={() => (setImage(''), setImageName(''))}>
-                      <Icon name="close" size="s" />
-                    </button>
-                  </div>
-                ) : (
-                  <textarea ref={area} aria-label={t('home.boxLabel')} placeholder={t('home.boxPh')} value={text} onChange={(e) => setText(e.target.value)} onPaste={onBoxPaste} />
-                )}
-              </>
+              <textarea ref={area} aria-label={t('home.boxLabel')} aria-invalid={note?.at === 'main' && !text.trim() ? true : undefined} placeholder={t('home.boxPh')} value={text} onChange={(e) => setText(e.target.value)} onPaste={onBoxPaste} />
             )}
             <div className="k-home-row">
-              {mode === 'screen' && (
-                <>
-                  <button type="button" className="k-home-ico" onClick={() => file.current?.click()}>
-                    <Icon name="download" size="s" className="k-home-up" />
-                    {t('home.pickFile')}
-                  </button>
-                  <button type="button" className="k-home-ico" onClick={pasteButton}>
-                    <Icon name="code" size="s" />
-                    {t('home.pasteCode')}
-                  </button>
-                  <input ref={file} type="file" hidden accept={FILE_ACCEPT} aria-label={t('home.pickFile')} onChange={(e) => (pickFile(e.target.files?.[0]), (e.target.value = ''))} />
-                </>
-              )}
+              <button type="button" className="k-home-ico" disabled={busy} onClick={() => file.current?.click()}>
+                <Icon name="download" size="s" className="k-home-up" />
+                {t('home.pickFile')}
+              </button>
+              <button type="button" className="k-home-ico" disabled={busy} onClick={pasteButton}>
+                <Icon name="code" size="s" />
+                {t('home.pasteCode')}
+              </button>
+              <input ref={file} type="file" hidden accept={FILE_ACCEPT} aria-label={t('home.pickFile')} onChange={(e) => (pickFile(e.target.files?.[0]), (e.target.value = ''))} />
               <span className="k-home-sp" />
               <kbd className="k-home-kbd">⌘ V</kbd>
-              <button type="submit" className="k-home-go" disabled={busy}>
-                {busy ? t('home.starting') : mode === 'style' ? t('home.styleGo') : t('home.go')}
+              <Button variant="primary" type="submit" className="k-home-go" disabled={busy}>
+                {busy && !exampleBusy ? t('home.starting') : t('home.go')}
                 <Arrow />
-              </button>
+              </Button>
             </div>
           </div>
         </form>
-        {notice ? (
+        {note?.at === 'main' && (
           <p className="k-home-note is-err" role="alert">
-            {notice}
+            {note.msg}
           </p>
-        ) : (
+        )}
+        <nav className="k-home-alt" aria-label={t('home.entries')}>
+          <button type="button" className="k-home-link" aria-expanded={side === 'site'} disabled={busy} onClick={() => openSide('site')}>
+            <Icon name="link" size="s" />
+            {t('home.siteLink')}
+          </button>
+          <button type="button" className="k-home-link" aria-expanded={side === 'style'} disabled={busy} onClick={() => openSide('style')}>
+            <Icon name="sliders" size="s" />
+            {t('home.styleLink')}
+          </button>
+        </nav>
+        {side && (
+          <form
+            className="k-home-side"
+            onSubmit={(e) => {
+              e.preventDefault()
+              submitSide()
+            }}
+          >
+            <input
+              className="k-input k-home-url"
+              type="text"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={side === 'style' ? t('home.styleUrlLabel') : t('home.siteLabel')}
+              placeholder={side === 'style' ? t('home.styleUrlPh') : t('home.sitePh')}
+              value={sideText}
+              autoFocus
+              onChange={(e) => setSideText(e.target.value)}
+            />
+            <Button type="submit" disabled={busy}>
+              {side === 'style' ? t('home.styleGo') : t('home.siteGo')}
+            </Button>
+          </form>
+        )}
+        {note && note.at !== 'main' && (
+          <p className="k-home-note is-err" role="alert">
+            {note.msg}
+          </p>
+        )}
+        {!note && (
           <p className="k-home-note">
             {t('home.note1')} <b>{t('home.note2')}</b>
             {t('home.note3')}
@@ -276,7 +307,7 @@ export function Hm() {
                 <Link to="/projects">{t('home.all')}</Link>
               </div>
             )}
-            <ul className="k-home-grid">
+            <ul className={`k-home-grid${recent.length ? '' : ' is-solo'}`}>
               {recent.map((r) => {
                 const first = r.works[0]
                 const cur = first && curOf(first, r.vs)
@@ -292,13 +323,15 @@ export function Hm() {
                 )
               })}
               <li>
-                <button type="button" className="k-home-pc is-ex" disabled={busy} onClick={example}>
-                  <b>{t('home.example')}</b>
+                <button type="button" className="k-home-pc is-ex" disabled={busy} aria-busy={exampleBusy || undefined} onClick={example}>
+                  <b>{exampleBusy ? t('home.exampleBusy') : t('home.example')}</b>
                   <span>{t('home.exampleBody')}</span>
-                  <em>
-                    {t('home.open')}
-                    <Arrow />
-                  </em>
+                  {!exampleBusy && (
+                    <em>
+                      {t('home.open')}
+                      <Arrow />
+                    </em>
+                  )}
                 </button>
               </li>
             </ul>

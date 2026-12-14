@@ -1,4 +1,5 @@
-import { expect, k, openExample, pattern, readZip, test } from './support.ts'
+import { en } from '../src/i18n/en.ts'
+import { expect, homeGo, homeInput, k, openExample, pattern, readZip, startFromPaste, stubClipboard, test } from './support.ts'
 import type { Page } from '@playwright/test'
 
 // 앱 점검기(src/lint analyze)로 위반 0, 점수 100 을 확인한 코드. 점검 뒤 바로 굽기까지 간다
@@ -12,14 +13,6 @@ const CLEAN_CODE = `export default function Hello() {
 `
 
 const nextBar = (page: Page) => page.getByRole('group', { name: k('nb.label') })
-
-/** 홈의 붙여넣기 상자에 코드를 넣고 점검을 시작한다 */
-async function startFromPaste(page: Page, code: string) {
-  await page.goto('/')
-  await page.getByRole('textbox', { name: k('home.boxLabel') }).fill(code)
-  await page.getByRole('button', { name: k('home.go') }).click()
-  await expect(page).toHaveURL(/\/w\//)
-}
 
 test.describe('흐름 1: 예시 시작에서 굽기와 zip 까지', () => {
   test('자동 고침, 남은 곳 예외 처리, 굽기, zip 다운로드가 한 줄로 이어진다', async ({ page }) => {
@@ -142,12 +135,24 @@ test.describe('흐름 4: 없는 시안 주소', () => {
 })
 
 test.describe('흐름 5: 첫 방문과 키 없음', () => {
-  test('처음 열면 최근 프로젝트 없이 예시 시작만 보인다', async ({ page }) => {
+  test('처음 열면 「시안 점검」과 큰 입력 하나, 그 아래 작은 링크 둘, 예시 시작만 보인다', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1, name: k('home.title') })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: '시안 점검' })).toBeVisible()
+    // 입력은 하나. 입구 셋이 한 칸을 돌려 쓰던 칩은 없다
+    await expect(page.getByRole('textbox')).toHaveCount(1)
+    await expect(homeInput(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: k('home.go') })).toHaveCount(1)
+    await expect(page.locator('[aria-pressed]')).toHaveCount(0)
+    // 사이트 주소와 스타일 만들기는 입력 밖의 작은 링크
+    const alt = page.getByRole('navigation', { name: k('home.entries') })
+    await expect(alt.getByRole('button', { name: k('home.siteLink') })).toBeVisible()
+    await expect(alt.getByRole('button', { name: k('home.styleLink') })).toBeVisible()
     await expect(page.getByRole('button', { name: k('home.example') })).toBeVisible()
     await expect(page.getByRole('heading', { name: k('home.recent') })).toHaveCount(0)
     await expect(page.getByRole('link', { name: k('c.projects') })).toHaveCount(0)
+    // 주 버튼은 주황이 아니다(주황은 굽기 전용)
+    const bg = await homeGo(page).evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(bg).not.toBe('rgb(255, 122, 47)')
   })
 
   test('키가 없으면 AI 탭이 키 없이도 굽기까지 갈 수 있다고 알린다', async ({ page }) => {
@@ -156,4 +161,124 @@ test.describe('흐름 5: 첫 방문과 키 없음', () => {
     await expect(page.getByText(k('pn.noKeyOk'))).toBeVisible()
     await expect(page.getByRole('button', { name: k('pn.addKey') })).toBeVisible()
   })
+})
+
+test.describe('흐름 6: 홈의 입력 상태', () => {
+  test('빈 입력으로 시작하면 오류를 알리고 그대로 홈에 머문다', async ({ page }) => {
+    await page.goto('/')
+    await homeGo(page).click()
+    await expect(page.getByRole('alert')).toHaveText(k('home.emptyScreen'))
+    await expect(page).toHaveURL(/\/$/)
+  })
+
+  test('코드로 읽을 수 없는 글은 오류를 알리고 프로젝트를 만들지 않는다', async ({ page }) => {
+    await page.goto('/')
+    await homeInput(page).fill('그냥 메모입니다')
+    await homeGo(page).click()
+    await expect(page.getByRole('alert')).toHaveText(k('home.notCode'))
+    await expect(page).toHaveURL(/\/$/)
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: k('c.projects') })).toHaveCount(0)
+  })
+
+  test('코드 붙여넣기: 권한이 없으면 안내하고, 비었으면 알리고, 있으면 입력칸에 채운다', async ({ page }) => {
+    await stubClipboard(page, null)
+    await page.goto('/')
+    await page.getByRole('button', { name: k('home.pasteCode') }).click()
+    await expect(page.getByRole('alert')).toHaveText(k('home.pasteFail'))
+    await expect(homeInput(page)).toBeFocused()
+  })
+
+  test('코드 붙여넣기: 클립보드가 비었으면 알린다', async ({ page }) => {
+    await stubClipboard(page, '  ')
+    await page.goto('/')
+    await page.getByRole('button', { name: k('home.pasteCode') }).click()
+    await expect(page.getByRole('alert')).toHaveText(k('home.pasteEmpty'))
+  })
+
+  test('코드 붙여넣기: 클립보드 글이 입력칸에 채워진다', async ({ page }) => {
+    await stubClipboard(page, '<p>hi</p>')
+    await page.goto('/')
+    await page.getByRole('button', { name: k('home.pasteCode') }).click()
+    await expect(homeInput(page)).toHaveValue('<p>hi</p>')
+  })
+
+  test('사이트 주소 링크는 주 입력과 따로 열리고, 잘못된 주소는 그 입력 아래에 알린다', async ({ page }) => {
+    await page.goto('/')
+    const link = page.getByRole('button', { name: k('home.siteLink'), exact: true })
+    await expect(link).toHaveAttribute('aria-expanded', 'false')
+    await link.click()
+    await expect(link).toHaveAttribute('aria-expanded', 'true')
+    const site = page.getByRole('textbox', { name: k('home.siteLabel') })
+    await expect(site).toBeVisible()
+    await expect(homeInput(page)).toBeVisible()
+    await site.fill('이건 주소가 아님')
+    await page.getByRole('button', { name: k('home.siteGo'), exact: true }).click()
+    await expect(page.getByRole('alert')).toHaveText(k('im.urlErr.bad-url'))
+    // 다시 누르면 접힌다
+    await link.click()
+    await expect(site).toHaveCount(0)
+  })
+
+  test('스타일 만들기 링크는 주소 없이도 스타일 화면으로 간다', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: k('home.styleLink') }).click()
+    await page.getByRole('button', { name: k('home.styleGo'), exact: true }).click()
+    await expect(page).toHaveURL(/\/p\/[^/]+\/style$/)
+  })
+
+  test('예시를 누르면 버튼이 「예시 준비 중」으로 바뀌어 잠기고, 끝나면 시안이 열린다', async ({ page }) => {
+    // 예시 시작 묶음을 늦게 줘서 대기 상태를 붙잡는다
+    await page.route('**/src/app/startExample.ts*', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500))
+      await route.continue()
+    })
+    await page.goto('/')
+    await page.getByRole('button', { name: k('home.example') }).click()
+    const busy = page.getByRole('button', { name: k('home.exampleBusy') })
+    await expect(busy).toBeDisabled()
+    await expect(busy).toHaveAttribute('aria-busy', 'true')
+    await expect(homeGo(page)).toBeDisabled()
+    await expect(page).toHaveURL(/\/w\//)
+  })
+
+  test('예시를 만들다 실패하면 오류를 보이고 시안 없는 프로젝트를 남기지 않는다', async ({ page }) => {
+    // 시안 만들기만 실패하는 가짜 모듈(프로젝트는 먼저 만들어진다)
+    await page.route('**/src/app/example.ts*', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: 'export const createExampleWork = async () => { throw new Error("boom") }\nexport const exampleCode = () => ""\nexport const importInto = async () => { throw new Error("boom") }\nexport const takeStyleRead = () => false\n',
+      }),
+    )
+    await page.goto('/')
+    await page.getByRole('button', { name: k('home.example') }).click()
+    await expect(page.getByRole('alert')).toHaveText(k('home.exampleErr'))
+    await expect(page.getByRole('button', { name: k('home.example') })).toBeEnabled()
+    await expect(page).toHaveURL(/\/$/)
+    // 다시 열어도 프로젝트가 없다(있었다면 「프로젝트」 링크와 최근 목록이 뜬다)
+    await page.reload()
+    await expect(page.getByRole('button', { name: k('home.example') })).toBeVisible()
+    await expect(page.getByRole('link', { name: k('c.projects') })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: k('home.recent') })).toHaveCount(0)
+  })
+})
+
+test.describe('흐름 7: 첫 방문 언어', () => {
+  // 저장된 언어가 없는 새 맥락에서 브라우저 언어만 바꿔 연다
+  for (const [locale, title] of [
+    ['ko-KR', k('home.title')],
+    ['en-US', en['home.title']],
+  ] as const) {
+    test(`저장 언어 없음 + 브라우저 ${locale} 이면 ${locale === 'ko-KR' ? '한국어' : '영어'}로 열린다`, async ({ browser, baseURL }) => {
+      const ctx = await browser.newContext({ baseURL, locale })
+      try {
+        const page = await ctx.newPage()
+        await page.goto('/')
+        await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+        expect(await page.evaluate(() => localStorage.getItem('kiln:lang'))).toBeNull()
+      } finally {
+        await ctx.close()
+      }
+    })
+  }
 })

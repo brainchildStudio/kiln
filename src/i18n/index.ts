@@ -9,14 +9,30 @@ const STORE = 'kiln:lang'
 const DICT: Partial<Record<Lang, Record<Key, string>>> = {}
 const subs = new Set<() => void>()
 
-function read(): Lang {
-  try {
-    const v = localStorage.getItem(STORE)
-    if (v === 'en' || v === 'ko') return v
-  } catch {
-    /* 저장소 막힘: 기본값 */
+/** 저장된 언어가 있으면 그것, 없으면 브라우저 언어 목록에서 처음 만나는 ko 또는 en, 그 밖은 en */
+export function resolveLang(stored: string | null | undefined, browser: readonly string[] = []): Lang {
+  if (stored === 'en' || stored === 'ko') return stored
+  for (const b of browser) {
+    const base = b.toLowerCase().split('-')[0]
+    if (base === 'ko' || base === 'en') return base
   }
   return 'en'
+}
+
+function read(): Lang {
+  let stored: string | null = null
+  try {
+    stored = localStorage.getItem(STORE)
+  } catch {
+    /* 저장소 막힘: 브라우저 언어를 따른다 */
+  }
+  let browser: readonly string[] = []
+  try {
+    browser = navigator.languages?.length ? navigator.languages : navigator.language ? [navigator.language] : []
+  } catch {
+    /* navigator 없음(시험): 영어 */
+  }
+  return resolveLang(stored, browser)
 }
 
 // 저장소가 없거나(시험) 막힌 곳(Figma 플러그인 패널)에서는 typeof 만으로도 던지므로 read 의 try 에 맡긴다

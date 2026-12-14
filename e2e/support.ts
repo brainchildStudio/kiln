@@ -50,3 +50,27 @@ export async function openExample(page: Page) {
   await page.getByRole('button', { name: k('home.example') }).click()
   await expect(page).toHaveURL(/\/w\//)
 }
+
+/** 홈의 주 입력(점검할 시안). 홈에는 이 입력이 하나뿐이고, 사이트 주소 입력은 작은 링크를 눌러야 따로 열린다 */
+export const homeInput = (page: Page) => page.getByRole('textbox', { name: k('home.boxLabel') })
+
+/** 홈의 「점검 시작」 */
+export const homeGo = (page: Page) => page.getByRole('button', { name: k('home.go') })
+
+/** 홈의 주 입력에 코드를 넣고 점검을 시작해 시안 화면이 열릴 때까지 간다 */
+export async function startFromPaste(page: Page, code: string) {
+  await page.goto('/')
+  await homeInput(page).fill(code)
+  await homeGo(page).click()
+  await expect(page).toHaveURL(/\/w\//)
+}
+
+/** 클립보드 읽기를 시험용으로 바꾼다(권한 상태에 기대지 않는다). text 가 null 이면 권한 거부 */
+export async function stubClipboard(page: Page, text: string | null) {
+  await page.addInitScript((value) => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { readText: () => (value === null ? Promise.reject(new DOMException('denied', 'NotAllowedError')) : Promise.resolve(value)) },
+    })
+  }, text)
+}
