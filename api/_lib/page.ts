@@ -261,20 +261,26 @@ const URL_ATTRS = new Set(['href', 'xlink:href', 'src', 'poster', 'data-src', 'b
 const SVG_ANIM = new Set(['animate', 'set', 'animatemotion', 'animatetransform'])
 const SRCSET_ATTRS = new Set(['srcset', 'data-srcset'])
 const DROP_ATTRS = new Set(['srcdoc', 'action', 'formaction', 'integrity', 'crossorigin', 'nonce', 'ping'])
-const ATTR = /([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
-const TAG = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([a-zA-Z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^'">])*)(?:>|$)/g
+// 속성 나누기는 브라우저의 토큰 규칙을 그대로 따른다. 이름은 공백, /, >, = 전까지(따옴표와 < 도 이름에 낄 수 있음),
+// 값은 따옴표로 시작하면 짝이 맞는 따옴표까지(짝이 없으면 끝까지), 아니면 공백이나 > 전까지(따옴표가 가운데 있어도 값의 일부).
+// 여기가 브라우저와 다르면 거르기가 본 태그 경계와 브라우저가 본 태그 경계가 갈라져 onerror 같은 속성이 살아남는다
+const ATTR = /(=[^\s/>=]*|[^\s/>=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|["']([\s\S]*)|([^\s>]+)))?/g
+// 태그 하나. 속성 부분은 위 ATTR 와 같은 규칙으로 끝(>)을 찾는다. 이 반복은 > 나 글 끝 말고는 멈추지 않아 되돌아가기가 없다
+const TAG = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([a-zA-Z][^\s/>]*)((?:[\s/]|(?:=[^\s/>=]*|[^\s/>=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|["'][\s\S]*|[^\s>]+))?)*)(?:>|$)/g
+const SAFE_NAME = /^[a-z][a-z0-9_.:-]*$/
+const SAFE_ATTR = /^[a-z_:][a-z0-9_.:-]*$/
 
 /** 태그 하나의 속성을 걸러 다시 쓴다. 버릴 태그면 null */
 function rewriteTag(name: string, rest: string, base: string): string | null {
   const attrs: [string, string | null][] = []
-  for (const m of rest.matchAll(ATTR)) attrs.push([m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? null])
+  for (const m of rest.matchAll(ATTR)) attrs.push([m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? m[5] ?? null])
   const get = (k: string) => attrs.find(([n]) => n === k)?.[1] ?? ''
   if (name === 'meta' && attrs.some(([n]) => n === 'http-equiv')) return null
   if (name === 'link' && !/\bstylesheet\b/i.test(get('rel'))) return null
   if (SVG_ANIM.has(name) && /href/i.test(get('attributename'))) return null
   const out: string[] = []
   for (const [n, v] of attrs) {
-    if (n.startsWith('on') || DROP_ATTRS.has(n)) continue
+    if (n.startsWith('on') || DROP_ATTRS.has(n) || !SAFE_ATTR.test(n)) continue
     if (v === null) {
       out.push(n)
     } else if (URL_ATTRS.has(n)) {
@@ -314,6 +320,7 @@ export function sanitizeHtml(html: string, base: string): { html: string; title:
     if (m[2] === undefined) continue // 주석, CDATA 는 버림
     const name = m[2].toLowerCase()
     const closing = m[1] === '/'
+    if (!SAFE_NAME.test(name)) continue // 이름에 따옴표나 < 가 낀 태그는 버림
     if (DROP_BLOCK.has(name)) {
       if (!closing) {
         const end = new RegExp(`</${name}\\s*>`, 'ig')
@@ -334,7 +341,7 @@ export function sanitizeHtml(html: string, base: string): { html: string; title:
       const e = end.exec(html)
       const stop = e ? e.index : html.length
       const attrs = rewriteTag('style', m[3], base)
-      out += `${attrs}${rewriteCss(html.slice(last, stop), base).replace(/<\//g, '<\\/')}</style>`
+      out += `${attrs}${rewriteCss(html.slice(last, stop), base).replace(/</g, '\\3c ')}</style>`
       last = TAG.lastIndex = e ? e.index + e[0].length : html.length
       continue
     }

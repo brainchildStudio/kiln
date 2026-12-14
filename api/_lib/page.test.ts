@@ -175,3 +175,46 @@ describe('sanitizeHtml: SVG 로 javascript 를 숨기는 길', () => {
     expect(html).toContain('attributename="opacity"')
   })
 })
+
+describe('sanitizeHtml: 거르기를 빠져나가던 입력', () => {
+  const run = (h: string) => sanitizeHtml(h, B).html
+  // 공격 입력은 이 파일 안의 글자로만 둔다
+  const hook = "parent.postMessage('x','*')"
+  test('닫히지 않은 따옴표가 든 태그에서 onerror 를 남기지 않는다', () => {
+    const out = run(`<p>a</p><img src=x"y onerror=${hook}>`)
+    expect(out).not.toMatch(/onerror/i)
+    expect(out).toMatch(/^<p>a<\/p><img src="[^"]*">$/)
+  })
+  test('따옴표가 속성 이름이나 이름 가운데 끼어도 onerror 를 남기지 않는다', () => {
+    for (const h of [`<img "a=1 onerror=${hook}>`, `<img src='x onerror=${hook}>`, `<img/onerror=${hook}>`, `<img src=x\nonerror\n=\n${hook}>`, `<img"onerror=${hook}>`]) {
+      // 값 안에 글자로 남는 것은 괜찮고, 속성 이름으로 살아남지 않으면 된다
+      expect(run(h)).not.toMatch(/[\s"]onerror[=\s>]/i)
+      expect(run(h)).toMatch(/^(<img( [a-z-]+="[^"]*")*>)?$/)
+    }
+  })
+  test('svg 안의 style 에 든 마크업은 태그로 살아나지 않는다', () => {
+    const out = run(`<svg><style><img src=x onerror=${hook}></style></svg>`)
+    expect(out).not.toMatch(/<img/i)
+    expect(out).not.toMatch(/onerror=[^>]*>.*<\/style>.*<img/i)
+    expect(out.match(/</g)).toHaveLength(4) // <svg> <style> </style> </svg> 만
+  })
+  test('math 안의 style 에 든 마크업은 태그로 살아나지 않는다', () => {
+    const out = run(`<math><style><img src=x onerror=${hook}></style></math>`)
+    expect(out).not.toMatch(/<img/i)
+    expect(out.match(/</g)).toHaveLength(4)
+  })
+  test('style 안의 </style 변형과 주석 여는 글자도 태그가 되지 않는다', () => {
+    const out = run(`<svg><style></style foo><!--<img src=x onerror=${hook}>--></style></svg>`)
+    expect(out).not.toMatch(/<img|<!--/i)
+  })
+  test('이름이 깨진 태그와 속성은 버리고, 일반 태그는 그대로 둔다', () => {
+    expect(run('<a"b>x</a"b>')).toBe('x')
+    expect(run('<div data-a="1" @click="x" class=c>t</div>')).toBe('<div data-a="1" class="c">t</div>')
+  })
+  test('닫히지 않은 따옴표가 글 끝까지 이어져도 느려지지 않는다', () => {
+    const t0 = Date.now()
+    run('<a b="'.repeat(20000))
+    run('<a b=\'' + ' x'.repeat(100000))
+    expect(Date.now() - t0).toBeLessThan(1500)
+  })
+})
