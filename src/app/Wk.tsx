@@ -48,6 +48,9 @@ import { useAnalysis } from './useLive'
 import { restyleProject } from './restyle'
 import { AgentsCard } from './Sy'
 import { RULES } from '../lint/vendor/rules/rules.ts'
+import { MissingWork } from './MissingWork'
+import { nextAction, blockedWhy } from './nextAction'
+import { rebuildZip, saveZip } from './redownload'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from './Sheets'
 
 const WIDTHS = [390, 768, 1280]
@@ -457,17 +460,18 @@ export function Wk({ id }: { id: string }) {
       const zip = buildZip({ workName: work.name, version: cur, versions, tokensCss: style.tokensCss, checkerCommit: checkerCommitOf(style.tokensCss), parts })
       const r = await fireVersion(work, cur)
       await markFiredByWork(work.projectId, work.id)
-      const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = ZIP_NAME(work.name)
-      a.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+      saveZip(zip, ZIP_NAME(work.name))
       addAndShow(r.work, r.version)
       setFireOpen(false)
     } finally {
       setSaving(false)
     }
+  })
+  // 구운 뒤에도 같은 묶음을 다시 받는다(새 판을 만들지 않는다)
+  const redownload = guard(async () => {
+    if (!work || !cur) return
+    const z = rebuildZip({ workName: work.name, version: cur, versions, tokensCss: style.tokensCss })
+    saveZip(z.bytes, z.name)
   })
   const fork = guard(async () => {
     if (!work || !cur) return
@@ -576,22 +580,7 @@ export function Wk({ id }: { id: string }) {
     setDelTarget(null)
   })
 
-  if (missing) {
-    return (
-      <div className="kiln-app k-wk">
-        <header className="k-top">
-          <Link to="/" className="k-brand">
-            <BrandLogo />
-            <span className="k-sr"> {t('wk.home')}</span>
-          </Link>
-        </header>
-        <div className="k-missing">
-          <b>{t('wk.missing')}</b>
-          <p className="k-note">{t('wk.missingBody')}</p>
-        </div>
-      </div>
-    )
-  }
+  if (missing) return <MissingWork />
   if (!work || !cur) return <div className="kiln-app k-wk" aria-busy="true" />
 
   const shown = view.map((v) => (v === cur.id ? liveCur : byId.get(v))).filter((v): v is Version => !!v)
@@ -602,7 +591,16 @@ export function Wk({ id }: { id: string }) {
   const fireOk = canFire(cur) && parsed && !parse.err && !edited
   // 원본을 보는 중이면 가져오기는 끝나고 점검 중, 고친 판이면 고치기, 굽기 가능하면 굽기
   const step = fired ? 4 : cur.id === original?.id ? 1 : fireOk ? 3 : 2
-  const fireWhy = edited ? t('sy.fireHold') : open.length > 0 ? t('wk.fireWhy', { n: open.length }) : parse?.err ? t('wk.parseFail') : t('wk.checking')
+  // 오른쪽 패널 바닥 「지금 할 일」 바의 단계. 굽기가 막힌 이유도 여기서 나온다
+  const next = nextAction({ fired, edited, parsed, parseErr: !!parse?.err, open: open.length, fixable: fix.fixed, fixBusy: fix.busy })
+  const fireWhy = blockedWhy(next) ?? ''
+  // 남은 곳으로: 지금 보는 곳 다음 것을 짚는다(누를 때마다 한 칸씩)
+  const goRest = () => {
+    if (!open.length) return
+    const at = open.findIndex((v) => v.n === focus)
+    setTab('check')
+    setFocus(open[(at + 1) % open.length].n)
+  }
   const count = (v: Version | undefined) => {
     const o = v ? openFindings(v) : []
     const must = o.filter((f) => f.severity === 'error').length
@@ -723,19 +721,19 @@ export function Wk({ id }: { id: string }) {
                 <span className="k-badge-sub">{auditNow ? t('cmp.issues', { n: auditNow.items.length }) : t('cmp.auditWait')}</span>
               </>
             ) : (
-              <>
-                <span>
-                  {t('wk.score')} <b className={`k-m is-${sevOfScore((liveCur ?? cur).score)}`}>{(liveCur ?? cur).score}</b>
-                </span>
-                <span>
-                  {t('wk.issues')} <b className="k-m">{open.length}</b>
-                </span>
-              </>
+              <span>
+                {t('wk.score')} <b className={`k-m is-${sevOfScore((liveCur ?? cur).score)}`}>{(liveCur ?? cur).score}</b>
+              </span>
             )}
-            {/* 예외로 둔 것이 있으면 점수가 그만큼 후해졌다는 걸 같이 보인다 */}
+            {/* 예외로 둔 것이 있으면 점수가 그만큼 후해졌다는 걸 점수 바로 옆에 같이 보인다 */}
             {(liveCur ?? cur).exceptions.length > 0 && (
               <span title={t('wk.exceptedTip')}>
                 {t('wk.excepted')} <b className="k-m">{(liveCur ?? cur).exceptions.length}</b>
+              </span>
+            )}
+            {!isUrl && (
+              <span>
+                {t('wk.issues')} <b className="k-m">{open.length}</b>
               </span>
             )}
             {!isUrl && (
@@ -748,7 +746,8 @@ export function Wk({ id }: { id: string }) {
             )}
           </div>
           <span className="k-firewrap" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
-            <Button variant="fire" className={fired ? 'is-done' : fireOk ? 'is-ready' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)} title={!fireOk && !fired ? fireWhy : undefined} aria-describedby={!fireOk && !fired ? 'k-fire-why' : undefined}>
+            {/* 헤더의 굽기는 보조 단추. 주황 주 행동은 오른쪽 패널 바닥 바 하나에만 둔다 */}
+            <Button className={fired ? 'is-done' : ''} icon={fired ? 'check' : 'flame'} disabled={!fireOk} onClick={() => setFireOpen(true)} aria-describedby={!fireOk && !fired ? 'k-fire-why' : undefined}>
               {fired ? t('wk.fired') : t('hm.step3')}
             </Button>
             {!fireOk && !fired && (
@@ -985,7 +984,7 @@ export function Wk({ id }: { id: string }) {
         {pendingTask ? (
           <TaskSide task={pendingTask} onAsk={() => askAgain(pendingTask)} onKeys={goKeys} />
         ) : (
-        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} pick={{ ctx: pickCtx, code: cur.code, busy: picking, onTry: setTryEdit, onApply: applyPick }} level={level} onLevel={setLevel} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} basis={{ example: work.example, show: !style.custom && !fired, cardUp: !!readCard, ready: !!siteNow, onRead: () => siteNow && setReadCard(readStyle(siteNow)) }} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} autoStart={hasStyleStart(id)} onStartDismiss={() => clearStyleStart(id)} ref0={ref0} pinned={work.baselineId === cur.id} onPin={cur.source === 'original' || cur.source === 'site' ? () => pinBaseline(true) : undefined} onUnpin={() => pinBaseline(false)} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
+        <Right onAsk={taskOfWork?.status === 'needs' ? () => askAgain(taskOfWork) : undefined} note={taskOfWork && <TaskNote task={taskOfWork} inFoot={taskOfWork.status === 'needs'} onAsk={() => askAgain(taskOfWork)} onKeys={goKeys} />} versions={versions} lanes={lanes} onKeys={goKeys} cur={liveCur ?? cur} pick={{ ctx: pickCtx, code: cur.code, busy: picking, onTry: setTryEdit, onApply: applyPick }} level={level} onLevel={setLevel} measure={measure} measureFocus={measureFocus} onMeasureFocus={setMeasureFocus} basis={{ example: work.example, show: !style.custom && !fired, cardUp: !!readCard, ready: !!siteNow, onRead: () => siteNow && setReadCard(readStyle(siteNow)) }} original={original} tab={shownTab} setTab={setTab} compare={work.sourceUrl ? <Cmp code={cur.code} url={work.sourceUrl} dials={style.dials} accent={accent} samples={siteNow} audit={auditNow} focusKey={measureFocus} onFocus={setMeasureFocus} adopting={styleSaving} onAdopt={adoptSite} autoStart={hasStyleStart(id)} onStartDismiss={() => clearStyleStart(id)} ref0={ref0} pinned={work.baselineId === cur.id} onPin={cur.source === 'original' || cur.source === 'site' ? () => pinBaseline(true) : undefined} onUnpin={() => pinBaseline(false)} rechecking={rechecking} onRecheck={recheck} note={cmpNote?.id === id ? cmpNote.text : ''} /> : undefined} focus={focus} fix={{ fixed: fix.fixed, busy: fix.busy }} onFix={runFix} next={next} onRest={goRest} onFire={() => setFireOpen(true)} onRedownload={redownload} onFocus={onFocus} onExcept={setExTarget} onUnexcept={unexcept} onOpenRule={setOpenRule} draft={draft} setDraft={setDraft} saving={saving} onSave={saveDraft} styleTab={styleTab} />
         )}
       </div>
       <div className="k-mdock">

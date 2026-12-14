@@ -80,7 +80,7 @@
   background: var(--line-05);
   color: var(--tx-f0);
 }
-/* 굽기: 주황은 여기에만. 못 구울 때는 주황 칩 바탕에 흐린 글자 */
+/* 굽기: 주황은 여기에만. 작업대에서는 오른쪽 패널 바닥 「지금 할 일」 바의 굽기 단계 버튼 하나 */
 .kiln-app .k-btn.is-fire {
   background: var(--accent-bg);
   color: var(--accent);
@@ -98,8 +98,8 @@
 .kiln-app .k-btn.is-fire.is-ready:hover:not(:disabled) {
   background: #f06a1b;
 }
-.kiln-app .k-btn.is-fire.is-done:disabled,
-.kiln-app .k-btn.is-fire.is-done {
+.kiln-app .k-btn.is-done:disabled,
+.kiln-app .k-btn.is-done {
   background: var(--ok-bg);
   color: var(--ok);
   opacity: 1;

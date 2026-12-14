@@ -9,6 +9,8 @@ import { PROVIDERS, useLanes, type Phase } from './useLanes'
 import { t } from '../i18n'
 import { Icon, type IconName } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
+import { NextBar, ScoreExNote } from './NextBar'
+import type { Next } from './nextAction'
 import { StyleTab, type StyleTabProps } from './Sy'
 import { itemKey, type MeasureView } from './measureView'
 import { CONTRAST_LEVELS, MAX_ELEMENTS, type AuditItem, type ContrastLevel } from '../preview/measure'
@@ -127,7 +129,7 @@ function Cands({ f, open, pick }: { f: Finding; open: Finding[]; pick: PickProps
   )
 }
 
-function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, onOpenRule, pick, level, onLevel, measure, measureFocus, onMeasureFocus, basis }: CheckProps) {
+function Check({ cur, focus, onFocus, onExcept, onUnexcept, onOpenRule, pick, level, onLevel, measure, measureFocus, onMeasureFocus, basis }: CheckProps) {
   const ro = cur.source === 'fired'
   const open = openFindings(cur)
   const excepted = exceptedFindings(cur)
@@ -169,6 +171,7 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
         <div className="k-sum">
           <span className={`k-score is-${scoreSev}`}>{cur.score}</span>
           <span className="k-of">/ 100</span>
+          <ScoreExNote n={excepted.length} />
           <dl>
             <div>
               <dt className="k-muted">{t('wk.mustFix')}</dt>
@@ -177,10 +180,6 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
             <div>
               <dt className="k-muted">{t('wk.review')}</dt>
               <dd className="k-m">{warns}</dd>
-            </div>
-            <div>
-              <dt className="k-muted">{t('wk.exceptions')}</dt>
-              <dd className="k-m">{excepted.length}</dd>
             </div>
           </dl>
           <div className="k-sumbar" aria-hidden="true">
@@ -287,26 +286,6 @@ function Check({ cur, focus, fix, onFix, onAsk, onFocus, onExcept, onUnexcept, o
           </section>
         )}
       </div>
-      {!ro && (
-        <div className="k-rfoot">
-          {onAsk && <Button onClick={onAsk}>{t('tk.askAgain')}</Button>}
-          {fix.fixed > 0 ? (
-            <>
-              <span>
-                <Dot sev={open.length ? 'err' : 'ok'} /> {t('pn.leftPre')} <span className="k-m">{open.length}</span>{t('pn.leftPost')}
-              </span>
-              <Button variant="primary" disabled={fix.busy} onClick={onFix}>
-                {t('pn.autofix', { n: fix.fixed })}
-              </Button>
-            </>
-          ) : open.length > 0 ? (
-            // 자동으로 고칠 게 없는데 남은 것이 있으면, 굽기까지 갈 다음 행동을 알려 준다
-            <span className="k-rnext">{t('pn.nextSteps', { n: open.length })}</span>
-          ) : (
-            <span>{t('pn.noAutofix')}</span>
-          )}
-        </div>
-      )}
     </>
   )
 }
@@ -557,6 +536,11 @@ interface RightProps extends CheckProps {
   styleTab: StyleTabProps
   /** 주소로 가져온 작업이면 비교 탭의 내용. 없으면 탭도 없다 */
   compare?: ReactNode
+  /** 패널 바닥 「지금 할 일」 바의 단계와 행동 */
+  next: Next
+  onRest: () => void
+  onFire: () => void
+  onRedownload: () => void
 }
 
 const TABS: { value: Tab; label: string; icon: IconName }[] = [
@@ -567,7 +551,7 @@ const TABS: { value: Tab; label: string; icon: IconName }[] = [
   { value: 'code', get label() { return t('hm.code') }, icon: 'code' },
 ]
 
-export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, note, compare, ...c }: RightProps) {
+export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, note, compare, next, onRest, onFire, onRedownload, ...c }: RightProps) {
   const n = openFindings(c.cur).length
   const tabs = TABS.filter((x) => x.value !== 'compare' || compare)
   const now = tabs.find((x) => x.value === tab) ?? tabs[0]
@@ -602,6 +586,7 @@ export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, 
           <Code cur={c.cur} original={original} draft={draft} setDraft={setDraft} saving={saving} onSave={onSave} />
         </div>
       )}
+      <NextBar next={next} fixBusy={c.fix.busy} onFix={c.onFix} onRest={onRest} onFire={onFire} onRedownload={onRedownload} onAsk={c.onAsk} />
     </Panel>
   )
 }

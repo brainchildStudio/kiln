@@ -979,22 +979,45 @@
 .k-wk .k-exrow .k-why {
   padding: 4px 0 0 23px;
 }
-.k-wk .k-rfoot {
+.k-wk .k-next {
   flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  box-shadow: inset 0 1px 0 var(--line-08);
+  background: var(--ink-12);
+}
+.k-wk .k-next-why {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+.k-wk .k-next-act {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 44px;
-  padding: 0 10px 0 14px;
-  box-shadow: inset 0 1px 0 var(--line-08);
+}
+.k-wk .k-next-act .k-btn.is-block {
+  flex: 1;
+  height: 32px;
+}
+.k-wk .k-exnote {
+  align-self: center;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: var(--r-m);
+  background: var(--ink-25);
   color: var(--tx-98);
   font-size: var(--fs-xs);
 }
-.k-wk .k-rfoot .k-btn {
-  margin-left: auto;
-}
-.k-wk .k-rfoot .k-m {
-  color: var(--tx-f0);
+.k-wk .k-missing .k-missing-back {
+  justify-self: start;
+  margin-top: 12px;
+  text-decoration: none;
 }
 
 /* AI 탭 */
@@ -1283,7 +1306,6 @@
   z-index: 5;
   width: min(340px, calc(100% - 24px));
 }
-.k-wk .k-rfoot .k-rnext{white-space:normal;line-height:1.45;color:var(--tx-98);font-size:var(--fs-xs)}
 
 /* 모바일: 머리 / 미리보기 / 아래 시트(오른쪽 패널) / 왼쪽 서랍. 데스크톱 배치는 그대로 */
 .k-wk .k-mbtn,

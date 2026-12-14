@@ -389,9 +389,6 @@
   min-height: 120px;
   max-height: 260px;
 }
-.k-wk .k-rfoot .k-btn + .k-btn {
-  margin-left: 0;
-}
 .k-tk-nm small .k-m {
   min-width: 0;
   overflow: hidden;
