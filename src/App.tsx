@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLang } from './i18n'
 import { navigate, usePath } from './router'
-import { parseDeepLink, type DeepLink } from './app/deeplink'
+import { needsConfirm, parseDeepLink, type DeepLink } from './app/deeplink'
+import { DeepLinkConfirm } from './app/DeepLinkConfirm'
 import { t } from './i18n'
 import { getWork } from './store/db'
 import { Hm } from './app/Hm'
@@ -57,11 +58,12 @@ function Routes() {
   return <Hm />
 }
 
-/** 주소줄로 들어온 시작: 기본 스타일 프로젝트를 만들고 주소를 가져오거나 붙여넣기 시트를 연다. 끝나면 주소의 쿼리는 사라진다 */
+/** 주소줄로 들어온 시작: 기본 스타일 프로젝트를 만들고 주소를 가져오거나 붙여넣기 시트를 연다. 끝나면 주소의 쿼리는 사라진다. 주소 가져오기는 확인을 한 번 거친 뒤에 시작한다 */
 function DeepLinkRun({ link, onDone }: { link: DeepLink; onDone: () => void }) {
   const ran = useRef(false)
+  const [ok, setOk] = useState(!needsConfirm(link))
   useEffect(() => {
-    if (ran.current) return
+    if (!ok || ran.current) return
     ran.current = true
     ;(async () => {
       try {
@@ -72,7 +74,19 @@ function DeepLinkRun({ link, onDone }: { link: DeepLink; onDone: () => void }) {
         navigate('/', true)
       }
     })().finally(onDone)
-  }, [link, onDone])
+  }, [link, ok, onDone])
+  if (!ok && link.kind === 'url') {
+    return (
+      <DeepLinkConfirm
+        url={link.url}
+        onConfirm={() => setOk(true)}
+        onCancel={() => {
+          navigate('/', true)
+          onDone()
+        }}
+      />
+    )
+  }
   return (
     <div className="kiln-app" aria-busy="true" role="status">
       {link.kind === 'url' && t('im.urlFetching')}

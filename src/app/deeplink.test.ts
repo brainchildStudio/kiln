@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseDeepLink } from './deeplink'
+import { needsConfirm, parseDeepLink } from './deeplink'
 import { normalizeUrl } from './urlImport'
 
 describe('parseDeepLink', () => {
@@ -27,5 +27,12 @@ describe('parseDeepLink', () => {
   })
   it('normalizeUrl 은 공백을 다듬는다', () => {
     expect(normalizeUrl('  example.com/x ')).toBe('https://example.com/x')
+  })
+})
+
+describe('needsConfirm', () => {
+  it('?url= 은 확인을 거치고, 서버에 나가지 않는 붙여넣기는 거치지 않는다', () => {
+    expect(needsConfirm(parseDeepLink('?url=example.com')!)).toBe(true)
+    expect(needsConfirm(parseDeepLink('?start=paste')!)).toBe(false)
   })
 })

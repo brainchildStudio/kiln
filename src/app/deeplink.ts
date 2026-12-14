@@ -14,5 +14,8 @@ export function parseDeepLink(search: string): DeepLink | null {
   return q.get('start') === 'paste' ? { kind: 'paste' } : null
 }
 
+/** 주소줄 신호 중 사용자가 한 번 확인해야 하는 것. 링크 하나로 서버가 남의 주소를 받아 오게 되는 url 만 해당 */
+export const needsConfirm = (link: DeepLink): boolean => link.kind === 'url'
+
 /** 프로젝트 첫 화면으로 넘기는 신호. 가져오기 시트를 어떻게 열지 */
 export type DeepEntry = { kind: 'paste' } | { kind: 'image'; image: string } | { kind: 'url'; url: string; error: string } | { kind: 'figma'; url?: string } | { kind: 'design'; text: string }
