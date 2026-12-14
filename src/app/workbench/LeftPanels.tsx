@@ -1,5 +1,6 @@
 // 작업대 왼쪽 패널: 판 목록, 더 가져오기, 스타일 요약
 import { t } from '../../i18n'
+import { Link } from '../../router'
 import { sourceName } from '../../fire/bundle'
 import type { Version } from '../../store/db'
 import { colorsOf, type ResolvedStyle } from '../../store/projects'
@@ -124,17 +125,26 @@ export function ImportPanel({ onOpen }: { onOpen: (src: ImportSource['key']) => 
 
 interface StyleProps {
   style: ResolvedStyle
-  /** 저장 전 편집값이 있으면 true */
-  edited: boolean
+  /** 스타일 화면(편집은 거기서만)으로 가는 프로젝트 번호 */
+  projectId?: string
   previewCss: string
   exceptions: number
   pins: boolean
   onPins: (on: boolean) => void
 }
 
-export function StylePanel({ style, edited, previewCss, exceptions, pins, onPins }: StyleProps) {
+export function StylePanel({ style, projectId, previewCss, exceptions, pins, onPins }: StyleProps) {
   return (
-    <Panel title={t('pj.style')} icon="sliders" className="k-base" right={<span className={`k-chip ${edited ? 'is-edited' : ''}`}>{edited ? t('sy.pill') : style.name}</span>}>
+    <Panel title={t('pj.style')} icon="sliders" className="k-base" right={
+        <>
+          <span className="k-chip">{style.name}</span>
+          {projectId && (
+            <Link to={`/p/${projectId}/style`} className="k-btn is-sm" aria-label={t('pj.styleEditOf', { name: style.name })}>
+              {t('pj.styleEdit')}
+            </Link>
+          )}
+        </>
+      }>
       <div className="k-pb">
         <div className="k-sy-strip" aria-hidden="true">
           {colorsOf(previewCss).map((c, i) => (

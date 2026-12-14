@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { REF_IMAGE_TYPES, type Provider } from '../agent'
 import { t } from '../i18n'
 import type { Lang } from '../lint/analyze'
@@ -18,6 +18,12 @@ import { importFromUrl } from './urlImport'
 import { StyleReadCard } from './StyleReadCard'
 import type { StyleRead, StyleSamples } from '../profile/read'
 import type { StyleOverrides } from '../profile/style'
+import './kit.css'
+import './hm.css'
+import './pj.css'
+
+/** Figma 공식 도움말: 접속 키(개인 액세스 토큰) 만드는 법 */
+const FIGMA_KEY_HELP = 'https://help.figma.com/hc/en-us/articles/8085703771159-Manage-personal-access-tokens'
 
 const LANGS: [Lang, string][] = [
   ['react', 'React + Tailwind'],
@@ -212,6 +218,17 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
   const onDropped = (p: { kind: string; index?: number }, files: File[]) => p.kind === 'image' && p.index !== undefined && onPicture(files[p.index])
   usePasteImport(img, onDropped)
   useDropImport(img, onDropped)
+  // 탭 목록: 좌우 화살표로 고를 수 있는 가져오기 길 사이를 옮긴다
+  const onTabKey = (e: KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    const ready = IMPORT_SOURCES.filter((o) => o.ready)
+    const at = ready.findIndex((o) => o.key === source)
+    const next = ready[(at + step + ready.length) % ready.length]
+    e.preventDefault()
+    setSource(next.key)
+    document.getElementById(`im-tab-${next.key}`)?.focus()
+  }
   const agents = PICKS[pick]
   const missing = agents.filter((p) => !has[p])
   const lines = code ? code.split('\n').length : 0
@@ -220,15 +237,16 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
     <div className="k-scrim">
       <section className="k-modal k-hm-import" role="dialog" aria-modal="true" aria-label={t('pj.importDraft')}>
         <h2>{t('pj.importDraft')}</h2>
-        <div className="k-pj-src" role="group" aria-label={t('im.ways')}>
+        <div className="k-pj-src" role="tablist" aria-label={t('im.ways')} onKeyDown={onTabKey}>
           {IMPORT_SOURCES.map((o) => (
-            <button key={o.key} type="button" className={o.ready ? (o.key === source ? 'is-on' : '') : 'is-soon'} data-soon={t('c.soon')} disabled={!o.ready} aria-pressed={o.key === source} onClick={() => setSource(o.key)}>
+            <button key={o.key} id={`im-tab-${o.key}`} type="button" role="tab" className={o.ready ? (o.key === source ? 'is-on' : '') : 'is-soon'} data-soon={t('c.soon')} disabled={!o.ready} aria-selected={o.key === source} aria-controls="im-panel" tabIndex={o.key === source ? 0 : -1} onClick={() => setSource(o.key)}>
               <Icon name={o.icon} />
               {o.label}
               {!o.ready && <i>{t('c.soon')}</i>}
             </button>
           ))}
         </div>
+        <div className="k-im-panel" id="im-panel" role="tabpanel" aria-labelledby={`im-tab-${source}`}>
         {img ? (
           <>
         <div className="k-label">
@@ -319,7 +337,12 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
           <label className="k-label">
             <span className="k-hm-lab">
               {t('im.figToken')}
-              <small>{t('im.figTokenHelp')}</small>
+              <small>
+                {t('im.figTokenHelp')}{' '}
+                <a href={FIGMA_KEY_HELP} target="_blank" rel="noopener noreferrer">
+                  {t('im.figTokenHow')}
+                </a>
+              </small>
             </span>
             <input className="k-input" type="password" autoComplete="off" spellCheck={false} aria-label={t('im.figToken')} value={figToken} onChange={(e) => setFigToken(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && !fetching && goFigma()} />
           </label>
@@ -380,7 +403,7 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
                 {t('im.upload')}
               </Button>
               <input ref={fileRef} type="file" accept={gen ? '.zip,.tsx,.jsx,.html' : '.tsx,.jsx,.html'} hidden aria-label={t('im.upload')} onChange={(e) => onFile(e.target.files?.[0])} />
-              <small>{gen ? t('im.genKinds') : t('im.fileKinds')}</small>
+              {gen && <small>{t('im.genKinds')}</small>}
             </div>
           </div>
           <label className="k-label">
@@ -396,6 +419,7 @@ export function ImportSheet({ onClose, onImport, onImage, busy, error, initial =
             {err}
           </p>
         )}
+        </div>
         <div className="k-modal-actions">
           <Button onClick={onClose}>{t('c.cancel')}</Button>
           {img ? (

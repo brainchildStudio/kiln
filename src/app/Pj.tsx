@@ -391,8 +391,8 @@ export function Pj({ id }: { id: string }) {
           <div className="k-hm-rh">
             {t('pj.style')}
             <span className="k-pj-rhs">{style.name}</span>
-            <Link to={`/p/${p.id}/style`} className="k-btn is-sm k-pj-open">
-              {t('pj.openBtn')}
+            <Link to={`/p/${p.id}/style`} className="k-btn is-sm k-pj-open" aria-label={t('pj.styleEditOf', { name: style.name })}>
+              {t('pj.styleEdit')}
             </Link>
           </div>
           <Panel title={t('pj.csp')} icon="sliders" className="k-hm-card2">

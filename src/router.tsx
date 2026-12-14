@@ -35,7 +35,7 @@ export function usePath(): string {
   return path
 }
 
-export function Link({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+export function Link({ to, className, children, 'aria-label': ariaLabel, 'aria-current': ariaCurrent }: { to: string; className?: string; children: ReactNode; 'aria-label'?: string; 'aria-current'?: 'page' }) {
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
@@ -46,7 +46,7 @@ export function Link({ to, className, children }: { to: string; className?: stri
     window.scrollTo(0, 0)
   }
   return (
-    <a href={to} className={className} onClick={onClick}>
+    <a href={to} className={className} aria-label={ariaLabel} aria-current={ariaCurrent} onClick={onClick}>
       {children}
     </a>
   )

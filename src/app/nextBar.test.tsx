@@ -12,7 +12,7 @@ import type { Version } from '../store/db'
 
 afterEach(() => setLang('ko'))
 
-const base: NextIn = { fired: false, edited: false, parsed: true, parseErr: false, open: 0, fixable: 0, fixBusy: false }
+const base: NextIn = { fired: false, parsed: true, parseErr: false, open: 0, fixable: 0, fixBusy: false }
 const noop = () => {}
 const html = (n: Next, extra: Partial<Parameters<typeof NextBar>[0]> = {}) =>
   renderToStaticMarkup(<NextBar next={n} fixBusy={false} onFix={noop} onRest={noop} onFire={noop} onRedownload={noop} {...extra} />)
@@ -51,11 +51,10 @@ describe('지금 할 일: 단계', () => {
     const fix = nextAction({ ...base, open: 3, fixable: 2, fixBusy: true })
     expect(html(fix, { fixBusy: true })).toMatch(/<button[^>]*disabled=""[^>]*>[^<]*(<[^>]*>)*[^<]*안전한 것 자동 고침/)
   })
-  test('점검 중, 코드 읽기 실패, 스타일 저장 전에는 행동 버튼 없이 이유만 보인다', () => {
+  test('점검 중, 코드 읽기 실패에는 행동 버튼 없이 이유만 보인다', () => {
     for (const [i, why] of [
       [{ parsed: false }, '점검 중'],
       [{ parseErr: true }, '코드 읽기 실패'],
-      [{ edited: true, open: 4 }, '스타일을 저장하거나 되돌린 뒤 굽기'],
     ] as [Partial<NextIn>, string][]) {
       const n = nextAction({ ...base, ...i })
       expect(html(n)).toContain(why)

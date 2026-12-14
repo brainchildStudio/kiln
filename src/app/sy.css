@@ -295,3 +295,47 @@
   background: var(--warn-bg);
   box-shadow: inset 0 0 0 1px #d6b84f40;
 }
+
+/* 코드 이름은 라벨 옆 보조 글씨로만 둔다 */
+:is(.k-wk, .k-sb-dials) .k-sy-tag {
+  letter-spacing: 0;
+}
+/* 내보내기: 파일 이름은 펼친 안에서만 보인다 */
+:is(.k-wk, .k-sb-dials) .k-sy-export {
+  margin-top: 6px;
+  border-top: 1px solid var(--line-05);
+}
+:is(.k-wk, .k-sb-dials) .k-sy-export > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  cursor: pointer;
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  list-style: none;
+}
+:is(.k-wk, .k-sb-dials) .k-sy-export > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.k-wk, .k-sb-dials) .k-sy-export > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.12s ease;
+}
+:is(.k-wk, .k-sb-dials) .k-sy-export[open] > summary::before {
+  transform: rotate(45deg);
+}
+:is(.k-wk, .k-sb-dials) .k-sy-export > summary:focus-visible {
+  outline: 2px solid var(--line-18);
+  outline-offset: 2px;
+  border-radius: var(--r-m);
+}
+:is(.k-wk, .k-sb-dials) .k-sy-export > .k-sy-sec {
+  margin-top: 10px;
+}

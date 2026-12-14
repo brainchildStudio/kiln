@@ -173,7 +173,7 @@ export function Sb({ id }: { id: string }) {
             )}
             <p className="k-note k-sb-lead">{t('sb.dialLead')}</p>
             <div className="k-sb-dials">
-              <StyleTab dials={dials} onChange={setDraftDials} accent={accent} edited={edited} saving={dialSaving} onReset={() => setDraftDials(null)} onSave={saveStyleDials} score={null} fixed={fixedCount(dials, accent)} noScore />
+              <StyleTab dials={dials} onChange={setDraftDials} accent={accent} edited={edited} saving={dialSaving} onReset={() => setDraftDials(null)} onSave={saveStyleDials} fixed={fixedCount(dials, accent)} />
             </div>
             <details className="k-sb-biz">
               <summary>{t('sb.bizTitle')}</summary>

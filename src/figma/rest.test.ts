@@ -98,7 +98,7 @@ describe('fetchFigmaFrame', () => {
   })
   test('403, 404, 노드 없음, 토큰 없음, 네트워크', async () => {
     stub(() => json({}, 403))
-    expect(await fetchFigmaFrame('bad', 'A', '1:1')).toMatchObject({ ok: false, error: expect.stringContaining('토큰') })
+    expect(await fetchFigmaFrame('bad', 'A', '1:1')).toMatchObject({ ok: false, error: expect.stringContaining('접속 키') })
     stub(() => json({}, 404))
     expect(await fetchFigmaFrame('t', 'A', '1:1')).toMatchObject({ ok: false, error: expect.stringContaining('파일') })
     stub(() => json({ nodes: { '1:1': null } }))

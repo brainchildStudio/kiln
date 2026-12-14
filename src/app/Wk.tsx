@@ -3,20 +3,17 @@
 // 고치기 editActions, 판 기록 versionActions, 비교 compare, 스타일 기준 styleActions, 일 맡기기 useTasks
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { t } from '../i18n'
-import { navigate, useLeaveGuard } from '../router'
-import type { Finding } from '../lint/analyze'
-import { carryNumbers } from '../lint/numbering'
+import { navigate } from '../router'
 import { RULES } from '../lint/vendor/rules/rules.ts'
 import { DEFAULT_CONFIG } from '../lint/vendor/tools/ds-lint/types.ts'
 import type { ExceptionRec, Version, Work } from '../store/db'
-import { carryExceptions, exceptedFindings, openFindings, scoreWith } from '../store/exceptions'
+import { exceptedFindings, openFindings } from '../store/exceptions'
 import { styleOf } from '../store/projects'
 import { DEFAULT_TARGET, stopTask, syncTaskWithWork } from '../store/tasks'
 import { originOf } from '../store/works'
 import { paletteOf } from '../profile/compare'
 import { profileOf } from '../profile/model'
 import { readStyle, type StyleRead } from '../profile/read'
-import { fixedCount, lintConfigOf, sameDials, tokensCssOf, type StyleDials } from '../profile/style'
 import type { Cvd } from '../preview/cvd'
 import type { AuditReport, ContrastLevel } from '../preview/measure'
 import './theme.css'
@@ -38,7 +35,6 @@ import { clearStyleStart, hasStyleStart } from './styleStart'
 import { AgentsCard } from './Sy'
 import { TaskComposer, TaskNote, TaskPending, TaskRail, TaskRunning, TaskSide, clearTaskDraft } from './Tk'
 import { useLanes } from './useLanes'
-import { useAnalysis } from './useLive'
 import type { Base } from './workbench/base'
 import { MobileClose, MobileDock, WkStatus } from './workbench/Chrome'
 import { CanvasFrames, CanvasPill, CvdDefs, GAP, WidthSeg, useCanvasWidth, type FrameProps } from './workbench/Canvas'
@@ -49,7 +45,7 @@ import { makeGuard } from './workbench/guard'
 import { HeaderFire, ScoreBadge, WkHeader } from './workbench/Header'
 import { ImportPanel, StylePanel, VersionsPanel } from './workbench/LeftPanels'
 import { SheetLayer } from './workbench/SheetLayer'
-import { styleActions, styleScoreOf } from './workbench/styleActions'
+import { styleActions } from './workbench/styleActions'
 import { useSheets } from './workbench/useSheets'
 import { useTasks } from './workbench/useTasks'
 import { useWorkData } from './workbench/useWork'
@@ -75,7 +71,6 @@ export function Wk({ id }: { id: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [lastEx, setLastEx] = useState<ExceptionRec[]>([])
-  const [draftDials, setDraftDials] = useState<StyleDials | null>(null)
   const [styleSaving, setStyleSaving] = useState(false)
   const [readCard, setReadCard] = useState<StyleRead | null>(null)
   const [failMsg, setFailMsg] = useState<string | null>(null)
@@ -87,25 +82,13 @@ export function Wk({ id }: { id: string }) {
   // 비교 기준: 원본, 없으면 일·이미지로 만든 첫 판(works.ts originOf)
   const original = originOf(versions)
 
-  // 스타일 탭: 저장 전 편집값은 이 화면에서만 쓴다(미리보기, 점검, 점수). 저장하면 프로젝트 기준이 된다
+  // 스타일 편집은 프로젝트의 스타일 화면 하나에서만 한다. 여기서는 저장된 기준을 읽어 쓴다
   const accent = profileOf(project ?? undefined).accent
-  const dials = draftDials ?? style.dials
-  const edited = !sameDials(dials, style.dials)
-  useLeaveGuard(edited, t('sy.leaveUnsaved'))
-  const previewCss = edited ? tokensCssOf(dials, accent) : style.tokensCss
-  const dialKey = JSON.stringify(dials)
-  const liveA = useAnalysis(cur, lintConfigOf(dials, accent), dialKey, edited)
-  const baseA = useAnalysis(cur, lintConfigOf(style.dials, accent, true), JSON.stringify(style.dials), edited)
-  const asVersion = (v: Version, a: { findings: Finding[] }): Version => {
-    const violations = carryNumbers(v.violations, a.findings)
-    const exceptions = carryExceptions(v, violations)
-    return { ...v, violations, exceptions, score: scoreWith({ violations, exceptions }) }
-  }
+  const dials = style.dials
+  const previewCss = style.tokensCss
+
   const cmp = useCompare(work, cur, style.dials, accent)
   const { siteSamples, cmpNow, remeasure, rechecking, cmpNote } = cmp
-  const liveCur = cur && edited && liveA ? asVersion(cur, liveA) : cur
-  const baseCur = cur && edited && baseA ? asVersion(cur, baseA) : cur
-
   const guard = makeGuard(setFailMsg)
   const syncTask = (w: Work, vs: Version[]) => syncTaskWithWork(w, vs).catch(() => {})
   const base: Base = { id, work, cur, versions, lintConfig: style.lintConfig, guard }
@@ -169,13 +152,13 @@ export function Wk({ id }: { id: string }) {
     sheets.setExTarget(null)
     setFocus(null)
   }
-  const { runFix, saveDraft, applyPick, except, unexcept, unexceptMany } = editActions(base, { liveCur, fixText: fix.text, draft, exTarget: sheets.exTarget, addAndShow, replaceVersion, setFix, setSaving, setPicking, setDraft, closeException, setLastEx })
+  const { runFix, saveDraft, applyPick, except, unexcept, unexceptMany } = editActions(base, { liveCur: cur, fixText: fix.text, draft, exTarget: sheets.exTarget, addAndShow, replaceVersion, setFix, setSaving, setPicking, setDraft, closeException, setLastEx })
   const { fire, redownload, fork } = fireActions(base, { tokensCss: style.tokensCss, addAndShow, setSaving, closeFire: () => sheets.setFireOpen(false), setTab })
   const closeRead = () => {
     setReadCard(null)
     sheets.closeImport()
   }
-  const { setLevel, saveStyle, applyRead, adoptSite } = styleActions({ id, project, setProject, setVersions, dials: style.dials, draftDials, setDraftDials, setStyleSaving, closeRead, guard })
+  const { setLevel, applyRead, adoptSite } = styleActions({ id, project, setProject, setVersions, dials: style.dials, setStyleSaving, closeRead, guard })
   // 방금 가져온 작업이 처음 그려지면 그 값에서 스타일을 읽는다
   useEffect(() => setReadCard(null), [id])
   const { onStyleRead, recheck, pinBaseline } = compareActions(base, { cmp, addAndShow, setWork, setVersions, setReadCard })
@@ -183,28 +166,16 @@ export function Wk({ id }: { id: string }) {
   if (missing) return <MissingWork />
   if (!work || !cur) return <div className="kiln-app k-wk" aria-busy="true" />
 
-  const shown = view.map((v) => (v === cur.id ? liveCur : byId.get(v))).filter((v): v is Version => !!v)
-  const open = openFindings(liveCur ?? cur)
+  const shown = view.map((v) => (v === cur.id ? cur : byId.get(v))).filter((v): v is Version => !!v)
+  const open = openFindings(cur)
   const errors = open.filter((v) => v.severity === 'error').length
-  const { fired, parsed, parseFail, fireOk, step, next, fireWhy } = fireStateOf({ cur, original, parse, edited, open: open.length, fix })
+  const { fired, parsed, parseFail, fireOk, step, next, fireWhy } = fireStateOf({ cur, original, parse, open: open.length, fix })
   // 남은 곳으로: 지금 보는 곳 다음 것을 짚는다(누를 때마다 한 칸씩)
   const goRest = () => {
     if (!open.length) return
     const at = open.findIndex((v) => v.n === focus)
     setTab('check')
     setFocus(open[(at + 1) % open.length].n)
-  }
-  const ready = !edited || (!!liveA && !!baseA)
-  const styleTab = {
-    dials,
-    onChange: setDraftDials,
-    accent,
-    edited,
-    saving: styleSaving,
-    onReset: () => setDraftDials(null),
-    onSave: saveStyle,
-    score: styleScoreOf(liveCur, baseCur, ready),
-    fixed: fixedCount(dials, accent),
   }
   const wOf = (vid: string) => widths[vid] ?? 390
   const setWidth = (vid: string, x: number) => setWidths({ ...widths, [vid]: x })
@@ -249,7 +220,7 @@ export function Wk({ id }: { id: string }) {
     <div className={`kiln-app k-wk ${isUrl ? 'is-url' : ''} ${mob ? `is-m-${mob}` : ''}`}>
       <CvdDefs />
       <WkHeader menuOpen={mob === 'left'} onMenu={() => setMob(mob === 'left' ? null : 'left')} project={project} step={step} checkSev={checkSev} work={work} onRenamed={setWork} source={cur.source}>
-        <ScoreBadge isUrl={isUrl} match={cmpNow?.score} audit={auditNow} version={liveCur ?? cur} open={open.length} errors={errors} />
+        <ScoreBadge isUrl={isUrl} match={cmpNow?.score} audit={auditNow} version={cur} open={open.length} errors={errors} />
         <HeaderFire fired={fired} fireOk={fireOk} why={fireWhy} onFire={() => sheets.setFireOpen(true)} />
       </WkHeader>
       {failMsg && (
@@ -264,7 +235,7 @@ export function Wk({ id }: { id: string }) {
           <TaskRail tasks={tasks} selId={selTask ?? taskOfWork?.id ?? null} onOpen={openTask} onNew={() => setComposer(!composer)} />
           <VersionsPanel versions={versions} byId={byId} curId={cur.id} view={view} side={side} onPick={pick} onDelete={sheets.setDelTarget} />
           <ImportPanel onOpen={(src) => sheets.openImport(src)} />
-          <StylePanel style={style} edited={edited} previewCss={previewCss} exceptions={exceptedFindings(cur).length} pins={pins} onPins={setPins} />
+          <StylePanel style={style} projectId={project?.id} previewCss={previewCss} exceptions={exceptedFindings(cur).length} pins={pins} onPins={setPins} />
           <Panel title={t('sy.agents')} icon="link">
             <AgentsCard dials={dials} />
           </Panel>
@@ -294,7 +265,7 @@ export function Wk({ id }: { id: string }) {
             versions={versions}
             lanes={lanes}
             onKeys={goKeys}
-            cur={liveCur ?? cur}
+            cur={cur}
             pick={{ ctx: pickCtx, code: cur.code, busy: picking, onTry: setTryEdit, onApply: applyPick }}
             level={level}
             onLevel={setLevel}
@@ -323,7 +294,6 @@ export function Wk({ id }: { id: string }) {
             setDraft={setDraft}
             saving={saving}
             onSave={saveDraft}
-            styleTab={styleTab}
           />
         )}
       </div>

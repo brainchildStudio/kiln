@@ -351,7 +351,19 @@
 }
 .k-pj-src button.is-on {
   background: var(--ink-2a);
-  box-shadow: inset 0 0 0 1px var(--line-18);
+  box-shadow: inset 0 0 0 1px var(--line-18), inset 0 -2px 0 var(--tx-f0);
+  color: var(--tx-f0);
+  font-weight: 700;
+}
+.k-pj-src button:not(.is-on) {
+  font-weight: 450;
+}
+.k-pj-src button.is-on:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px var(--line-18), inset 0 -2px 0 var(--tx-f0);
+}
+.k-pj-src button:focus-visible {
+  outline: 2px solid var(--line-18);
+  outline-offset: 2px;
 }
 .k-pj-src i {
   display: none;

@@ -531,6 +531,16 @@
   color: var(--tx-80);
   font-size: var(--fs-xs);
 }
+.k-hm-lab small a {
+  color: var(--tx-f0);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.k-im-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
 .k-hm-paste {
   position: relative;
   height: 220px;

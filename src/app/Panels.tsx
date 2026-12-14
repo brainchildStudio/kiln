@@ -11,7 +11,6 @@ import { Icon, type IconName } from './icons'
 import { Button, Dot, Panel, Seg, sevOfScore } from './kit'
 import { NextBar, ScoreExNote } from './NextBar'
 import type { Next } from './nextAction'
-import { StyleTab, type StyleTabProps } from './Sy'
 import { itemKey, type MeasureView } from './measureView'
 import { CONTRAST_LEVELS, MAX_ELEMENTS, type AuditItem, type ContrastLevel } from '../preview/measure'
 import { candidatesOf, previewOf, sameValueOf, spanOf, type PickCtx, type TryEdit } from './fixPick'
@@ -23,7 +22,7 @@ const ruleTitleOf = (id: string) => {
   return r ? ruleTitle(r) : id
 }
 
-export type Tab = 'check' | 'style' | 'ai' | 'code' | 'compare'
+export type Tab = 'check' | 'ai' | 'code' | 'compare'
 
 interface FixInfo {
   fixed: number
@@ -545,7 +544,6 @@ interface RightProps extends CheckProps {
   setDraft: (d: string | null) => void
   saving: boolean
   onSave: () => void
-  styleTab: StyleTabProps
   /** 주소로 가져온 작업이면 비교 탭의 내용. 없으면 탭도 없다 */
   compare?: ReactNode
   /** 패널 바닥 「지금 할 일」 바의 단계와 행동 */
@@ -558,12 +556,11 @@ interface RightProps extends CheckProps {
 const TABS: { value: Tab; label: string; icon: IconName }[] = [
   { value: 'compare', get label() { return t('cmp.tab') }, icon: 'layers' },
   { value: 'check', get label() { return t('pn.tabCheck') }, icon: 'checks' },
-  { value: 'style', get label() { return t('sy.tab') }, icon: 'sliders' },
   { value: 'ai', label: 'AI', icon: 'spark' },
   { value: 'code', get label() { return t('hm.code') }, icon: 'code' },
 ]
 
-export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, styleTab, note, compare, next, onRest, onFire, onRedownload, ...c }: RightProps) {
+export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, versions, lanes, onKeys, note, compare, next, onRest, onFire, onRedownload, ...c }: RightProps) {
   const n = openFindings(c.cur).length
   const tabs = TABS.filter((x) => x.value !== 'compare' || compare)
   const now = tabs.find((x) => x.value === tab) ?? tabs[0]
@@ -587,7 +584,6 @@ export function Right({ tab, setTab, original, draft, setDraft, saving, onSave, 
       {tab === 'compare' && compare}
       {tab === 'check' && note && <div className="k-tk-side">{note}</div>}
       {tab === 'check' && <Check {...c} />}
-      {tab === 'style' && <StyleTab {...styleTab} />}
       {tab === 'ai' && (
         <div className="k-rbody">
           <Ai cur={c.cur} versions={versions} lanes={lanes} onKeys={onKeys} />

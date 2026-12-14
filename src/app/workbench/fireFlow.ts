@@ -33,20 +33,18 @@ interface StateIn {
   cur: Version
   original: Version | undefined
   parse: Parse
-  /** 저장 전 스타일 편집값이 있으면 true */
-  edited: boolean
   open: number
   fix: { fixed: number; busy: boolean }
 }
 
-export function fireStateOf({ cur, original, parse, edited, open, fix }: StateIn) {
+export function fireStateOf({ cur, original, parse, open, fix }: StateIn) {
   const fired = cur.source === 'fired'
   const parsed = parse?.id === cur.id
-  const fireOk = canFire(cur) && parsed && !parse.err && !edited
+  const fireOk = canFire(cur) && parsed && !parse.err
   // 원본을 보는 중이면 가져오기는 끝나고 점검 중, 고친 판이면 고치기, 굽기 가능하면 굽기
   const step = fired ? 4 : cur.id === original?.id ? 1 : fireOk ? 3 : 2
   // 오른쪽 패널 바닥 「지금 할 일」 바의 단계. 굽기가 막힌 이유도 여기서 나온다
-  const next = nextAction({ fired, edited, parsed, parseErr: !!parse?.err, open, fixable: fix.fixed, fixBusy: fix.busy })
+  const next = nextAction({ fired, parsed, parseErr: !!parse?.err, open, fixable: fix.fixed, fixBusy: fix.busy })
   const fireWhy = blockedWhy(next) ?? ''
   /** 지금 판의 코드를 읽었는데 읽기에 실패했으면 true */
   const parseFail = parsed && !!parse.err

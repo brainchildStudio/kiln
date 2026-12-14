@@ -224,6 +224,9 @@ export function St() {
               <span className="k-r">{t('st.keysSub')}</span>
             </div>
             <div className="k-pb">
+              <p className="k-stnokey" data-testid="st-nokey">
+                {t('st.noKey')}
+              </p>
               {keys && KEY_ROWS.map((r) => <KeyRow key={r.p} {...r} saved={keys[r.p]} onChange={loadKeys} />)}
               <p className="k-note k-stnote">{t('st.keysNote')}</p>
             </div>

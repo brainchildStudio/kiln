@@ -282,3 +282,79 @@ test.describe('흐름 7: 첫 방문 언어', () => {
     })
   }
 })
+
+test.describe('흐름 8: 가져오기 시트와 스타일 한 곳', () => {
+  test('가져오기 시트: 고른 탭은 밑줄과 굵은 글씨로 구분되고, 코드 탭은 한 줄 설명, Figma 탭은 접속 키와 도움말 링크를 보인다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openExample(page)
+    await page.getByRole('button', { name: k('src.code') }).click()
+    const dialog = page.getByRole('dialog', { name: k('pj.importDraft') })
+    const tabs = dialog.getByRole('tab')
+    await expect(tabs).toHaveCount(5)
+    const on = dialog.getByRole('tab', { selected: true })
+    await expect(on).toHaveCount(1)
+    await expect(on).toHaveText(k('src.code'))
+    const look = (el: Element) => {
+      const s = getComputedStyle(el)
+      return { weight: Number(s.fontWeight), shadow: s.boxShadow }
+    }
+    const a = await on.evaluate(look)
+    const b = await dialog.getByRole('tab', { selected: false }).first().evaluate(look)
+    expect(a.weight).toBeGreaterThanOrEqual(700)
+    expect(b.weight).toBeLessThan(700)
+    // 색이 아니라 밑줄 그림자로도 다르다
+    expect(a.shadow).not.toBe(b.shadow)
+    await expect(dialog.getByText(k('im.kinds'), { exact: true })).toBeVisible()
+
+    await dialog.getByRole('tab', { name: k('src.figma') }).click()
+    await expect(dialog.getByRole('tab', { selected: true })).toHaveText(k('src.figma'))
+    await expect(dialog.locator('.k-hm-lab').filter({ hasText: k('im.figToken') })).toBeVisible()
+    const help = dialog.getByRole('link', { name: k('im.figTokenHow') })
+    await expect(help).toHaveAttribute('href', /^https:\/\/help\.figma\.com\//)
+    await expect(dialog).not.toContainText('액세스 토큰')
+    await page.screenshot({ path: '.omc/ux-shots/import-sheet-1280.png' })
+  })
+
+  test('스타일 편집은 스타일 화면에만 있다: 다이얼 이름, 내보내기 한 곳, 작업대에는 요약과 편집 링크', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    await page.getByRole('button', { name: k('home.styleLink') }).click()
+    await page.getByRole('button', { name: k('home.styleGo'), exact: true }).click()
+    await expect(page).toHaveURL(/\/p\/[^/]+\/style$/)
+
+    for (const key of ['sy.hue', 'sy.unit', 'sy.motion'] as const) {
+      await expect(page.getByText(k(key), { exact: true }).first()).toBeVisible()
+    }
+    // 코드 이름은 작은 보조 글씨로만
+    await expect(page.locator('.k-sy-tag').first()).toBeVisible()
+    // 내보내기는 한 곳, 파일 이름은 열기 전까지 보이지 않는다
+    const exp = page.getByTestId('sy-export')
+    await expect(page.getByTestId('sy-export')).toHaveCount(1)
+    await expect(exp.locator('summary')).toContainText(k('sy.export'))
+    await expect(page.getByText('tailwind-theme.css').first()).toBeHidden()
+    await page.screenshot({ path: '.omc/ux-shots/style-page-1280.png' })
+    await exp.locator('summary').click()
+    await expect(page.getByText('tailwind-theme.css').first()).toBeVisible()
+
+    // 작업대: 다이얼 없이 요약과 편집 링크
+    await openExample(page)
+    await expect(page.locator('input[type="range"]')).toHaveCount(0)
+    await expect(page.getByTestId('sy-export')).toHaveCount(0)
+    const edit = page.getByRole('link', { name: /스타일 편집/ })
+    await expect(edit).toHaveText(k('pj.styleEdit'))
+    await expect(edit).toHaveAttribute('href', /\/p\/[^/]+\/style$/)
+    await page.screenshot({ path: '.omc/ux-shots/workbench-style-1280.png' })
+    await edit.click()
+    await expect(page).toHaveURL(/\/p\/[^/]+\/style$/)
+    await expect(page.locator('input[type="range"]').first()).toBeVisible()
+  })
+
+  test('설정은 「키 없이도」 줄이 키 입력보다 먼저 나온다', async ({ page }) => {
+    await page.goto('/settings')
+    const first = page.getByTestId('st-nokey')
+    await expect(first).toHaveText(k('st.noKey'))
+    const y1 = (await first.boundingBox())!.y
+    const y2 = (await page.getByRole('textbox').first().boundingBox())!.y
+    expect(y1).toBeLessThan(y2)
+  })
+})

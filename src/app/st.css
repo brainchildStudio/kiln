@@ -236,3 +236,11 @@
 .k-st .k-stnote.is-bad {
   color: var(--err);
 }
+
+/* 키 없이도 쓸 수 있다는 한 줄: 키 입력칸보다 먼저 */
+.k-stnokey {
+  margin: 0 0 12px;
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
