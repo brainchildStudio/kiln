@@ -31,9 +31,20 @@ export const canFire = (v: Pick<Version, 'violations' | 'exceptions' | 'source'>
 export function addExceptions(v: Pick<Version, 'violations' | 'exceptions'>, target: Finding, reason: string, wholeRule: boolean): ExceptionRec[] | null {
   const r = reason.trim()
   if (!r) return null
-  const picks = wholeRule ? v.violations.filter((f) => f.ruleId === target.ruleId) : [target]
+  // 같은 규칙 모두: 이미 사유가 있는 것은 건드리지 않고, 아직 열린 것에만 붙인다
+  const picks = wholeRule ? v.violations.filter((f) => f === target || (f.ruleId === target.ruleId && !exceptionFor(v, f))) : [target]
   const kept = v.exceptions.filter((e) => !picks.some((f) => same(e, f)))
   return [...kept, ...picks.map((f) => ({ ruleId: f.ruleId, line: f.line, col: f.col, reason: r }))]
+}
+
+/** 이 판에서 쓴 예외 사유, 최근 것부터 겹치지 않게 max 개 (예외 시트의 직전 사유 칩) */
+export function recentReasons(v: Pick<Version, 'exceptions'>, max = 3): string[] {
+  const out: string[] = []
+  for (let i = v.exceptions.length - 1; i >= 0 && out.length < max; i--) {
+    const r = v.exceptions[i].reason.trim()
+    if (r && !out.includes(r)) out.push(r)
+  }
+  return out
 }
 
 export const removeException = (v: Pick<Version, 'exceptions'>, rec: ExceptionRec): ExceptionRec[] => v.exceptions.filter((e) => e !== rec)

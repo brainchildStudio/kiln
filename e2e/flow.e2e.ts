@@ -41,10 +41,12 @@ test.describe('흐름 1: 예시 시작에서 굽기와 zip 까지', () => {
       await rest.click()
       await page.getByRole('button', { name: pattern('pn.exceptN') }).first().click()
       const sheet = page.getByRole('dialog', { name: k('sh.exTitle') })
-      await sheet.getByRole('textbox', { name: k('sh.reason') }).fill('예시 화면이라 그대로 둠')
+      // 같은 규칙 모두는 기본 켜짐, 직전 사유는 미리 채워져 있다. 첫 규칙만 직접 적고 나머지는 Enter 한 번
+      const reason = sheet.getByRole('textbox', { name: k('sh.reason') })
+      if (!(await reason.inputValue())) await reason.fill('예시 화면이라 그대로 둠')
       const whole = sheet.getByRole('checkbox')
-      if (await whole.count()) await whole.check({ force: true })
-      await sheet.getByRole('button', { name: k('pn.except'), exact: true }).click()
+      if (await whole.count()) await expect(whole).toBeChecked()
+      await reason.press('Enter')
       await expect(sheet).toBeHidden()
       await expect(fire.or(rest)).toBeVisible()
     }

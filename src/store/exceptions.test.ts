@@ -5,7 +5,7 @@ import { host } from '../lint/vendor/tools/ds-lint/host.ts'
 import { analyze, autofix, type Finding } from '../lint/analyze'
 import example from '../lint/vendor/transfer-confirm.example.tsx?raw'
 import { clearAll, listVersions, listWorks, type Version } from './db'
-import { addExceptions, canFire, carryExceptions, exceptedFindings, openFindings, removeException, scoreWith } from './exceptions'
+import { addExceptions, canFire, carryExceptions, exceptedFindings, openFindings, recentReasons, removeException, scoreWith } from './exceptions'
 import { addVersion, createWork, fireVersion, removeVersion, setExceptions } from './works'
 
 host.parse = parseSync as never
@@ -36,6 +36,20 @@ describe('예외와 점수', () => {
     expect(ex).toHaveLength(2)
     expect(openFindings({ ...base, exceptions: ex }).map((x) => x.n)).toEqual([3])
     expect(removeException({ exceptions: ex }, ex[0])).toHaveLength(1)
+  })
+  test('같은 규칙 전부 적용은 이미 사유가 있는 것을 덮어쓰지 않는다', () => {
+    const first = addExceptions(v([a, b, c]), a, '먼저 적은 사유', false)!
+    const ex = addExceptions({ violations: [a, b, c], exceptions: first }, b, '나중 사유', true)!
+    expect(ex).toHaveLength(2)
+    expect(ex.find((e) => e.line === a.line)!.reason).toBe('먼저 적은 사유')
+    expect(ex.find((e) => e.line === b.line)!.reason).toBe('나중 사유')
+  })
+  test('직전 사유: 최근 순, 겹침 없이, 최대 3개, 빈 사유는 뺀다', () => {
+    const rec = (reason: string, line: number) => ({ ruleId: 'x', line, col: 1, reason })
+    expect(recentReasons({ exceptions: [] })).toEqual([])
+    const ex = [rec('가', 1), rec('나', 2), rec(' ', 3), rec('다', 4), rec('가', 5), rec('라', 6)]
+    expect(recentReasons({ exceptions: ex })).toEqual(['라', '가', '다'])
+    expect(recentReasons({ exceptions: ex }, 5)).toEqual(['라', '가', '다', '나'])
   })
   test('굽기 조건: 위반 0 또는 모두 사유 있는 예외, 구운 판은 불가', () => {
     expect(canFire(v([a]))).toBe(false)

@@ -2,6 +2,7 @@
 import type { StyleOverrides } from '../../profile/style'
 import type { Provider } from '../../agent'
 import type { Version } from '../../store/db'
+import { openFindings, recentReasons } from '../../store/exceptions'
 import { ImportSheet, type ImageInput, type ImportInput } from '../ImportSheet'
 import { DeleteVersionSheet, ExceptionSheet, FireSheet, type Parts } from '../Sheets'
 import type { SheetState } from './useSheets'
@@ -27,7 +28,7 @@ export function SheetLayer({ sheets: s, cur, workName, has, saving, on }: Props)
   return (
     <>
       {s.importOpen && <ImportSheet initial={s.importSrc} prefill={s.prefill} has={has} onApplyStyle={on.applyStyle} busy={s.importing} onClose={s.closeImport} onImport={on.import} onImage={on.image} />}
-      {s.exTarget && <ExceptionSheet target={s.exTarget} sameRule={cur.violations.filter((f) => f.ruleId === s.exTarget!.ruleId).length} onClose={() => s.setExTarget(null)} onSubmit={on.except} />}
+      {s.exTarget && <ExceptionSheet target={s.exTarget} sameRule={openFindings(cur).filter((f) => f.ruleId === s.exTarget!.ruleId).length} recent={recentReasons(cur)} onClose={() => s.setExTarget(null)} onSubmit={on.except} />}
       {s.fireOpen && <FireSheet workName={workName} cur={cur} busy={saving} onClose={() => s.setFireOpen(false)} onFire={on.fire} />}
       {s.delTarget && <DeleteVersionSheet version={s.delTarget} onClose={() => s.setDelTarget(null)} onDelete={on.remove} />}
     </>
