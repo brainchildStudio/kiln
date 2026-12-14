@@ -33,3 +33,7 @@ public/preview/
 
 # 빌드 정보
 tsconfig.tsbuildinfo
+
+# e2e 결과(pnpm e2e)
+e2e/.results/
+e2e/.report/
