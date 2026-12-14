@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { analyzeCode } from '../lint/client'
-import { buildPreview } from '../preview/srcdoc'
 
 // 동시에 떠 있을 수 있는 미리보기 프레임 수. 프레임마다 작은 페이지 하나를 돌리므로 카드가 많아도 이 수까지만 띄운다
 // (이전 사이드 프로젝트 스튜디오의 목록 썸네일 방식을 옮김: 보이는 동안만, 동시에 몇 개까지)
@@ -53,8 +51,9 @@ export function Thumb({ lang, code, scale = 0.5, label = true }: { lang: 'react'
   useEffect(() => {
     if (!seen) return
     let dead = false
-    analyzeCode(lang, code)
-      .then((a) => buildPreview(lang, a))
+    // 점검기(worker)와 미리보기 조립은 카드가 화면에 들어온 뒤에만 받는다. 홈 첫 번들에는 넣지 않는다
+    Promise.all([import('../lint/client'), import('../preview/srcdoc')])
+      .then(async ([{ analyzeCode }, { buildPreview }]) => buildPreview(lang, await analyzeCode(lang, code)))
       .then((b) => !dead && b.ok && setDoc(b.srcdoc))
       .catch(() => {})
     return () => {

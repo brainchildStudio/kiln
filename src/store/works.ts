@@ -1,6 +1,7 @@
 // 작업과 판을 만드는 규칙. 검사 결과(Analysis)는 호출하는 쪽이 만들어 넘긴다.
 import type { Analysis, Lang } from '../lint/analyze'
 import { t } from '../i18n'
+import { detectLang } from './detectLang'
 import { carryNumbers } from '../lint/numbering'
 import type { StyleSamples } from '../profile/read'
 import { listVersions, newId, save, type Bench, type ExceptionRec, type LaneMeta, type Source, type Version, type Work } from './db'
@@ -73,16 +74,6 @@ export function guessName(lang: Lang, code: string): string {
   return t('im.untitled')
 }
 
-/** 붙여 넣은 코드가 HTML 인지 React 인지 */
-export function detectLang(code: string): Lang | null {
-  const t = code.trim()
-  if (!t) return null
-  if (/^<!doctype html|^<html[\s>]/i.test(t)) return 'html'
-  if (/\b(import|export)\b/.test(t) || /\bclassName=/.test(t) || /\breturn\s*\(?\s*</.test(t) || /=>\s*\(?\s*</.test(t)) return 'react'
-  if (/^<[a-z][\s\S]*>$/i.test(t)) return 'html'
-  return 'react'
-}
-
 /** 판의 예외 목록을 바꾼다(점수는 예외를 빼고 다시 센다). 구운 판은 고칠 수 없다 */
 export async function setExceptions(work: Work, version: Version, exceptions: ExceptionRec[]): Promise<{ work: Work; version: Version }> {
   if (version.source === 'fired') throw new Error(t('wks.fixedEdit'))
@@ -150,3 +141,5 @@ export async function setBaseline(work: Work, versionId: string | null): Promise
   await save(next)
   return next
 }
+
+export { detectLang }

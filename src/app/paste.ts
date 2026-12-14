@@ -1,8 +1,8 @@
 // 어디서든 붙여넣기: 붙여 넣은 것이 그림인지 코드인지 가른다. 입력칸에 초점이 있으면 가로채지 않는다.
 import { useEffect, useRef, useState } from 'react'
-import { REF_IMAGE_TYPES } from '../agent'
+import { REF_IMAGE_TYPES } from '../agent/types'
 import type { Lang } from '../lint/analyze'
-import { detectLang } from '../store/works'
+import { detectLang } from '../store/detectLang'
 
 export type Pasted = { kind: 'image'; index: number } | { kind: 'code'; lang: Lang; code: string } | null
 

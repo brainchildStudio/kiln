@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { Link, navigate } from '../router'
-import { createProject } from '../store/projects'
-import { isDesignMd } from '../profile/designMd'
-import { detectLang } from '../store/works'
+import { detectLang } from '../store/detectLang'
 import { BrandLogo } from './BrandLogo'
-import { createExampleWork } from './example'
 import { DropOverlay } from './DropOverlay'
 import { Icon, type IconName } from './icons'
 import { imageProblem, readDataUrl } from './image'
 import { classifyDrop, classifyPaste, looksLikeCode, useDropImport, usePasteImport, type Pasted } from './paste'
 import { curOf, loadRows, type Row } from './rows'
-import { startFromInput, type StartInput } from './startFromInput'
+import type { StartInput } from './startFromInput'
 import { markStyleStart } from './styleStart'
 import { normalizeUrl } from './urlImport'
 import { Thumb } from './Thumb'
@@ -36,6 +33,12 @@ const Arrow = () => (
     <path d="M3 8h10M9 4l4 4-4 4" />
   </svg>
 )
+
+// 시작 길(프로젝트 만들기, 가져오기, 예시)은 누르는 순간에만 받는다. 홈 첫 번들에는 넣지 않는다
+const loadStart = () => import('./startFromInput')
+const loadProjects = () => import('../store/projects')
+const loadExample = () => import('./example')
+const loadDesignMd = () => import('../profile/designMd')
 
 const badImage = (f: File) => {
   const p = imageProblem(f)
@@ -70,19 +73,20 @@ export function Hm() {
       setNotice((e as DOMException)?.name === 'QuotaExceededError' ? t('hm.fullBody') : t('home.err'))
     }
   }
-  const start = (i: StartInput) =>
-    run(async () => {
-      const r = await startFromInput(i)
-      if (r.error) {
-        setBusy(false)
-        return setNotice(r.error)
-      }
-      if (i.kind === 'url' && mode === 'style') {
-        const w = /^\/w\/([^/?]+)/.exec(r.to)
-        if (w) markStyleStart(w[1])
-      }
-      navigate(r.to, false, r.entry ? { entry: r.entry } : {})
-    })
+  // run 안에서 쓰는 시작 길. 실패는 run 이 알림으로 바꾼다
+  const go = async (i: StartInput) => {
+    const r = await (await loadStart()).startFromInput(i)
+    if (r.error) {
+      setBusy(false)
+      return setNotice(r.error)
+    }
+    if (i.kind === 'url' && mode === 'style') {
+      const w = /^\/w\/([^/?]+)/.exec(r.to)
+      if (w) markStyleStart(w[1])
+    }
+    navigate(r.to, false, r.entry ? { entry: r.entry } : {})
+  }
+  const start = (i: StartInput) => run(() => go(i))
 
   // 붙여넣기와 끌어 놓기는 상자 안팎 어디서든 같은 길로 바로 시작한다
   const onPasted = async (p: Exclude<Pasted, null>, files: File[]) => {
@@ -98,8 +102,11 @@ export function Hm() {
   const pickFile = async (f: File | undefined) => {
     if (!f) return
     if (/\.md$/i.test(f.name)) {
-      const text = await f.text()
-      return isDesignMd(text) ? start({ kind: 'design', text }) : setNotice(t('home.mdBad'))
+      return run(async () => {
+        const text = await f.text()
+        if (!(await loadDesignMd()).isDesignMd(text)) return (setBusy(false), setNotice(t('home.mdBad')))
+        return go({ kind: 'design', text })
+      })
     }
     const d = classifyDrop([f])
     if (!d) return setNotice(t('home.fileBad'))
@@ -125,7 +132,7 @@ export function Hm() {
   const submit = () => {
     setNotice('')
     if (mode === 'style') {
-      if (!text.trim()) return run(async () => navigate(`/p/${(await createProject('')).id}/style`))
+      if (!text.trim()) return run(async () => navigate(`/p/${(await (await loadProjects()).createProject('')).id}/style`))
       const url = normalizeUrl(text)
       return url ? start({ kind: 'url', url }) : setNotice(t('im.urlErr.bad-url'))
     }
@@ -135,9 +142,11 @@ export function Hm() {
     }
     if (image) return start({ kind: 'image', image, name: imageName })
     if (!text.trim()) return setNotice(t('home.emptyScreen'))
-    if (isDesignMd(text)) return start({ kind: 'design', text })
-    if (!looksLikeCode(text)) return setNotice(t('home.notCode'))
-    start({ kind: 'code', lang: detectLang(text) ?? 'react', code: text })
+    run(async () => {
+      if ((await loadDesignMd()).isDesignMd(text)) return go({ kind: 'design', text })
+      if (!looksLikeCode(text)) return (setBusy(false), setNotice(t('home.notCode')))
+      return go({ kind: 'code', lang: detectLang(text) ?? 'react', code: text })
+    })
   }
   const onBoxPaste = async (e: React.ClipboardEvent) => {
     if (mode !== 'screen') return
@@ -160,8 +169,8 @@ export function Hm() {
   }
   const example = () =>
     run(async () => {
-      const p = await createProject(t('hm.exampleName'))
-      navigate(`/w/${(await createExampleWork(p.id)).id}`)
+      const p = await (await loadProjects()).createProject(t('hm.exampleName'))
+      navigate(`/w/${(await (await loadExample()).createExampleWork(p.id)).id}`)
     })
 
   const recent = (rows ?? []).slice(0, RECENT)

@@ -1,6 +1,7 @@
 // Figma 플러그인 패널. 본체(code.ts)가 넘긴 레이어로 내 스타일과 비교하고, 줄을 누르면 그 레이어를 고르게 한다.
 // 계산은 앱과 같은 compareStyle. 화면은 작은 패널이라 React 없이 문자열로 그린다(이벤트는 data-act 하나로 받는다).
 import './ui.css'
+import '../i18n/all'
 import { setLang, t } from '../i18n'
 import { compareStyle, paletteOf, pct, type CatKey, type ColorRow, type Compare, type NumRow } from '../profile/compare'
 import { colorsOfRow, samplesFromNodes, type FNode, type Refs } from '../profile/figmaSamples'

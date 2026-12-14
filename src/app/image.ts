@@ -1,5 +1,5 @@
 // 이미지로 시안 만들기: 고른 그림 한 장의 검사와 읽기.
-import { REF_IMAGE_TYPES } from '../agent'
+import { REF_IMAGE_TYPES } from '../agent/types'
 
 export const IMAGE_MAX_BYTES = 2 * 1024 * 1024
 

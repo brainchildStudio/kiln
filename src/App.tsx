@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLang } from './i18n'
 import { navigate, usePath } from './router'
 import { parseDeepLink, type DeepLink } from './app/deeplink'
-import { startFromInput } from './app/startFromInput'
 import { t } from './i18n'
 import { getWork } from './store/db'
 import { Hm } from './app/Hm'
@@ -66,6 +65,7 @@ function DeepLinkRun({ link, onDone }: { link: DeepLink; onDone: () => void }) {
     ran.current = true
     ;(async () => {
       try {
+        const { startFromInput } = await import('./app/startFromInput')
         const r = await startFromInput(link)
         navigate(r.to, true, r.entry ? { entry: r.entry } : {})
       } catch {
