@@ -1,3 +1,4 @@
+// 동결: Kiln 은 더 이상 새 규칙을 받지 않는다. 기본 경로 ../ai-design-harness 는 옛 레포 이름이라 지금은 없을 수 있고, 최신 규칙은 Fettle 쪽에 있다. 동작은 그대로 둔다.
 // 하네스 ds-lint core 를 src/lint/vendor/ 로 복사한다. 하네스 레포는 읽기만 한다.
 // 사용: node scripts/sync-lint.mjs [하네스 경로]   (기본 ../ai-design-harness)
 // 폴더 구조를 하네스와 똑같이 두어 상대 import 를 고치지 않는다.
