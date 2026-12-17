@@ -9,6 +9,8 @@ import { Icon } from './icons'
 import { Button, Seg, Switch } from './kit'
 import './sy.css'
 
+const FETTLE_URL = 'https://fettle.brainchild.studio'
+
 export interface StyleTabProps {
   dials: StyleDials
   onChange: (next: StyleDials) => void
@@ -142,25 +144,18 @@ export function StyleTab({ dials, onChange, accent, edited, saving, onReset, onS
   )
 }
 
-/** 왼쪽 아래 「AI 에이전트에서 쓰기」 카드. 둘 다 준비 중 */
-export function AgentsCard({ dials }: { dials: StyleDials }) {
-  const rows = [
-    { name: t('sy.mcp'), body: t('sy.mcpBody'), icon: 'link' as const },
-    { name: t('sy.skill'), body: t('sy.skillBody'), icon: 'code' as const },
-  ]
+/** 왼쪽 아래 「에이전트와 PR 에서 점검」 카드. 같은 점검을 레포·PR 에서 돌리는 Fettle 로 안내 */
+export function AgentsCard() {
   return (
     <div className="k-pb k-sy-agents">
-      {rows.map((r) => (
-        <div key={r.name} className="k-sy-ag is-soon" aria-disabled="true">
-          <Icon name={r.icon} />
-          <span>
-            <b>{r.name}</b>
-            <small>{r.body}</small>
-          </span>
-          <i>{t('sy.soon')}</i>
-        </div>
-      ))}
-      <p className="k-sy-same k-m">{t('sy.same', { hue: dials.hue, radius: dials.radius, scale: dials.scale, unit: dials.unit })}</p>
+      <a className="k-sy-ag" href={FETTLE_URL} target="_blank" rel="noopener noreferrer">
+        <Icon name="link" />
+        <span>
+          <b>Fettle</b>
+          <small>{t('sy.fettleBody')}</small>
+        </span>
+        <i>{t('sy.fettleOpen')}</i>
+      </a>
     </div>
   )
 }

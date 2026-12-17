@@ -237,7 +237,7 @@ export function Wk({ id }: { id: string }) {
           <ImportPanel onOpen={(src) => sheets.openImport(src)} />
           <StylePanel style={style} projectId={project?.id} previewCss={previewCss} exceptions={exceptedFindings(cur).length} pins={pins} onPins={setPins} />
           <Panel title={t('sy.agents')} icon="link">
-            <AgentsCard dials={dials} />
+            <AgentsCard />
           </Panel>
         </aside>
         {pendingTask ? (
