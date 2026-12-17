@@ -28,6 +28,15 @@ describe('i18n', () => {
     setLang('ko')
     expect(t('c.cancel')).toBe(ko['c.cancel'])
   })
+  test('쓰는 언어 사전이 없으면 기본 언어(en) 문구로 떨어진다', async () => {
+    const { addDict } = await import('./index')
+    addDict('ko', undefined as never)
+    try {
+      expect(t('c.cancel')).toBe(en['c.cancel'])
+    } finally {
+      addDict('ko', ko)
+    }
+  })
   test('변수 채우기', () => {
     setLang('en')
     expect(t('w3.points', { n: 3 })).toBe('3 pts')

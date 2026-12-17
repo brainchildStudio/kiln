@@ -74,7 +74,7 @@ export function setLang(next: Lang) {
 
 /** 현재 언어로 문구를 가져온다. {name} 자리는 vars 로 채운다 */
 export function t(key: Key, vars?: Record<string, string | number>): string {
-  const s = DICT[lang]?.[key] ?? DICT.ko?.[key] ?? key
+  const s = DICT[lang]?.[key] ?? DICT.ko?.[key] ?? DICT.en?.[key] ?? key
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s
 }
 
