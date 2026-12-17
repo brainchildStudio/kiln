@@ -14,9 +14,7 @@
     "predev": "node scripts/build-preview.mjs",
     "prebuild": "node scripts/build-preview.mjs",
     "sync:lint": "node scripts/sync-lint.mjs",
-    "figma:build": "node scripts/build-figma.mjs",
-    "pkg:install": "pnpm install --ignore-workspace --dir packages/kiln",
-    "pkg:build": "vite build --config packages/kiln/vite.config.ts && chmod +x packages/kiln/dist/cli.js"
+    "figma:build": "node scripts/build-figma.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
