@@ -1,7 +1,7 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { checkUrl, fetchPage, isBlockedIp, MAX_BYTES, pageHandler, rewriteCss, safeLookup, sanitizeHtml } from './page'
+import { checkUrl, fetchPage, isAllowedOrigin, isBlockedIp, MAX_BYTES, pageHandler, rewriteCss, safeLookup, sanitizeHtml } from './page'
 
 const B = 'https://example.com/a/b/page.html'
 
@@ -149,9 +149,9 @@ describe('fetchPage (시험용 서버)', () => {
 })
 
 describe('pageHandler', () => {
-  const call = async (method: string, url: string) => {
+  const call = async (method: string, url: string, headers: Record<string, string | undefined> = { origin: 'https://app.kiln.brainchild.studio' }) => {
     const r = { statusCode: 0, headers: {} as Record<string, string>, body: '' }
-    await pageHandler({ method, url }, { get statusCode() { return r.statusCode }, set statusCode(v) { r.statusCode = v }, setHeader: (k, v) => (r.headers[k] = v), end: (b) => (r.body = b) })
+    await pageHandler({ method, url, headers }, { get statusCode() { return r.statusCode }, set statusCode(v) { r.statusCode = v }, setHeader: (k, v) => (r.headers[k] = v), end: (b) => (r.body = b) })
     return { ...r, json: JSON.parse(r.body) }
   }
   test('주소 없음, 막힌 주소, GET 아님', async () => {
@@ -160,6 +160,30 @@ describe('pageHandler', () => {
     expect(blocked.statusCode).toBe(403)
     expect(blocked.json).toEqual({ error: 'blocked' })
     expect((await call('POST', '/api/page?url=x')).statusCode).toBe(405)
+  })
+  test('허용되지 않은 곳에서 온 요청은 주소를 보기 전에 403', async () => {
+    const u = '/api/page?url=' + encodeURIComponent('https://example.com/')
+    for (const headers of [{}, { origin: 'https://evil.example' }, { origin: 'null' }, { referer: 'https://evil.example/app.kiln.brainchild.studio' }]) {
+      const r = await call('GET', u, headers)
+      expect(r.statusCode, JSON.stringify(headers)).toBe(403)
+      expect(r.json).toEqual({ error: 'bad-origin' })
+    }
+  })
+})
+
+describe('isAllowedOrigin', () => {
+  const ok = (headers: Record<string, string>) => isAllowedOrigin({ headers })
+  test('우리 화면, 이 프로젝트 미리보기, localhost 는 허용', () => {
+    for (const o of ['https://app.kiln.brainchild.studio', 'https://kiln.brainchild.studio', 'https://kiln-git-main-team.vercel.app', 'https://kiln-abc123-team.vercel.app', 'http://localhost:5173', 'http://localhost']) expect(ok({ origin: o }), o).toBe(true)
+  })
+  test('Origin 이 없으면 Referer 를 본다', () => {
+    expect(ok({ referer: 'https://app.kiln.brainchild.studio/work/1' })).toBe(true)
+    expect(ok({ referer: 'http://localhost:5173/' })).toBe(true)
+    expect(ok({ referer: 'https://evil.example/' })).toBe(false)
+  })
+  test('비슷한 이름, 다른 프로젝트, http 는 막는다', () => {
+    for (const o of ['https://app.kiln.brainchild.studio.evil.example', 'https://evilkiln.brainchild.studio', 'https://other-abc.vercel.app', 'https://evil.vercel.app', 'http://app.kiln.brainchild.studio', 'http://kiln-abc.vercel.app', 'http://localhost.evil.example', 'ftp://localhost', '']) expect(ok({ origin: o }), o).toBe(false)
+    expect(ok({})).toBe(false)
   })
 })
 

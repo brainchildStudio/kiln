@@ -10,7 +10,7 @@ export const MAX_BYTES = 2 * 1024 * 1024
 export const TIMEOUT_MS = 8000
 export const MAX_REDIRECTS = 3
 
-export type PageErrorCode = 'bad-url' | 'blocked' | 'timeout' | 'too-big' | 'not-html' | 'too-many-redirects' | 'http-error' | 'fetch-failed'
+export type PageErrorCode = 'bad-url' | 'bad-origin' | 'blocked' | 'timeout' | 'too-big' | 'not-html' | 'too-many-redirects' | 'http-error' | 'fetch-failed'
 export class PageError extends Error {
   code: PageErrorCode
   constructor(code: PageErrorCode, message?: string) {
@@ -355,10 +355,30 @@ export function sanitizeHtml(html: string, base: string): { html: string; title:
 
 // ---------- 요청 처리 ----------
 
-type Req = { method?: string; url?: string }
+type Req = { method?: string; url?: string; headers?: Record<string, string | string[] | undefined> }
 type Res = { statusCode: number; setHeader(k: string, v: string): void; end(b: string): void }
 
-const STATUS: Record<PageErrorCode, number> = { 'bad-url': 400, blocked: 403, timeout: 504, 'too-big': 413, 'not-html': 415, 'too-many-redirects': 502, 'http-error': 502, 'fetch-failed': 502 }
+const STATUS: Record<PageErrorCode, number> = { 'bad-url': 400, 'bad-origin': 403, blocked: 403, timeout: 504, 'too-big': 413, 'not-html': 415, 'too-many-redirects': 502, 'http-error': 502, 'fetch-failed': 502 }
+
+// 이 길은 우리 화면에서만 쓴다. 다른 사이트 화면이나 스크립트가 서버를 프록시로 쓰지 못하게 요청이 온 곳(Origin, 없으면 Referer)의 호스트를 본다.
+// 브라우저가 붙이는 헤더라 브라우저 밖의 직접 호출까지 막지는 못한다. 그 부분은 checkUrl 의 내부망 차단과 크기·시간 제한이 맡는다
+const ORIGIN_HOSTS = new Set(['app.kiln.brainchild.studio', 'kiln.brainchild.studio'])
+const PREVIEW_HOST = /^kiln[a-z0-9-]*\.vercel\.app$/
+
+/** 요청이 온 곳이 허용된 화면인지. localhost 는 개발용이라 http 도 받고, 나머지는 https 만 받는다 */
+export function isAllowedOrigin(req: Req): boolean {
+  const h = req.headers ?? {}
+  const pick = (k: string) => (Array.isArray(h[k]) ? h[k][0] : h[k]) || ''
+  const from = pick('origin') || pick('referer')
+  let u: URL
+  try {
+    u = new URL(from)
+  } catch {
+    return false
+  }
+  if (u.hostname === 'localhost') return u.protocol === 'http:' || u.protocol === 'https:'
+  return u.protocol === 'https:' && (ORIGIN_HOSTS.has(u.hostname) || PREVIEW_HOST.test(u.hostname))
+}
 
 /** GET ?url=... 한 번을 처리한다. 성공은 {html, finalUrl, title, spa?}, 실패는 {error: 코드} */
 export async function pageHandler(req: Req, res: Res, opts: PageOptions = {}): Promise<void> {
@@ -369,6 +389,7 @@ export async function pageHandler(req: Req, res: Res, opts: PageOptions = {}): P
     res.end(JSON.stringify(body))
   }
   if (req.method !== 'GET') return send(405, { error: 'bad-url' })
+  if (!isAllowedOrigin(req)) return send(STATUS['bad-origin'], { error: 'bad-origin' })
   const raw = new URL(req.url ?? '', 'http://x').searchParams.get('url') ?? ''
   try {
     send(200, await fetchPage(raw, opts))
