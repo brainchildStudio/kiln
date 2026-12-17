@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const createProject = vi.fn(async (name: string) => ({ id: 'p1', name: name || '이름 없는 프로젝트' }))
 const importInto = vi.fn(async () => ({ id: 'w1' }))
 const importFromUrl = vi.fn()
+const removeProject = vi.fn(async (_id: string) => {})
+vi.mock('../store/db', () => ({ removeProject: (id: string) => removeProject(id) }))
 vi.mock('../store/projects', () => ({ createProject: (n: string) => createProject(n) }))
 vi.mock('./example', () => ({ importInto: (...a: unknown[]) => (importInto as (...x: unknown[]) => unknown)(...a) }))
 vi.mock('./urlImport', () => ({ importFromUrl: (...a: unknown[]) => importFromUrl(...a) }))
@@ -39,6 +41,24 @@ describe('routeFor', () => {
 })
 
 describe('startFromInput', () => {
+  it('코드 가져오기가 실패하면 방금 만든 프로젝트를 지우고 오류를 그대로 던진다', async () => {
+    const boom = new Error('가져오기 실패')
+    importInto.mockRejectedValueOnce(boom)
+    await expect(startFromInput({ kind: 'code', lang: 'html', code: '<p>hi</p>', name: 'a.html' })).rejects.toBe(boom)
+    expect(removeProject).toHaveBeenCalledWith('p1')
+  })
+  it('주소를 받은 뒤 가져오기가 실패해도 프로젝트를 지운다. 지우다 실패해도 처음 오류를 던진다', async () => {
+    const boom = new Error('가져오기 실패')
+    importFromUrl.mockResolvedValue({ ok: true, input: { name: 'n', lang: 'html', code: '<p/>' } })
+    importInto.mockRejectedValueOnce(boom)
+    removeProject.mockRejectedValueOnce(new Error('삭제 실패'))
+    await expect(startFromInput({ kind: 'url', url: 'https://x.dev/p' })).rejects.toBe(boom)
+    expect(removeProject).toHaveBeenCalledWith('p1')
+  })
+  it('성공하면 프로젝트를 지우지 않는다', async () => {
+    await startFromInput({ kind: 'code', lang: 'html', code: '<p>hi</p>', name: 'a.html' })
+    expect(removeProject).not.toHaveBeenCalled()
+  })
   it('코드는 프로젝트를 만들고 가져와 결과 화면으로', async () => {
     const r = await startFromInput({ kind: 'code', lang: 'html', code: '<p>hi</p>', name: 'a.html' })
     expect(createProject).toHaveBeenCalledWith('a')

@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { removeProject } from '../store/db'
 import { createProject } from '../store/projects'
 import { guessName } from '../store/works'
 import type { DeepEntry } from './deeplink'
@@ -63,18 +64,28 @@ export function routeFor(i: StartInput, projectId: string, result?: { workId?: s
   }
 }
 
+/** 방금 만든 프로젝트에 가져오기를 하다 실패하면 그 프로젝트를 지우고(시안 없는 프로젝트를 남기지 않음) 오류를 그대로 던진다. startExample 과 같은 방식 */
+async function importOrRemove<T>(projectId: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (e) {
+    await removeProject(projectId).catch(() => {})
+    throw e
+  }
+}
+
 /** 입력을 가져와 갈 곳을 돌려준다. 주소는 먼저 받아 보고 성공했을 때만 프로젝트를 만든다(실패하면 error 만 돌려줌). 코드와 주소는 결과 화면으로, 그림은 가져오기 시트로 간다 */
 export async function startFromInput(i: StartInput): Promise<StartRoute> {
   if (i.kind === 'url' && !parseFigmaUrl(i.url)) {
     const r = await importFromUrl(i.url)
     if (!r.ok) return { to: '/', error: r.error }
     const p = await createProject(projectNameFor(i))
-    const w = await importInto(p.id, r.input)
+    const w = await importOrRemove(p.id, () => importInto(p.id, r.input))
     return routeFor(i, p.id, { workId: w.id })
   }
   const p = await createProject(projectNameFor(i))
   if (i.kind === 'code') {
-    const w = await importInto(p.id, { lang: i.lang, code: i.code, name: i.name ? stripExt(i.name) : guessName(i.lang, i.code) || t('im.untitled') })
+    const w = await importOrRemove(p.id, () => importInto(p.id, { lang: i.lang, code: i.code, name: i.name ? stripExt(i.name) : guessName(i.lang, i.code) || t('im.untitled') }))
     return routeFor(i, p.id, { workId: w.id })
   }
   return routeFor(i, p.id)
